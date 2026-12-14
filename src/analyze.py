@@ -139,10 +139,22 @@ def price_band(p):
     return "100元以上"
 
 
+COLUMNS = ["keyword", "title", "price", "sales", "shop", "item_id", "is_ad"]
+
+
 def load_raw():
+    """读取所有原始采集 CSV。
+
+    多关键词采集的文件带 keyword 列（记录该商品由哪个搜索词命中），
+    早期单关键词文件没有该列，统一补为 '咖啡液' 以便合并。
+    """
     frames = []
     for path in sorted(glob.glob(os.path.join(RAW_DIR, "*.csv"))):
         df = pd.read_csv(path, dtype=str).fillna("")
+        for col in COLUMNS:
+            if col not in df.columns:
+                df[col] = "咖啡液" if col == "keyword" else ""
+        df = df[COLUMNS]
         df["source_file"] = os.path.basename(path)
         frames.append(df)
     if not frames:
@@ -158,6 +170,7 @@ def main():
     df["brand"] = df["title"].map(parse_brand)
     df = pd.concat([df, df["title"].map(parse_spec).apply(pd.Series)], axis=1)
     df["price_band"] = df["price"].map(price_band)
+    df["in_scope"] = df["title"].str.contains("咖啡液", na=False).astype(int)
     df["is_b2b"] = df["title"].apply(lambda t: int(any(k in str(t) for k in B2B_KEYWORDS)))
     df["total_ml"] = df.apply(total_ml, axis=1)
     df["price_per_100ml"] = (df["price"] / df["total_ml"] * 100).round(2)
@@ -185,6 +198,9 @@ def main():
     print(f"价格区间               : {df['price'].min()} ~ {df['price'].max()}，中位数 {df['price'].median()}")
     print(f"家用 / 商用标记        : {(df['is_b2b'] == 0).sum()} / {(df['is_b2b'] == 1).sum()}")
     print(f"广告位 / 自然位        : {(df['is_ad'] == '1').sum()} / {(df['is_ad'] != '1').sum()}")
+    print(f"标题含「咖啡液」/ 不含 : {df['in_scope'].sum()} / {(1 - df['in_scope']).sum()}")
+    print("— 各搜索词命中数 —")
+    print(df["keyword"].value_counts().to_string())
     print("  * 广告位商品的 shop 字段是推广位文案（如「百亿补贴品牌优选」），不是真实店铺名，")
     print("    因此店铺维度结论只用自然位样本；价格与销量字段仍为商品实际展示值。")
     print("  * 淘宝搜索结果是被搜索与广告加权后的曝光顺序，不等于市场份额；")
