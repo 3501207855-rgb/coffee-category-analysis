@@ -1,12 +1,34 @@
-"""咖啡液品类结构分析：清洗 → 字段解析 → 价格带/规格/品牌结构。
+# -*- coding: utf-8 -*-
+"""咖啡液品类结构分析：清洗 -> 字段解析 -> 价格带/规格/品牌结构。
 
-输入：data/raw/*.csv（淘宝搜索结果页原始采集）
-输出：data/processed/coffee_clean.csv、output/figures/*.png、控制台摘要
+输入：data/raw/*.csv（淘宝搜索结果页原始采集，多关键词）
+输出：data/processed/coffee_clean.csv（全量，含 in_scope 标记）
+      data/processed/coffee_inscope.csv（品类内，主分析口径）
+      output/figures/*.png
+      output/tables/*.csv
 
-口径说明（写进 README，结论必须与之一致）：
+口径说明（结论必须与之一致）：
 - price 为页面展示的实付价（促销后），单位元。
 - sales_min 取页面"X+人付款"的下界，非真实成交件数，仅可做同口径相对比较。
-- 规格从商品标题正则抽取，标题被平台截断的按缺失处理，不猜测。
+- 品类边界：仅保留标题含"咖啡液"的商品（淘宝该关键词结果会带入即饮饮料、咖啡粉等相邻品类）。
+- 规格、品牌、单位成本均由标题/店铺名解析，解析不出来的按缺失处理，不猜测。
+- 容量口径与重量口径严格分开：
+  price_per_100ml 只由 ml/L 标题推出；
+  price_per_100g 与 price_per_kg 只由 g/kg/斤 标题推出。
+  不做 "1kg 咖啡液 ≈ 1L" 的密度假设，因为条装/颗装咖啡液的 ml 与 g 不可直接互换。
+- 整件量（total_ml / total_g）只在可判定时给出，两种可判定情形：
+  (a) 标题同时给出单件量与件数（如 "15ml*30"、"3条*33g"）；
+  (b) 标题只给出单件量，但该单件量 >= 500ml / 500g，即大瓶、大桶、整罐单件售卖。
+  其余情形（如标题只给 "15ml" 而整件数量被平台截断）按整件量缺失处理，
+  不用单件量硬算整件单位成本——那样会成倍高估。
+- 品牌识别带来源与分层：
+  brand_source = dict（标题或店铺名命中品牌词典）
+                / title_shop（标题前缀候选且被店铺名佐证）
+                / none（未命中词典）
+  brand_tier  = 品牌（brand 有值）
+              / 长尾店铺（仅能从店铺名反推出店名，多为白牌/小众店）
+              / 未识别
+  shop_brand 为店铺名反推结果，仅用于店铺维度分析，不与品牌混用。
 """
 import glob
 import os
@@ -17,26 +39,72 @@ import pandas as pd
 RAW_DIR = "data/raw"
 OUT_DIR = "data/processed"
 FIG_DIR = "output/figures"
+TAB_DIR = "output/tables"
 
-# 品牌关键词：标题中先命中者即为品牌，避免"瑞幸浓缩/瑞幸咖啡浓缩"被拆成三个品牌
+COLUMNS = ["keyword", "title", "price", "sales", "shop", "item_id", "is_ad"]
+
 BRAND_KEYWORDS = [
     "瑞幸", "luckin", "隅田川", "AGF", "挪瓦", "NOWWA", "知乎知物", "三顿半", "永璞",
     "seesaw", "Seesaw", "库迪", "COTTI", "cotti", "Manner", "MANNER", "雀巢", "NESCAFÉ",
     "nescafe", "星巴克", "STARBUCKS", "costa", "COSTA", "贝纳颂", "元气森林", "燃茶",
-    "麦斯威尔", "MAXIM", "maxim", "菲诺", "茅台", "illy", "ILLY", "辛鹿", "Sinloy",
-    "摩可纳", "Moccona", "moccona", "chillglass", "Tims", "tims", "花田萃", "谷本",
+    "麦斯威尔", "MAXIM", "maxim", "菲诺", "illy", "ILLY", "辛鹿", "Sinloy", "摩可纳",
+    "Moccona", "moccona", "chillglass", "Tims", "tims", "花田萃", "谷本", "UCC", "悠诗诗",
+    "JOYINBAG", "兜饮", "金猫", "盒马", "moin", "魔饮", "轻上", "三得利", "blendy",
 ]
 
-B2B_KEYWORDS = ["商用", "奶茶店", "咖啡店", "餐饮", "1kg", "1KG", "1L", "1升", "批发", "1斤", "大桶"]
+BRAND_CANON = {
+    "luckin": "瑞幸", "cotti": "库迪", "seesaw": "Seesaw", "manner": "Manner",
+    "nescafe": "雀巢", "starbucks": "星巴克", "costa": "COSTA", "maxim": "麦斯威尔",
+    "illy": "illy", "moccona": "摩可纳", "tims": "Tims", "blendy": "三得利",
+    "nescafé": "雀巢", "nowwa": "挪瓦",
+}
 
-PRICE_BANDS = ["0-10元", "10-20元", "20-30元", "30-50元", "50-100元", "100元以上", "未知"]
-
-# 这些词是品类/形态词，不能当品牌
 BLOCK_BRAND_WORDS = {
     "浓缩", "超浓缩", "冷萃", "速溶", "即溶", "冻干", "咖啡", "咖啡液", "液", "黑咖", "咖啡粉",
     "拿铁", "美式", "意式", "商用", "家用", "冷热", "浓缩液", "摩卡", "榛果", "巧克力", "原味",
-    "无糖", "零糖", "低糖", "0糖", "0脂", "高倍", "超浓", "浓咖",
+    "无糖", "零糖", "低糖", "0糖", "0脂", "高倍", "超浓", "浓咖", "特浓", "生椰",
 }
+
+GENERIC_SHOP_WORDS = [
+    "咖啡液", "咖啡", "冷萃", "浓缩", "速溶", "即溶", "冻干", "液", "拿铁", "美式", "意式",
+    "生椰", "奶茶", "茶饮", "茶叶", "红茶", "绿茶", "食品", "调味品", "零食", "饮料", "烘焙",
+    "批发", "零售", "原料", "食材", "商用", "专用", "生活馆", "杂货", "好物", "优选", "严选",
+    "甄选", "专供", "全球", "海外", "进口", "日韩", "官方", "国货", "折扣", "超市", "农场",
+    "数码", "家居", "母婴", "俱乐部", "中心", "贸易", "商贸", "实业", "科技", "集团", "有限",
+    "公司", "宇宙", "工厂", "基地", "旗舰店", "专卖店", "专营店", "企业店", "自营",
+    "商行", "食品店", "老店", "专营", "专卖", "官方旗舰店", "饮品", "果茶", "甜品", "线上",
+]
+
+AD_LABELS = ["百亿补贴", "品牌优选", "天猫超市", "淘宝农场", "官方推荐",
+             "国际", "百亿", "秒杀", "优选", "甄选", "特卖", "会场"]
+
+SHOP_PREFIX_RE = re.compile(r"^(回头客[\d.]+[万亿]?|[\d.]+年老店|[\d.]+年)")
+SHOP_SUFFIXES = ["官方旗舰店", "旗舰店", "专卖店", "专营店", "企业店", "工厂店", "自营",
+                 "专供店", "专营", "专卖店", "商行", "食品店", "店"]
+
+B2B_WORDS = ["商用", "奶茶店", "咖啡店", "餐饮", "批发", "摆摊", "商用原料", "原料批发", "商用专用"]
+BIGSIZE_WORDS = ["1kg", "1KG", "1千克", "1L", "1升", "2L", "2升", "大桶", "桶装", "5kg", "5KG", "斤"]
+
+PRICE_BANDS = ["0-10元", "10-20元", "20-30元", "30-50元", "50-100元", "100元以上", "未知"]
+
+# 单件量达到该阈值时，认为"标题给出的单件量就是整件量"（大瓶/大桶/整罐单件售卖）
+SINGLE_IS_WHOLE_ML = 500
+SINGLE_IS_WHOLE_G = 500
+
+COUNT_UNITS = "颗|条|袋|杯|包|瓶|盒|罐|桶|支|粒"
+SPEC_UNITS = "ml|mL|ML|毫升|L|升|l|g|G|克|kg|KG|千克|斤"
+
+RE_PACK_CNT_FIRST = re.compile(r"(\d+)\s*(" + COUNT_UNITS + r")\s*[\*x×]\s*(\d+(?:\.\d+)?)\s*(" + SPEC_UNITS + r")")
+RE_PACK_SPEC_FIRST = re.compile(r"(\d+(?:\.\d+)?)\s*(" + SPEC_UNITS + r")\s*[\*x×]\s*(\d+)")
+RE_CNT_AFTER_X = re.compile(r"[\*x×]\s*\d+\s*(" + COUNT_UNITS + ")")
+RE_CNT_ANY = re.compile(r"(\d+)\s*(" + COUNT_UNITS + ")")
+RE_SINGLE_ML = re.compile(r"(\d+(?:\.\d+)?)\s*(?:ml|mL|ML|毫升)")
+RE_SINGLE_L = re.compile(r"(\d+(?:\.\d+)?)\s*(?:L升|升|L|l)(?![a-zA-Z])")
+RE_SINGLE_G = re.compile(r"(\d+(?:\.\d+)?)\s*(?:g|G|克)")
+RE_SINGLE_KG = re.compile(r"(\d+(?:\.\d+)?)\s*(?:kg|KG|千克)")
+RE_SINGLE_JIN = re.compile(r"(\d+(?:\.\d+)?)\s*斤")
+
+UNIT_NAME_CANON = {"粒": "颗"}
 
 
 def parse_sales(text):
@@ -56,71 +124,163 @@ def parse_sales(text):
         return None
 
 
-def parse_brand(title):
-    t = str(title)
-    low = t.lower()
-    for kw in BRAND_KEYWORDS:
-        if kw.lower() in low:
-            return "瑞幸" if kw.lower() == "luckin" else kw
-    # 兜底：去掉方括号前缀后，取首个产品关键词之前的部分
-    core = re.sub(r"^[\[【（(][^\]】）)]*[\]】）)]\s*", "", t).strip()
+def canon_brand(kw):
+    return BRAND_CANON.get(kw.lower(), kw)
+
+
+def clean_shop(shop):
+    """清洗店铺名。返回 (清洗后名称, 是否平台推广标签)"""
+    s = str(shop).strip()
+    if not s:
+        return "", False
+    if any(k in s for k in AD_LABELS):
+        return "", True
+    s = re.sub(r"[（(].*?[)）]", "", s)
+    s = SHOP_PREFIX_RE.sub("", s).strip()
+    for suf in SHOP_SUFFIXES:
+        if s.endswith(suf) and len(s) > len(suf):
+            s = s[: -len(suf)]
+            break
+    s = s.replace("【", "").replace("】", "").strip(" -·|")
+    return s, False
+
+
+def shop_core(shop):
+    """从店铺名剔除通用零售词，得到可能的店名/品牌核心词；无有效核心返回 None"""
+    s, _ = clean_shop(shop)
+    if not s:
+        return None
+    for w in GENERIC_SHOP_WORDS:
+        s = s.replace(w, "")
+    s = s.strip(" -·|,，、")
+    if len(s) < 2 or len(s) > 8:
+        return None
+    if re.search(r"[0-9]", s):
+        return None
+    if s in BLOCK_BRAND_WORDS:
+        return None
+    return s
+
+
+def title_brand_candidates(title):
+    """标题前缀候选：第一个品类词之前的部分"""
+    core = re.sub(r"^[\[【（(][^\]】）)]*[\]】）)]\s*", "", str(title)).strip()
     for stop in ("咖啡液", "浓缩", "冷萃", "速溶", "咖啡", "液", "冻干"):
         idx = core.find(stop)
         if idx > 0:
             cand = core[:idx]
-            cand = re.sub(r"[，,。!！:：|\-_/\\+0-9A-Za-z\u4e00-\u9fa5]*$", "", cand) if cand.endswith("进口") else cand
             cand = cand.replace("日本进口", "").replace("进口", "").strip()
-            if (1 < len(cand) <= 8 and cand not in BLOCK_BRAND_WORDS
-                    and not re.search(r"[0-9倍xX*]", cand)):
+            if 1 < len(cand) <= 10 and cand not in BLOCK_BRAND_WORDS \
+                    and not re.search(r"[0-9倍xX*]", cand):
                 return cand
-    return "未识别"
+    return None
+
+
+def parse_brand(title, shop):
+    """返回 (品牌, 来源标记, 店铺反推名)。品牌只在词典命中或被店铺佐证时才给出。"""
+    t = str(title)
+    low = t.lower()
+    for kw in BRAND_KEYWORDS:
+        if kw.lower() in low:
+            return canon_brand(kw), "dict", shop_core(shop)
+    s_clean, _ = clean_shop(shop)
+    if s_clean:
+        for kw in BRAND_KEYWORDS:
+            if kw.lower() in s_clean.lower():
+                return canon_brand(kw), "dict", shop_core(shop)
+    cand = title_brand_candidates(t)
+    if cand and s_clean and cand in s_clean:
+        return cand, "title_shop", shop_core(shop)
+    return "未识别", "none", shop_core(shop)
+
+
+def norm_unit(unit):
+    u = str(unit)
+    if u in ("ml", "mL", "ML", "毫升"):
+        return "ml"
+    if u in ("L", "升", "l"):
+        return "L"
+    if u in ("g", "G", "克"):
+        return "g"
+    if u in ("kg", "KG", "千克"):
+        return "kg"
+    if u == "斤":
+        return "斤"
+    return u
+
+
+def _scale(unit, qty):
+    if unit == "ml":
+        return qty
+    if unit == "L":
+        return qty * 1000
+    if unit == "g":
+        return qty
+    if unit == "kg":
+        return qty * 1000
+    if unit == "斤":
+        return qty * 500
+    return None
 
 
 def parse_spec(title):
-    """抽取单件容量/克重、每件颗数、整包件数"""
+    """解析规格。区分"整件量"（可判定）与"单件量"（整件数量缺失时不足以推单位成本）。"""
     t = str(title)
-    unit_ml = re.search(r"(\d+(?:\.\d+)?)\s*(?:ml|ML|毫升)", t)
-    unit_g = re.search(r"(\d+(?:\.\d+)?)\s*(?:g|G|克)", t)
-    kg = re.search(r"(\d+(?:\.\d+)?)\s*(?:kg|KG|千克|斤)", t)
-    pack_ml = re.search(r"(\d+(?:\.\d+)?)\s*(?:ml|ML|毫升)\s*[\*x×]\s*(\d+)", t)
-    cnt = re.search(r"(\d+)\s*(颗|条|袋|杯|包|瓶|盒|罐)", t)
-    pack_cnt = re.search(r"[\*x×]\s*(\d+)\s*(颗|条|袋|杯|包|瓶|盒|罐)", t)
+    out = {"spec_value": None, "spec_unit": None, "unit_count": None, "unit_name": None,
+           "count_known": 0, "total_ml": None, "total_g": None, "unit_ml": None, "unit_g": None}
 
-    spec_value = None
-    spec_unit = None
-    if pack_ml:
-        spec_value, spec_unit = pack_ml.group(1), "ml"
-    elif unit_ml:
-        spec_value, spec_unit = unit_ml.group(1), "ml"
-    elif unit_g:
-        spec_value, spec_unit = unit_g.group(1), "g"
-    elif kg:
-        spec_value, spec_unit = kg.group(1), "kg"
+    def fill(value, unit, count, unit_name, count_known):
+        out.update(spec_value=value, spec_unit=unit, unit_count=count,
+                   unit_name=unit_name, count_known=count_known)
+        out["unit_ml"] = _scale(unit, value) if unit in ("ml", "L") else None
+        out["unit_g"] = _scale(unit, value) if unit in ("g", "kg", "斤") else None
+        if count_known:
+            out["total_ml"] = _scale(unit, value * count) if unit in ("ml", "L") else None
+            out["total_g"] = _scale(unit, value * count) if unit in ("g", "kg", "斤") else None
+        elif unit in ("ml", "L") and value >= SINGLE_IS_WHOLE_ML:
+            out["total_ml"] = _scale(unit, value)
+        elif unit in ("g", "kg", "斤") and _scale(unit, value) >= SINGLE_IS_WHOLE_G:
+            out["total_g"] = _scale(unit, value)
 
-    return {
-        "spec_value": spec_value,
-        "spec_unit": spec_unit,
-        "unit_count": cnt.group(1) if cnt else None,
-        "unit_name": cnt.group(2) if cnt else None,
-        "pack_count": pack_cnt.group(1) if pack_cnt else None,
-        "pack_name": pack_cnt.group(2) if pack_cnt else None,
-    }
+    # 写法一：件数在前 "3条*33g"
+    m = RE_PACK_CNT_FIRST.search(t)
+    if m:
+        fill(float(m.group(3)), norm_unit(m.group(4)), int(m.group(1)),
+             UNIT_NAME_CANON.get(m.group(2), m.group(2)), 1)
+        return out
 
+    # 写法二：单件规格在前 "15ml*30" / "10g*18颗"
+    m = RE_PACK_SPEC_FIRST.search(t)
+    if m:
+        cm = RE_CNT_AFTER_X.search(t)
+        fill(float(m.group(1)), norm_unit(m.group(2)), int(m.group(3)),
+             UNIT_NAME_CANON.get(cm.group(1), cm.group(1)) if cm else None, 1)
+        return out
 
-def total_ml(row):
-    """整件总容量（ml），仅在能确定时给出"""
-    if row["spec_unit"] != "ml" or not row["spec_value"]:
-        return None
-    per = float(row["spec_value"])
-    uc = row["unit_count"]
-    pc = row["pack_count"]
-    uc = int(uc) if uc is not None and str(uc) != "nan" else None
-    pc = int(pc) if pc is not None and str(pc) != "nan" else None
-    if row["unit_name"] and uc:
-        return per * uc
-    if pc:
-        return per * pc
-    return per
+    # 写法三：单件规格 + 邻近件数 "250ml 12杯"
+    single = None
+    for rx, unit in ((RE_SINGLE_ML, "ml"), (RE_SINGLE_L, "L"), (RE_SINGLE_G, "g"),
+                      (RE_SINGLE_KG, "kg"), (RE_SINGLE_JIN, "斤")):
+        sm = rx.search(t)
+        if sm:
+            single = (float(sm.group(1)), unit)
+            break
+    if single is not None:
+        value, unit = single
+        cm = RE_CNT_ANY.search(t)
+        if cm:
+            fill(value, unit, int(cm.group(1)),
+                 UNIT_NAME_CANON.get(cm.group(2), cm.group(2)), 1)
+        else:
+            fill(value, unit, 1, None, 0)
+        return out
+
+    # 写法四：只有件数没有容量（"32杯盒装"）
+    cm = RE_CNT_ANY.search(t)
+    if cm:
+        out.update(unit_count=int(cm.group(1)),
+                   unit_name=UNIT_NAME_CANON.get(cm.group(2), cm.group(2)))
+    return out
 
 
 def price_band(p):
@@ -139,15 +299,8 @@ def price_band(p):
     return "100元以上"
 
 
-COLUMNS = ["keyword", "title", "price", "sales", "shop", "item_id", "is_ad"]
-
-
 def load_raw():
-    """读取所有原始采集 CSV。
-
-    多关键词采集的文件带 keyword 列（记录该商品由哪个搜索词命中），
-    早期单关键词文件没有该列，统一补为 '咖啡液' 以便合并。
-    """
+    """读取所有原始采集 CSV。早期单关键词文件没有 keyword 列，统一补为 '咖啡液'。"""
     frames = []
     for path in sorted(glob.glob(os.path.join(RAW_DIR, "*.csv"))):
         df = pd.read_csv(path, dtype=str).fillna("")
@@ -162,23 +315,42 @@ def load_raw():
     return pd.concat(frames, ignore_index=True)
 
 
-def main():
-    raw = load_raw()
+def build_clean(raw):
     df = raw.copy()
     df["price"] = pd.to_numeric(df["price"], errors="coerce")
     df["sales_min"] = df["sales"].map(parse_sales)
-    df["brand"] = df["title"].map(parse_brand)
+    parsed = [parse_brand(t, s) for t, s in zip(df["title"], df["shop"])]
+    df["brand"] = [p[0] for p in parsed]
+    df["brand_source"] = [p[1] for p in parsed]
+    df["shop_brand"] = [p[2] if p[2] else "" for p in parsed]
     df = pd.concat([df, df["title"].map(parse_spec).apply(pd.Series)], axis=1)
     df["price_band"] = df["price"].map(price_band)
     df["in_scope"] = df["title"].str.contains("咖啡液", na=False).astype(int)
-    df["is_b2b"] = df["title"].apply(lambda t: int(any(k in str(t) for k in B2B_KEYWORDS)))
-    df["total_ml"] = df.apply(total_ml, axis=1)
+    df["is_b2b"] = df["title"].apply(lambda t: int(any(k in str(t) for k in B2B_WORDS)))
+    df["is_bigsize"] = df["title"].apply(lambda t: int(any(k in str(t) for k in BIGSIZE_WORDS)))
+    promo_flag = df["shop"].map(lambda s: any(k in str(s) for k in AD_LABELS))
+    df["is_promo"] = ((df["is_ad"] == "1") | promo_flag).astype(int)
+    df["shop_clean"] = df["shop"].map(lambda s: clean_shop(s)[0])
+    df["brand_tier"] = "未识别"
+    df.loc[df["brand"] != "未识别", "brand_tier"] = "品牌"
+    df.loc[(df["brand"] == "未识别") & (df["shop_brand"] != ""), "brand_tier"] = "长尾店铺"
     df["price_per_100ml"] = (df["price"] / df["total_ml"] * 100).round(2)
-    df = df.drop_duplicates(subset=["item_id"]).reset_index(drop=True)
+    df["price_per_100g"] = (df["price"] / df["total_g"] * 100).round(2)
+    df["price_per_kg"] = (df["price"] / df["total_g"] * 1000).round(2)
+    df["price_per_100ml_unit"] = (df["price"] / df["unit_ml"] * 100).round(2)
+    return df.drop_duplicates(subset=["item_id"]).reset_index(drop=True)
+
+
+def main():
+    raw = load_raw()
+    df = build_clean(raw)
+    scope = df[df["in_scope"] == 1].copy()
 
     os.makedirs(OUT_DIR, exist_ok=True)
     os.makedirs(FIG_DIR, exist_ok=True)
+    os.makedirs(TAB_DIR, exist_ok=True)
     df.to_csv(os.path.join(OUT_DIR, "coffee_clean.csv"), index=False, encoding="utf-8-sig")
+    scope.to_csv(os.path.join(OUT_DIR, "coffee_inscope.csv"), index=False, encoding="utf-8-sig")
 
     import matplotlib
     matplotlib.use("Agg")
@@ -186,69 +358,130 @@ def main():
     plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei"]
     plt.rcParams["axes.unicode_minus"] = False
 
-    known = df[df["price"].notna() & df["sales_min"].notna()]
-    unit = df[df["price_per_100ml"].notna()]
+    known = scope[scope["price"].notna() & scope["sales_min"].notna()]
+    ml = scope[scope["price_per_100ml"].notna()]
+    gk = scope[scope["price_per_100g"].notna()]
 
-    print("=" * 64)
+    print("=" * 70)
     print("咖啡液品类结构分析 · 数据摘要")
-    print("=" * 64)
-    print(f"原始行数 / 去重后商品数 : {len(raw)} -> {len(df)}")
-    print(f"价格有效 / 销量有效     : {df['price'].notna().sum()} / {df['sales_min'].notna().sum()}")
-    print(f"可算单位成本(ml口径)   : {len(unit)}")
-    print(f"价格区间               : {df['price'].min()} ~ {df['price'].max()}，中位数 {df['price'].median()}")
-    print(f"家用 / 商用标记        : {(df['is_b2b'] == 0).sum()} / {(df['is_b2b'] == 1).sum()}")
-    print(f"广告位 / 自然位        : {(df['is_ad'] == '1').sum()} / {(df['is_ad'] != '1').sum()}")
-    print(f"标题含「咖啡液」/ 不含 : {df['in_scope'].sum()} / {(1 - df['in_scope']).sum()}")
-    print("— 各搜索词命中数 —")
-    print(df["keyword"].value_counts().to_string())
-    print("  * 广告位商品的 shop 字段是推广位文案（如「百亿补贴品牌优选」），不是真实店铺名，")
-    print("    因此店铺维度结论只用自然位样本；价格与销量字段仍为商品实际展示值。")
-    print("  * 淘宝搜索结果是被搜索与广告加权后的曝光顺序，不等于市场份额；")
-    print("    结论只能表述为「该关键词下的供给结构」，不能表述为「市场格局」。")
+    print("=" * 70)
+    print(f"原始行数                 : {len(raw)}")
+    print(f"去重后商品数             : {len(df)}")
+    print(f"品类内（标题含咖啡液）   : {len(scope)}")
+    print(f"价格有效 / 销量有效      : {scope['price'].notna().sum()} / {scope['sales_min'].notna().sum()}")
+    print(f"整件口径 可算每100ml     : {len(ml)}")
+    print(f"整件口径 可算每100g      : {len(gk)}")
+    print(f"无整件量(仅单件量,不计单位成本): {(scope['total_ml'].isna() & scope['total_g'].isna()).sum()}")
+    print(f"价格区间                 : {scope['price'].min()} ~ {scope['price'].max()}，中位数 {scope['price'].median()}")
+    print(f"商用标记 / 大规格标记    : {(scope['is_b2b'] == 1).sum()} / {(scope['is_bigsize'] == 1).sum()}")
+    print(f"广告位 / 含推广文案店铺  : {(scope['is_ad'] == '1').sum()} / {(scope['is_promo'] == 1).sum()}")
+    print(f"非推广位（店铺名可用）   : {(scope['is_promo'] == 0).sum()}")
+    print()
+    print("— 品牌分层 —")
+    print(scope["brand_tier"].value_counts().to_string())
+    print("品牌词典命中:", int((scope["brand_source"] == "dict").sum()),
+          "| 标题+店铺佐证:", int((scope["brand_source"] == "title_shop").sum()))
+    print()
+    print("— 各搜索词命中数（去重后，品类内）—")
+    print(scope["keyword"].value_counts().to_string())
     print()
     print("— 价格带 × SKU 数 × 销量中位 —")
     g = known.groupby("price_band").agg(sku=("price", "size"), 销量中位=("sales_min", "median"))
     g = g.reindex(PRICE_BANDS).dropna(how="all")
     print(g.to_string())
+    g.to_csv(os.path.join(TAB_DIR, "price_band_summary.csv"), encoding="utf-8-sig")
     print()
-    print("— 品牌 TOP12 —")
-    print(df["brand"].value_counts().head(12).to_string())
+    print("— 品牌 TOP12（品牌层）—")
+    print(scope.loc[scope["brand_tier"] == "品牌", "brand"].value_counts().head(12).to_string())
     print()
-    print("— 每 100ml 价格（可算样本）—")
-    if len(unit):
-        print(f"中位数 {unit['price_per_100ml'].median()} 元，区间 "
-              f"{unit['price_per_100ml'].min()} ~ {unit['price_per_100ml'].max()}")
+    print(f"— 每 100ml（整件口径 n={len(ml)}）— 中位数 {ml['price_per_100ml'].median()}，"
+          f"区间 {ml['price_per_100ml'].min()} ~ {ml['price_per_100ml'].max()}")
+    print(f"— 每 100g（整件口径 n={len(gk)}）— 中位数 {gk['price_per_100g'].median()}，"
+          f"区间 {gk['price_per_100g'].min()} ~ {gk['price_per_100g'].max()}")
     print()
     print("— 规格形态 —")
-    print(df["unit_name"].value_counts().head(8).to_string())
+    print(scope["unit_name"].value_counts().head(10).to_string())
     print()
-    print("— 未识别品牌的样本（供人工补充品牌词表）—")
-    for t in df[df["brand"] == "未识别"]["title"].head(8):
-        print("   ", t[:52])
+    print("— 20元宽价格箱，空箱（≤1 SKU）—")
+    bins = pd.cut(scope["price"].dropna(), bins=range(0, 360, 20), right=False)
+    vc = bins.value_counts().sort_index()
+    empty = [f"{int(b.left)}-{int(b.right)}元:{int(c)}" for b, c in vc.items() if c <= 1]
+    print(" ".join(empty) if empty else "无")
+    print()
+    print("— 品牌明细 —")
+    bd = scope[scope["brand_tier"] == "品牌"].groupby(["brand", "brand_source"]).agg(
+        sku=("price", "size"), 价格中位=("price", "median"),
+        销量中位=("sales_min", "median"),
+        每100ml中位=("price_per_100ml", "median")).round(2)
+    bd = bd.sort_values("sku", ascending=False)
+    print(bd.head(22).to_string())
+    bd.reset_index().to_csv(os.path.join(TAB_DIR, "brand_summary.csv"), index=False, encoding="utf-8-sig")
 
     fig, axes = plt.subplots(2, 2, figsize=(14, 10))
-    vc = df["price_band"].value_counts().reindex(PRICE_BANDS).fillna(0)
+    vc = scope["price_band"].value_counts().reindex(PRICE_BANDS).fillna(0)
     axes[0][0].bar(PRICE_BANDS, vc.values, color="#2f6f6b")
     axes[0][0].set_title("价格带 SKU 分布")
     axes[0][0].set_ylabel("商品数")
     for i, v in enumerate(vc.values):
-        axes[0][0].text(i, v + 0.3, str(int(v)), ha="center", fontsize=9)
-    axes[0][1].hist(df["price"].dropna(), bins=25, color="#c96f3f")
+        axes[0][0].text(i, v + 1, str(int(v)), ha="center", fontsize=9)
+    axes[0][1].hist(scope["price"].dropna(), bins=30, color="#c96f3f")
     axes[0][1].set_title("价格分布（元）")
     axes[0][1].set_xlabel("实付价")
     med = known.groupby("price_band")["sales_min"].median().reindex(PRICE_BANDS)
     axes[1][0].bar(med.index, med.values, color="#4a7ba7")
-    axes[1][0].set_title("各价格带销量中位数（人付款，下界）")
+    axes[1][0].set_title("各价格带销量中位数（人付款下界）")
     axes[1][0].tick_params(axis="x", rotation=25)
-    br = df["brand"].value_counts().head(10)
-    axes[1][1].barh(br.index[::-1], br.values[::-1], color="#7a5c9e")
-    axes[1][1].set_title("品牌 TOP10（按 SKU 数）")
+    tier = scope["brand_tier"].value_counts().reindex(["品牌", "长尾店铺", "未识别"]).fillna(0)
+    axes[1][1].bar(tier.index, tier.values, color=["#2f6f6b", "#c96f3f", "#b9b9b9"])
+    axes[1][1].set_title("供给分层：品牌 / 长尾店铺 / 未识别")
+    axes[1][1].set_ylabel("商品数")
+    for i, v in enumerate(tier.values):
+        axes[1][1].text(i, v + 1, str(int(v)), ha="center", fontsize=9)
     plt.tight_layout()
-    out = os.path.join(FIG_DIR, "01_price_structure.png")
-    plt.savefig(out, dpi=140)
+    out1 = os.path.join(FIG_DIR, "01_price_structure.png")
+    plt.savefig(out1, dpi=140)
     plt.close()
+
+    fig, axes = plt.subplots(2, 2, figsize=(14, 10))
+    un = scope["unit_name"].value_counts().head(8)
+    axes[0][0].barh(un.index[::-1], un.values[::-1], color="#2f6f6b")
+    axes[0][0].set_title("规格形态分布（标题可解析）")
+    axes[0][0].set_xlabel("商品数")
+    axes[0][1].hist(ml["price_per_100ml"], bins=20, color="#c96f3f")
+    axes[0][1].set_title("每 100ml 价格分布（元，整件口径）")
+    axes[0][1].set_xlabel("每 100ml 元")
+    home = ml.loc[ml["is_b2b"] == 0, "price_per_100ml"].dropna()
+    biz = ml.loc[ml["is_b2b"] == 1, "price_per_100ml"].dropna()
+    keep = [d for d in (home, biz) if len(d) > 0]
+    labels = [f"{lb} n={len(d)}" for lb, d in (("家用标记", home), ("商用标记", biz)) if len(d) > 0]
+    axes[1][0].boxplot(keep, tick_labels=labels, showfliers=False)
+    axes[1][0].set_title("家用 vs 商用：每 100ml 价格（整件口径）")
+    axes[1][0].set_ylabel("每 100ml 元")
+    for b2b, color, label in ((0, "#2f6f6b", "家用"), (1, "#c96f3f", "商用")):
+        s = ml[ml["is_b2b"] == b2b]
+        axes[1][1].scatter(s["price"], s["price_per_100ml"], s=24, alpha=0.65,
+                           color=color, label=label, edgecolors="none")
+    axes[1][1].set_xlabel("单件实付价（元）")
+    axes[1][1].set_ylabel("每 100ml（元）")
+    axes[1][1].set_title("单件价格 vs 单位成本（整件口径）")
+    axes[1][1].legend()
+    plt.tight_layout()
+    out3 = os.path.join(FIG_DIR, "03_spec_unit_cost.png")
+    plt.savefig(out3, dpi=140)
+    plt.close()
+
+    spec_cnt = scope.groupby("unit_name").agg(
+        sku=("price", "size"),
+        价格中位=("price", "median"),
+        每100ml中位=("price_per_100ml", "median"),
+        每100g中位=("price_per_100g", "median")).round(2)
+    spec_cnt = spec_cnt[spec_cnt["sku"] >= 2].sort_values("sku", ascending=False)
+    spec_cnt.to_csv(os.path.join(TAB_DIR, "spec_structure.csv"), encoding="utf-8-sig")
+
     print()
-    print("图已保存:", out)
+    print("图已保存:")
+    for p in (out1, out3):
+        print("  ", p)
 
 
 if __name__ == "__main__":
