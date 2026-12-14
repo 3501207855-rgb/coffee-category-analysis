@@ -349,8 +349,8 @@ def main():
     os.makedirs(OUT_DIR, exist_ok=True)
     os.makedirs(FIG_DIR, exist_ok=True)
     os.makedirs(TAB_DIR, exist_ok=True)
-    df.to_csv(os.path.join(OUT_DIR, "coffee_clean.csv"), index=False, encoding="utf-8-sig")
-    scope.to_csv(os.path.join(OUT_DIR, "coffee_inscope.csv"), index=False, encoding="utf-8-sig")
+    df.to_csv(os.path.join(OUT_DIR, "coffee_clean.csv"), index=False, encoding="utf-8-sig", lineterminator="\n")
+    scope.to_csv(os.path.join(OUT_DIR, "coffee_inscope.csv"), index=False, encoding="utf-8-sig", lineterminator="\n")
 
     import matplotlib
     matplotlib.use("Agg")
@@ -389,7 +389,7 @@ def main():
     g = known.groupby("price_band").agg(sku=("price", "size"), 销量中位=("sales_min", "median"))
     g = g.reindex(PRICE_BANDS).dropna(how="all")
     print(g.to_string())
-    g.to_csv(os.path.join(TAB_DIR, "price_band_summary.csv"), encoding="utf-8-sig")
+    g.to_csv(os.path.join(TAB_DIR, "price_band_summary.csv"), encoding="utf-8-sig", lineterminator="\n")
     print()
     print("— 品牌 TOP12（品牌层）—")
     print(scope.loc[scope["brand_tier"] == "品牌", "brand"].value_counts().head(12).to_string())
@@ -415,7 +415,7 @@ def main():
         每100ml中位=("price_per_100ml", "median")).round(2)
     bd = bd.sort_values("sku", ascending=False)
     print(bd.head(22).to_string())
-    bd.reset_index().to_csv(os.path.join(TAB_DIR, "brand_summary.csv"), index=False, encoding="utf-8-sig")
+    bd.reset_index().to_csv(os.path.join(TAB_DIR, "brand_summary.csv"), index=False, encoding="utf-8-sig", lineterminator="\n")
 
     fig, axes = plt.subplots(2, 2, figsize=(14, 10))
     vc = scope["price_band"].value_counts().reindex(PRICE_BANDS).fillna(0)
@@ -476,7 +476,7 @@ def main():
         每100ml中位=("price_per_100ml", "median"),
         每100g中位=("price_per_100g", "median")).round(2)
     spec_cnt = spec_cnt[spec_cnt["sku"] >= 2].sort_values("sku", ascending=False)
-    spec_cnt.to_csv(os.path.join(TAB_DIR, "spec_structure.csv"), encoding="utf-8-sig")
+    spec_cnt.to_csv(os.path.join(TAB_DIR, "spec_structure.csv"), encoding="utf-8-sig", lineterminator="\n")
 
     print()
     print("图已保存:")

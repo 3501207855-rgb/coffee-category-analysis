@@ -1,7 +1,10 @@
+# 分析管线依赖（src/analyze.py、src/analyze_text.py、src/verify_readme.py）
 pandas>=2.0
 numpy>=1.24
-requests>=2.31
-beautifulsoup4>=4.12
-lxml>=4.9
 matplotlib>=3.7
-seaborn>=0.13
+
+# 采集程序 src/collect_*.js 运行在浏览器会话中，不依赖 Python 依赖；
+# 若要改写为 requests 直连采集（实测会被平台风控拦截，不推荐），另需：
+# requests>=2.31
+# beautifulsoup4>=4.12
+# lxml>=4.9
