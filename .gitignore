@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# 采集用到的登录态/凭据不入库
+.auth/
+cookies*.json
+*.storage_state.json
+
+# 大文件不入库，原始 CSV 压缩后放 data/raw
+*.zip
+!.gitkeep
