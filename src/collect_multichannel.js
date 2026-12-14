@@ -4,12 +4,14 @@
  * 设计要点
  * 1. 每条记录带 collected_at 时间戳 —— 支持多时段/多日采集与时段稳定性分析。
  * 2. 淘宝翻页实测低效（任意两页重叠 44/48，每偏移仅新增约 4 条），
- *    因此主要靠"换搜索词"扩样；京东翻页有效（30 条/页，跨页新增约 9 条），
- *    用 page 参数逐页取。
- * 3. 每次请求后检测人机验证 / 登录墙，命中立即停止并交还人工，不做绕过。
- * 4. 请求间隔默认 3.5 秒以上，避免给平台造成压力。
- * 5. 输出为 RFC4180 CSV：每个字段一律加双引号、内部双引号转义，
- *    避免标题里出现英文逗号时把一行拆坏（早期版本 join(",") 有此风险）。
+ *    因此主要靠"换搜索词"扩样；京东翻页有效（30 条/页，跨页新增约 9 条）。
+ * 3. 每次请求后检测人机验证 / 登录墙 / 平台限流页，命中先退避重试一次，
+ *    仍命中立即停止并交还人工，不做任何绕过。
+ * 4. 单页返回 0 条但没有命中封控特征时，依次换用备用 URL 形态重试，
+ *    避免"某个 URL 形态失效就整批作废"。
+ * 5. 请求间隔默认 3 秒以上（大批量采集时应显式调大到 30 秒以上）。
+ * 6. 输出为 RFC4180 CSV：每个字段一律加双引号、内部双引号转义，
+ *    避免标题里出现英文逗号时把一行拆坏。
  *
  * 字段（两平台统一命名，便于后续合并分析）：
  *   platform, keyword, page, collected_at, title, price, sales, shop, item_id, is_ad
@@ -60,6 +62,25 @@ function nowStamp() {
   const p = (n) => String(n).padStart(2, "0");
   return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " +
          p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
+}
+
+/** 同一关键词的候选 URL 形态：第一个失败（0 条且无封控特征）时依次换下一个。 */
+function urlVariants(platform, kw, pageNo, offset) {
+  const q = encodeURIComponent(kw);
+  if (platform === "jd") {
+    const s = (pageNo - 1) * 30;
+    return [
+      "https://search.jd.com/Search?keyword=" + q + "&enc=utf-8&page=" + pageNo + "&s=" + s,
+      "https://search.jd.com/Search?keyword=" + q + "&enc=utf-8&page=" + pageNo,
+      "https://search.jd.com/Search?keyword=" + q + "&enc=utf-8&page=" + pageNo + "&s=" + s + "&click=0",
+    ];
+  }
+  const off = offset ? "&s=" + offset : "";
+  return [
+    "https://s.taobao.com/search?tab=all" + off + "&q=" + q,
+    "https://s.taobao.com/search?q=" + q + off,
+    "https://s.taobao.com/search?initiative_id=tbindexz_20170306" + off + "&q=" + q,
+  ];
 }
 
 async function extractTaobao(page) {
@@ -121,78 +142,127 @@ async function extractJD(page) {
   });
 }
 
-/**
- * 采集一个关键词的一页。
- * 返回 { rows, blocked, needLogin, n } —— rows 为已抽取的原始字段数组。
- */
-async function scrapeOnce(page, platform, kw, pageNo) {
-  const url = platform === "jd"
-    ? "https://search.jd.com/Search?keyword=" + encodeURIComponent(kw) +
-      "&enc=utf-8&page=" + pageNo + "&s=" + ((pageNo - 1) * 30)
-    : "https://s.taobao.com/search?tab=all&q=" + encodeURIComponent(kw);
-
-  await page.goto(url, { waitUntil: "domcontentloaded", timeout: 40000 });
-  await page.waitForTimeout(platform === "jd" ? 3200 : 2800);
-
-  const probe = await page.evaluate((plat) => {
-    const s2 = (document.body ? document.body.innerText : "").slice(0, 2500);
+/** 探针：返回该页当前状态。 */
+async function probePage(page, platform) {
+  return await page.evaluate((plat) => {
+    const txt = (document.body ? document.body.innerText : "");
+    const s2 = txt.slice(0, 3000);
     const sel = plat === "jd" ? "[data-sku]" : 'div[class*="doubleCard--"]';
     return {
       n: document.querySelectorAll(sel).length,
-      bodyLen: (document.body ? document.body.innerText : "").length,
-      blocked: /安全验证|人机验证|点击验证|滑动|请完成验证|captcha|punish/i.test(s2),
-      needLogin: plat === "jd" ? /请登录|登录后查看/.test(s2) : /亲，请登录|请登录/.test(s2)
+      bodyLen: txt.length,
+      blocked: /安全验证|人机验证|点击验证|滑动|请完成验证|captcha|punish/i.test(s2)
+               || /访问频繁|抱歉由于访问|请稍后再试/.test(s2),
+      needLogin: plat === "jd" ? /请登录|登录后查看/.test(s2) : /亲，请登录|请登录/.test(s2),
+      loading: /加载中/.test(s2) && txt.length < 400,
     };
   }, platform);
-
-  if (probe.blocked || probe.needLogin) {
-    return { rows: [], blocked: probe.blocked, needLogin: probe.needLogin, n: 0 };
-  }
-  const rows = platform === "jd" ? await extractJD(page) : await extractTaobao(page);
-  return { rows, blocked: false, needLogin: false, n: rows.length };
 }
 
-async function collectBatch(platform, keywords, opts) {
+/**
+ * 等待结果渲染出来。
+ * 淘宝搜索页的结果是异步渲染的，页面先显示"加载中..."，结果由接口返回后再挂载；
+ * 固定等待 2.8 秒会把"还没渲染完"误判成"没结果"。这里改成轮询等待，
+ * 最多等 maxWaitMs；期间若命中封控特征立即返回。
+ */
+async function waitForResults(page, platform, maxWaitMs) {
+  const deadline = Date.now() + (maxWaitMs || 15000);
+  let probe = await probePage(page, platform);
+  while (Date.now() < deadline) {
+    if (probe.blocked || probe.needLogin || probe.n > 0) break;
+    await sleep(1200);
+    probe = await probePage(page, platform);
+  }
+  return probe;
+}
+
+/** 采集一个关键词的一页；0 条时依次换用备用 URL 形态。 */
+async function scrapeOnce(page, platform, kw, pageNo, offset) {
+  const variants = urlVariants(platform, kw, pageNo, offset);
+  let last = { rows: [], blocked: false, needLogin: false, n: 0, variant: -1 };
+  for (let vi = 0; vi < variants.length; vi++) {
+    await page.goto(variants[vi], { waitUntil: "domcontentloaded", timeout: 40000 });
+    await page.waitForTimeout(platform === "jd" ? 1500 : 1500);
+    const probe = await waitForResults(page, platform, platform === "jd" ? 12000 : 20000);
+    if (probe.blocked || probe.needLogin) {
+      return { rows: [], blocked: probe.blocked, needLogin: probe.needLogin, n: 0, variant: vi };
+    }
+    if (probe.n > 0) {
+      const rows = platform === "jd" ? await extractJD(page) : await extractTaobao(page);
+      return { rows, blocked: false, needLogin: false, n: rows.length, variant: vi };
+    }
+    last = { rows: [], blocked: false, needLogin: false, n: 0, variant: vi };
+    if (vi < variants.length - 1) await sleep(1500);
+  }
+  return last;
+}
+
+/**
+ * 采集一批关键词。命中封控时先退避重试一次，仍命中才停止。
+ */
+async function collectBatch(page, platform, keywords, opts) {
   const opts2 = opts || {};
   const pages = platform === "jd" ? (opts2.pages || 3) : (opts2.pages || 1);
-  const interval = opts2.intervalMs || 3600;
+  const interval = opts2.intervalMs || 3000;
+  const blockWait = opts2.blockWaitMs || 90000;
   const lines = [];
   const log = [];
-  const stamp0 = nowStamp();
 
   for (const kw of keywords) {
-    let added = 0;
     for (let pg = 1; pg <= pages; pg++) {
-      let res;
-      try {
-        res = await scrapeOnce(page, platform, kw, pg);
-      } catch (e) {
-        log.push({ keyword: kw, page: pg, status: "error", msg: String((e && e.message) || e).slice(0, 150) });
-        return { platform, lines, log, stopped: true, reason: "error", keyword: kw };
-      }
-      if (res.blocked || res.needLogin) {
+      let res = null;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          res = await scrapeOnce(page, platform, kw, pg, opts2.offset || 0);
+        } catch (e) {
+          log.push({ keyword: kw, page: pg, status: "error", msg: String((e && e.message) || e).slice(0, 150) });
+          return { platform, lines, log, stopped: true, reason: "error", keyword: kw };
+        }
+        if (!res.blocked && !res.needLogin) break;
+        if (attempt === 0) { await sleep(blockWait); continue; }
         log.push({ keyword: kw, page: pg, status: res.blocked ? "verify" : "login" });
         return { platform, lines, log, stopped: true, reason: res.blocked ? "verify" : "login", keyword: kw };
       }
       const stamp = nowStamp();
+      let added = 0;
       for (const r of res.rows) {
         if (!r[4]) continue;                     // 无 item_id 的行丢弃
         lines.push([platform, kw, String(pg), stamp, r[0], r[1], r[2], r[3], r[4], r[5]]);
         added += 1;
       }
-      log.push({ keyword: kw, page: pg, n: res.n, added });
-      if (res.n === 0) break;   // 该关键词在这一页已无结果，不再翻页
+      log.push({ keyword: kw, page: pg, n: res.n, added, variant: res.variant });
+      if (res.n === 0) break;                    // 该关键词这一页无结果，不再翻页
       if (pg < pages) await sleep(interval);
     }
     await sleep(interval);
   }
-  return { platform, lines, log, stopped: false, stamp0 };
+  return { platform, lines, log, stopped: false };
+}
+
+/**
+ * 浏览器程序入口：按 arg 指定平台与关键词采集一批。
+ * 采集时由浏览器程序注入本文件后调用 runBatch(arg)；
+ * 保留在仓库里是为了让"采集一批"这件事本身可复现。
+ */
+async function runBatch(cfg) {
+  const platform = cfg.platform;
+  const startUrl = urlVariants(platform, cfg.keywords[0], 1, cfg.offset || 0)[0];
+  const page = await browser.newPage(startUrl);
+  let out;
+  try {
+    out = await collectBatch(page, platform, cfg.keywords, cfg);
+  } catch (err) {
+    out = { fatal: String((err && err.stack) || err).slice(0, 600) };
+  } finally {
+    try { await page.close(); } catch (e2) {}
+  }
+  return out;
 }
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     TAOBAO_KEYWORDS, JD_KEYWORDS, CSV_HEADER,
-    csvCell, csvRow, nowStamp,
-    extractTaobao, extractJD, scrapeOnce, collectBatch
+    csvCell, csvRow, nowStamp, urlVariants,
+    extractTaobao, extractJD, probePage, waitForResults, scrapeOnce, collectBatch, runBatch
   };
 }

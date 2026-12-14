@@ -31,6 +31,9 @@ OUT = os.path.join(ROOT, "data", "processed")
 MC_COLUMNS = ["platform", "keyword", "page", "collected_at", "title", "price",
               "sales", "shop", "item_id", "is_ad"]
 
+# 相邻采样批次间隔超过该分钟数即视为不同时段
+SLOT_GAP_MIN = 15
+
 
 def parse_sales_mc(text, platform):
     """两平台销量文案 -> 下界数值；解析不出按缺失处理。
@@ -98,6 +101,7 @@ def enrich(df):
     out["hour"] = ts.dt.hour
     out["slot"] = ts.dt.strftime("%Y-%m-%d %H时")
     out["ts"] = ts
+    out["wave"] = out["source_file"]
     return out
 
 
@@ -105,6 +109,27 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     raw = load_mc_raw()
     obs = enrich(raw)
+
+    # 采样批次聚类成时段：一个文件 = 一个采样批次；
+    # 相邻批次间隔超过 SLOT_GAP_MIN 分钟视为不同时段（同一轮连续采集算一个时段）
+    wave_start = obs.groupby("wave")["ts"].min().sort_values()
+    wave_end = obs.groupby("wave")["ts"].max()
+    slot_of, prev, sid = {}, None, 0
+    for wave, t in wave_start.items():
+        if prev is None or (t - prev).total_seconds() > SLOT_GAP_MIN * 60:
+            sid += 1
+        slot_of[wave] = sid
+        prev = t
+    obs["slot_id"] = obs["wave"].map(slot_of)
+    slot_label, slot_lo, slot_hi = {}, {}, {}
+    for wave, i in slot_of.items():
+        slot_label[i] = "S%d" % i
+        lo, hi = wave_start[wave], wave_end[wave]
+        slot_lo[i] = min(slot_lo.get(i, lo), lo)
+        slot_hi[i] = max(slot_hi.get(i, hi), hi)
+    obs["slot_name"] = obs["slot_id"].map(slot_label)
+    obs["slot_span"] = obs["slot_id"].map(
+        lambda i: "%s~%s" % (slot_lo[i].strftime("%m-%d %H:%M"), slot_hi[i].strftime("%H:%M")))
     obs.to_csv(os.path.join(OUT, "mc_obs.csv"), index=False, encoding="utf-8-sig", lineterminator="\n")
 
     sku = obs.drop_duplicates(subset=["platform", "item_id"], keep="first").reset_index(drop=True)
