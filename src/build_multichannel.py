@@ -105,13 +105,13 @@ def enrich(df):
     return out
 
 
-def main():
-    os.makedirs(OUT, exist_ok=True)
-    raw = load_mc_raw()
-    obs = enrich(raw)
+def assign_slots(obs):
+    """采样批次聚类成时段。
 
-    # 采样批次聚类成时段：一个文件 = 一个采样批次；
-    # 相邻批次间隔超过 SLOT_GAP_MIN 分钟视为不同时段（同一轮连续采集算一个时段）
+    一个原始文件 = 一个采样批次（一次观测）；
+    相邻批次间隔超过 SLOT_GAP_MIN 分钟即视为不同时段（同一轮连续采集算一个时段）。
+    建库与 README 校验脚本共用这一份实现，保证口径一致。
+    """
     wave_start = obs.groupby("wave")["ts"].min().sort_values()
     wave_end = obs.groupby("wave")["ts"].max()
     slot_of, prev, sid = {}, None, 0
@@ -120,16 +120,26 @@ def main():
             sid += 1
         slot_of[wave] = sid
         prev = t
-    obs["slot_id"] = obs["wave"].map(slot_of)
+    out = obs.copy()
+    out["slot_id"] = out["wave"].map(slot_of)
     slot_label, slot_lo, slot_hi = {}, {}, {}
     for wave, i in slot_of.items():
         slot_label[i] = "S%d" % i
         lo, hi = wave_start[wave], wave_end[wave]
         slot_lo[i] = min(slot_lo.get(i, lo), lo)
         slot_hi[i] = max(slot_hi.get(i, hi), hi)
-    obs["slot_name"] = obs["slot_id"].map(slot_label)
-    obs["slot_span"] = obs["slot_id"].map(
+    out["slot_name"] = out["slot_id"].map(slot_label)
+    out["slot_span"] = out["slot_id"].map(
         lambda i: "%s~%s" % (slot_lo[i].strftime("%m-%d %H:%M"), slot_hi[i].strftime("%H:%M")))
+    return out
+
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    raw = load_mc_raw()
+    obs = enrich(raw)
+
+    obs = assign_slots(obs)
     obs.to_csv(os.path.join(OUT, "mc_obs.csv"), index=False, encoding="utf-8-sig", lineterminator="\n")
 
     sku = obs.drop_duplicates(subset=["platform", "item_id"], keep="first").reset_index(drop=True)

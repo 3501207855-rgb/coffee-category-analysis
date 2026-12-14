@@ -217,6 +217,129 @@ def main():
     chk("结论引用", "CR1(瑞幸占品牌层)", round(bcount.iloc[0] / len(brands), 3), 0.405)
     chk("结论引用", "品牌层 SKU 合计", len(brands), 158)
 
+    # ==================== 第二阶段（跨平台 · 多时段）====================
+    # 第二阶段的数字用同一份代码重算：
+    #   build_multichannel 负责建库（复用第一阶段解析口径）
+    #   analyze_multichannel 负责指标计算（漂移 / 重合度 / 效应 / 复检）
+    # 校验时按 README 声明的数据截止时间切片，定时采集后续新增的数据不影响本校验。
+    import build_multichannel as bm
+    import analyze_multichannel as am
+
+    MC_CUTOFF = "2026-12-14 16:36"
+    readme_text = open(os.path.join(ROOT, "README.md"), encoding="utf-8").read()
+
+    def chk_text(name, needle):
+        checks.append(("第二阶段·文中引用", name, 1 if needle in readme_text else 0, 1, needle in readme_text))
+
+    chk("第二阶段", "README 含数据截止时间", 1 if MC_CUTOFF in readme_text else 0, 1)
+
+    raw2 = bm.load_mc_raw()
+    obs2 = bm.enrich(raw2)
+    obs2 = obs2[obs2["collected_at"] <= MC_CUTOFF].copy()
+    obs2 = bm.assign_slots(obs2)
+    sku2 = obs2.drop_duplicates(subset=["platform", "item_id"], keep="first").reset_index(drop=True)
+    sc2 = sku2[sku2["in_scope"] == 1].copy()
+
+    chk("第二阶段·规模", "观测数", len(obs2), 4367)
+    chk("第二阶段·规模", "采样批次数", int(obs2["wave"].nunique()), 15)
+    chk("第二阶段·规模", "采集时段数", int(obs2["slot_id"].nunique()), 2)
+    chk("第二阶段·规模", "去重 SKU 数", len(sku2), 1340)
+    chk("第二阶段·规模", "品类内 SKU 数", len(sc2), 914)
+    chk("第二阶段·规模", "淘宝品类内 SKU", int((sc2["platform"] == "taobao").sum()), 893)
+    chk("第二阶段·规模", "京东品类内 SKU", int((sc2["platform"] == "jd").sum()), 21)
+    chk("第二阶段·规模", "淘宝覆盖搜索词", int(sc2[sc2["platform"] == "taobao"]["keyword"].nunique()), 48)
+
+    tb = sc2[sc2["platform"] == "taobao"]
+    jd = sc2[sc2["platform"] == "jd"]
+    chk("第二阶段·平台画像", "淘宝价格中位", round(tb["price"].median(), 2), 20.1)
+    chk("第二阶段·平台画像", "京东价格中位", round(jd["price"].median(), 2), 35.9)
+    chk("第二阶段·平台画像", "淘宝推广位占比", round((tb["is_promo"] == 1).mean(), 3), 0.355)
+    chk("第二阶段·平台画像", "京东推广位占比", round((jd["is_promo"] == 1).mean(), 3), 0.238)
+
+    tb_ml = tb[tb["price_per_100ml"].notna()]
+    jd_ml = jd[jd["price_per_100ml"].notna()]
+    chk("第二阶段·单位成本", "淘宝每100ml可算数", len(tb_ml), 133)
+    chk("第二阶段·单位成本", "淘宝每100ml中位", round(tb_ml["price_per_100ml"].median(), 2), 9.30)
+    chk("第二阶段·单位成本", "京东每100ml可算数", len(jd_ml), 9)
+    chk("第二阶段·单位成本", "京东每100ml中位", round(jd_ml["price_per_100ml"].median(), 2), 17.70)
+    tb_gk = tb[tb["price_per_100g"].notna()]
+    chk("第二阶段·单位成本", "淘宝每100g可算数", len(tb_gk), 54)
+    chk("第二阶段·单位成本", "淘宝每100g中位", round(tb_gk["price_per_100g"].median(), 2), 8.84)
+
+    def conc_of(sub):
+        b = sub[sub["brand_tier"] == "品牌"]
+        s = b["brand"].value_counts() / len(b)
+        return len(b), s, int((s ** 2).sum() * 10000), b["brand"].value_counts()
+
+    tb_n, tb_share, tb_hhi, tb_bc = conc_of(tb)
+    jd_n, jd_share, jd_hhi, jd_bc = conc_of(jd)
+    chk("第二阶段·集中度", "淘宝品牌层 SKU", tb_n, 486)
+    chk("第二阶段·集中度", "淘宝瑞幸 SKU", int(tb_bc.get("瑞幸", 0)), 148)
+    chk("第二阶段·集中度", "淘宝 CR3", round(tb_share.head(3).sum(), 3), 0.494)
+    chk("第二阶段·集中度", "淘宝 HHI", tb_hhi, 1354)
+    chk("第二阶段·集中度", "京东品牌层 SKU", jd_n, 16)
+    chk("第二阶段·集中度", "京东 CR3", round(jd_share.head(3).sum(), 3), 0.812)
+    chk("第二阶段·集中度", "京东 HHI", jd_hhi, 2812)
+
+    matched = am.compute_matched_keyword_price(sc2)
+    chk("第二阶段·跨平台", "同关键词配对个数", len(matched), 1)
+    if len(matched):
+        m0 = matched.iloc[0]
+        chk("第二阶段·跨平台", "配对关键词", m0["关键词"], "咖啡液")
+        chk("第二阶段·跨平台", "淘宝价格中位(配对)", m0["淘宝价格中位"], 11.9)
+        chk("第二阶段·跨平台", "京东价格中位(配对)", m0["京东价格中位"], 35.9)
+        chk("第二阶段·跨平台", "京东/淘宝 倍数", m0["京东/淘宝"], 3.017)
+
+    wave_info = am.compute_wave_info(obs2)
+    drift = am.compute_drift(obs2, wave_info)
+    sel = am.compute_selection_effect(obs2, wave_info)
+    effect = am.compute_effect_comparison(drift, sel)
+    chk("第二阶段·稳定性", "有重复观测的搜索词数", len(drift), 12)
+    chk("第二阶段·稳定性", "漂移中位(%)", round(drift["相对漂移"].median() * 100, 1), 10.9)
+    chk("第二阶段·稳定性", "漂移最大(%)", round(drift["相对漂移"].max() * 100, 1), 74.9)
+    chk("第二阶段·稳定性", "漂移<=5%的搜索词占比", round((drift["相对漂移"] <= 0.05).mean(), 3), 0.0)
+    chk("第二阶段·稳定性", "最长观测间隔分钟", round(drift["首批与末批间隔分钟"].max(), 0), 62.0)
+    chk("第二阶段·稳定性", "最短观测间隔分钟", round(drift["首批与末批间隔分钟"].min(), 0), 29.0)
+
+    overlap = am.compute_result_overlap(obs2, wave_info)
+    chk("第二阶段·结果集", "有相邻快照对的搜索词数", len(overlap), 12)
+    chk("第二阶段·结果集", "最低重合度", round(overlap["重合度最低"].min(), 2), 0.39)
+
+    item_price, price_stability = am.compute_price_stability(obs2)
+    chk("第二阶段·价格稳定性", "重复观测商品数", price_stability["重复观测商品数"], 387)
+    chk("第二阶段·价格稳定性", "价格未变占比(%)", round(price_stability["价格未变占比"] * 100, 1), 87.1)
+    chk("第二阶段·价格稳定性", "相对变动中位", price_stability["相对变动中位"], 0.0)
+
+    chk("第二阶段·效应对比", "关键词选择效应", effect.loc[effect["效应"] == "关键词选择", "值"].iloc[0], 0.8456)
+    chk("第二阶段·效应对比", "采样时间效应", effect.loc[effect["效应"] == "采样时间", "值"].iloc[0], 0.1090)
+    chk("第二阶段·效应对比", "倍数", effect.loc[effect["效应"].str.startswith("倍数"), "值"].iloc[0], 7.76)
+
+    recheck = am.compute_phase1_recheck(sc2, obs2)
+    concl = recheck[recheck["指标类型"] == "结论类"]
+    chk("第二阶段·复检", "结论类指标数", len(concl), 18)
+    grades = concl["总变化评级"].value_counts().to_dict()
+    chk("第二阶段·复检", "基本一致", int(grades.get("基本一致", 0)), 2)
+    chk("第二阶段·复检", "小幅变化", int(grades.get("小幅变化", 0)), 6)
+    chk("第二阶段·复检", "中等变化", int(grades.get("中等变化", 0)), 7)
+    chk("第二阶段·复检", "明显变化", int(grades.get("明显变化", 0)), 3)
+
+    def rc(name, col):
+        return recheck.loc[recheck["指标"] == name, col].iloc[0]
+
+    chk("第二阶段·复检", "瑞幸占比(全框)", rc("瑞幸占品牌层比例", "阶段二_48词全框"), 30.5)
+    chk("第二阶段·复检", "瑞幸占比(同框)", rc("瑞幸占品牌层比例", "阶段二_同12词多批"), 32.8)
+    chk("第二阶段·复检", "每100ml中位(全框)", rc("每100ml 中位数", "阶段二_48词全框"), 9.30)
+    chk("第二阶段·复检", "每100ml中位(同框)", rc("每100ml 中位数", "阶段二_同12词多批"), 9.95)
+    chk("第二阶段·复检", "主张溢价[鲜萃](全框)", rc("主张溢价[鲜萃]", "阶段二_48词全框"), 0.87)
+    chk("第二阶段·复检", "主张溢价[进口](全框)", rc("主张溢价[进口]", "阶段二_48词全框"), 1.11)
+    chk("第二阶段·复检", "主张溢价[冷萃](全框)", rc("主张溢价[冷萃]", "阶段二_48词全框"), 1.17)
+    chk("第二阶段·复检", "价格带20-30元占比(全框)", rc("价格带[20-30元]占比", "阶段二_48词全框"), 18.8)
+
+    # README 正文里引用的关键数字，必须真的出现在文中
+    for needle in ["4367", "1340", "914", "3.02", "10.9%", "74.9%", "87.1%", "7.76",
+                   "0.39", "30.5%", "9.30", "0.87", "1.11", "1.17", "18.8%", "2026-12-14 16:36"]:
+        chk_text(f"文中出现[{needle}]", needle)
+
     failed = [c for c in checks if not c[4]]
     print("=" * 66)
     print(f"README 数字校验：共 {len(checks)} 项，不一致 {len(failed)} 项")
