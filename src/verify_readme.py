@@ -178,6 +178,41 @@ def main():
     chk("品牌格局", "CR5", round(share.head(5).sum(), 3), 0.684)
     chk("品牌格局", "HHI", int((share ** 2).sum() * 10000), 1915)
 
+    # --- 3.1 价格带补充数字 ---
+    chk("价格带", "20-50元 合计SKU", int(band["20-30元"] + band["30-50元"]), 88)
+    bins = pd.cut(df["price"].dropna(), bins=range(0, 360, 20), right=False)
+    bvc = bins.value_counts()
+    for lo_, hi_, v in [(120, 140, 0), (220, 240, 0), (240, 260, 0), (260, 280, 0),
+                        (280, 300, 0), (300, 320, 0)]:
+        chk("价格带", f"空白带 {lo_}-{hi_} 元 SKU 数", int(bvc.get(pd.Interval(lo_, hi_), 0)), v)
+    chk("价格带", "100元以上 SKU 数", int(band["100元以上"]), 10)
+
+    # --- 3.3 品牌数量口径 ---
+    all_brand_counts = brands["brand"].value_counts()
+    chk("品牌格局", "品牌层 distinct 品牌数", int(len(all_brand_counts)), 26)
+    chk("品牌格局", "非瑞幸品牌数", int(len(all_brand_counts)) - 1, 25)
+    chk("品牌格局", "非瑞幸品牌 SKU 合计", int(all_brand_counts.drop("瑞幸").sum()), 94)
+    chk("品牌格局", "非瑞幸品牌单个最大 SKU 数", int(all_brand_counts.drop("瑞幸").max()), 13)
+
+
+    # 口径自检：value_counts().nunique() 数的是"不同计数值的个数"，不是品牌数。
+    # 用两个独立方式确认品牌数，避免断言本身写错对象。
+    chk("口径自检", "品牌数(直接nunique)", int(brands["brand"].nunique()), 26)
+    chk("口径自检", "品牌数(value_counts长度)", int(len(brands["brand"].value_counts())), 26)
+    chk("口径自检", "品牌层SKU总数", int(len(brands)), 158)
+    # --- 3.4 商用价格带分布 ---
+    ct = pd.crosstab(df["price_band"], df["is_b2b"])
+    b2b_total = int((df["is_b2b"] == 1).sum())
+    in_10_50 = int(ct.loc[["10-20元", "20-30元", "30-50元"], 1].sum())
+    chk("家用商用", "商用落在10-50元带", in_10_50, 34)
+    chk("家用商用", "商用总数", b2b_total, 38)
+    chk("家用商用", "商用在0-10元带", int(ct.loc["0-10元", 1]), 3)
+    chk("家用商用", "商用在50-100元带", int(ct.loc["50-100元", 1]), 1)
+
+    # --- 标题长度：确认采集端 100 字符截取未触发（单位成本缺口的归因）---
+    chk("规格", "品类内标题最长字符数", int(df["title"].str.len().max()), 42)
+    chk("规格", "标题长度>=100 的商品数(截取未触发)", int((df["title"].str.len() >= 100).sum()), 0)
+
     # --- 3.7 选品结论引用的数字 ---
     chk("结论引用", "CR1(瑞幸占品牌层)", round(bcount.iloc[0] / len(brands), 3), 0.405)
     chk("结论引用", "品牌层 SKU 合计", len(brands), 158)
