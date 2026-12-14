@@ -70,7 +70,8 @@ def parse_brand(title):
             cand = core[:idx]
             cand = re.sub(r"[，,。!！:：|\-_/\\+0-9A-Za-z\u4e00-\u9fa5]*$", "", cand) if cand.endswith("进口") else cand
             cand = cand.replace("日本进口", "").replace("进口", "").strip()
-            if 1 < len(cand) <= 8 and cand not in BLOCK_BRAND_WORDS:
+            if (1 < len(cand) <= 8 and cand not in BLOCK_BRAND_WORDS
+                    and not re.search(r"[0-9倍xX*]", cand)):
                 return cand
     return "未识别"
 
