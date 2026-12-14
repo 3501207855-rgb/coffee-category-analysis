@@ -1,0 +1,2 @@
+﻿sample_key,layer,title,错误字段,错误类型,标注,解析,说明
+taobao_945788992024,L1_简单,瑞幸咖啡 生椰拿铁尝鲜装速溶冰美式黑咖啡含咖啡液3杯 椰浆125g,件数,件数数值错,brand=瑞幸 spec=nan nan count=nan,brand=瑞幸 spec=nan nan count=3.0,125g 是椰浆重量不是咖啡规格；3杯是饮用杯数不是包装件数

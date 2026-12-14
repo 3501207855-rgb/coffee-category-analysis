@@ -1,0 +1,229 @@
+# -*- coding: utf-8 -*-
+"""生成 README.md 里的数据表格。
+
+README 里的数字表格不手写：全部由本脚本从 output/tables/*.csv 与
+data/processed/*.csv 生成，写回 README.md 中
+
+    <!-- AUTO:表名 -->
+    ...内容...
+    <!-- END AUTO:表名 -->
+
+之间的部分。数据或代码变了，重跑本脚本即可，README 不需要手工同步。
+
+用法：
+    python src/build_readme.py          # 生成并写回 README.md
+    python src/build_readme.py --check  # 只校验 README 是否与当前数据一致（CI 用，有差异退出码 1）
+"""
+import io
+import os
+import sys
+
+import pandas as pd
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TAB = os.path.join(ROOT, "output", "tables")
+PROC = os.path.join(ROOT, "data", "processed")
+README = os.path.join(ROOT, "README.md")
+
+
+def _read(name):
+    p = os.path.join(TAB, name)
+    if not os.path.exists(p):
+        raise SystemExit("缺少结果表 %s，请先运行对应分析脚本" % name)
+    return pd.read_csv(p, encoding="utf-8-sig")
+
+
+def md_table(df, floatfmt=2, max_rows=None):
+    """把 DataFrame 转成 GitHub 风格的 Markdown 表格。"""
+    d = df.copy()
+    if max_rows is not None:
+        d = d.head(max_rows)
+    cols = list(d.columns)
+    lines = ["| " + " | ".join(str(c) for c in cols) + " |",
+             "| " + " | ".join("---" for _ in cols) + " |"]
+    for _, row in d.iterrows():
+        cells = []
+        for c in cols:
+            v = row[c]
+            if isinstance(v, float):
+                if pd.isna(v):
+                    cells.append("-")
+                else:
+                    cells.append(("%%.%df" % floatfmt) % v)
+            elif v is None or (isinstance(v, str) and v.strip() == ""):
+                cells.append("-")
+            elif isinstance(v, (bool,)):
+                cells.append("是" if v else "否")
+            else:
+                s = str(v)
+                if s.endswith(".0"):
+                    s = s[:-2]
+                cells.append(s)
+        lines.append("| " + " | ".join(cells) + " |")
+    return "\n".join(lines)
+
+
+def block_scale():
+    obs = pd.read_csv(os.path.join(PROC, "mc_obs.csv"), encoding="utf-8-sig")
+    sku = pd.read_csv(os.path.join(PROC, "mc_sku.csv"), encoding="utf-8-sig")
+    scope = pd.read_csv(os.path.join(PROC, "mc_inscope.csv"), encoding="utf-8-sig")
+    tb = scope[scope["platform"] == "taobao"]
+    jd = scope[scope["platform"] == "jd"]
+    rows = [
+        {"口径": "原始采集观测", "数量": len(obs),
+         "说明": "data/raw_mc/ 全部批次文件的行数"},
+        {"口径": "去重商品数", "数量": len(sku),
+         "说明": "按 (平台, 商品ID) 去重"},
+        {"口径": "品类内商品数", "数量": len(scope),
+         "说明": "标题含“咖啡液”，阶段二主分析口径"},
+        {"口径": "品类内 · 淘宝", "数量": len(tb),
+         "说明": "覆盖 %d 个搜索词" % tb["keyword"].nunique()},
+        {"口径": "品类内 · 京东", "数量": len(jd),
+         "说明": "仅 %d 个搜索词，结论只作线索" % jd["keyword"].nunique()},
+        {"口径": "采样批次", "数量": int(obs["wave"].nunique()),
+         "说明": "全部集中在 %s 至 %s" % (
+             str(obs["collected_at"].min())[:16], str(obs["collected_at"].max())[:16])},
+    ]
+    return md_table(pd.DataFrame(rows))
+
+
+def block_core():
+    d = _read("mc_bootstrap_ci.csv")
+    d = d.rename(columns={
+        "平台": "平台", "指标": "指标", "样本量n": "样本量 n",
+        "中位数": "中位数", "CI95下界": "CI95 下界", "CI95上界": "CI95 上界",
+        "区间宽度": "区间宽度", "可信等级": "可信等级"})
+    cols = ["平台", "指标", "样本量 n", "中位数", "CI95 下界", "CI95 上界",
+            "区间宽度", "可信等级"]
+    return md_table(d[cols])
+
+
+def block_priceband():
+    d = _read("mc_platform_priceband.csv").copy()
+    d["占比"] = d["占比"] * 100
+    d = d.rename(columns={"平台": "平台", "价格带": "价格带", "SKU数": "商品数",
+                          "占比": "占比 %"})
+    return md_table(d[["平台", "价格带", "商品数", "占比 %"]])
+
+
+def block_quality():
+    d = _read("mc_quality_summary.csv")
+    return md_table(d)
+
+
+def block_sensitivity():
+    d = _read("mc_sensitivity.csv")
+    return md_table(d)
+
+
+def block_shop():
+    d = _read("mc_official_dealer.csv")
+    return md_table(d)
+
+
+def block_expiry():
+    d = _read("mc_expiry_promo.csv")
+    return md_table(d)
+
+
+def block_effect():
+    d = _read("mc_effect_fair.csv")
+    return md_table(d)
+
+
+def block_parse():
+    d = _read("parse_accuracy_report.csv")
+    d = d.rename(columns={"字段": "字段", "样本量n": "样本量 n", "正确数": "正确数",
+                          "准确率%": "准确率 %", "bootstrap_CI95下": "CI95 下界",
+                          "bootstrap_CI95上": "CI95 上界", "是否达到95%": "达到 95%",
+                          "未达标时处理": "未达标时处理"})
+    cols = ["字段", "样本量 n", "正确数", "准确率 %", "CI95 下界", "CI95 上界",
+            "达到 95%", "未达标时处理"]
+    return md_table(d[cols])
+
+
+def block_claim():
+    d = _read("mc_claim_by_platform.csv")
+    d = d[d["平台"] == "taobao"].copy()
+    d = d[d["商品数"] >= 10]
+    d = d.rename(columns={"平台": "平台", "主张组": "主张组", "主张词": "主张词",
+                          "商品数": "商品数", "覆盖率": "覆盖率",
+                          "全体价格中位": "全体价格中位", "价格中位": "该主张价格中位",
+                          "价差倍数": "价差倍数"})
+    cols = ["主张组", "主张词", "商品数", "覆盖率", "该主张价格中位", "价差倍数"]
+    return md_table(d[cols], max_rows=20)
+
+
+def block_cross():
+    """跨平台比较：同关键词配对 + 同关键词跨批次区间下的比值范围。"""
+    m = _read("mc_matched_keyword_price.csv")
+    bykw = _read("mc_effect_fair_by_keyword.csv")
+    ci = _read("mc_bootstrap_ci.csv")
+    jd_med = float(ci[(ci["平台"] == "jd") & (ci["指标"] == "价格中位")]["中位数"].iloc[0])
+    rows = []
+    for _, r in m.iterrows():
+        rows.append({"口径": "同关键词配对（%s）" % r["关键词"],
+                     "淘宝价格中位": r["淘宝价格中位"], "京东价格中位": r["京东价格中位"],
+                     "京东/淘宝": r["京东/淘宝"], "淘宝商品数": r["淘宝SKU"],
+                     "京东商品数": r["京东SKU"], "可信等级": "线索"})
+    for _, r in bykw.iterrows():
+        if r["搜索词"] != "咖啡液":
+            continue
+        rows.append({"口径": "同关键词跨批次区间（淘宝 咖啡液，%d 批）" % r["批次数"],
+                     "淘宝价格中位": "%.2f ~ %.2f" % (r["最低批次中位"], r["最高批次中位"]),
+                     "京东价格中位": jd_med,
+                     "京东/淘宝": "%.2f ~ %.2f" % (jd_med / r["最高批次中位"],
+                                                jd_med / r["最低批次中位"]),
+                     "淘宝商品数": "-", "京东商品数": "-", "可信等级": "线索"})
+    return md_table(pd.DataFrame(rows))
+
+
+BLOCKS = {
+    "scale": block_scale,
+    "core": block_core,
+    "priceband": block_priceband,
+    "quality": block_quality,
+    "sensitivity": block_sensitivity,
+    "shop": block_shop,
+    "expiry": block_expiry,
+    "effect": block_effect,
+    "parse": block_parse,
+    "claim": block_claim,
+    "cross": block_cross,
+}
+
+
+def render(readme_text):
+    """把 README 里所有 AUTO 块替换成当前数据生成的表格，返回新文本。"""
+    out = readme_text
+    for name, fn in BLOCKS.items():
+        begin = "<!-- AUTO:%s -->" % name
+        end = "<!-- END AUTO:%s -->" % name
+        i = out.find(begin)
+        j = out.find(end)
+        if i < 0 or j < 0:
+            raise SystemExit("README 缺少标记块：%s" % name)
+        body = fn().strip()
+        out = out[:i + len(begin)] + "\n" + body + "\n" + out[j:]
+    return out
+
+
+def main():
+    check = "--check" in sys.argv
+    if not os.path.exists(README):
+        raise SystemExit("找不到 README.md")
+    old = io.open(README, encoding="utf-8").read()
+    new = render(old)
+    if check:
+        if old != new:
+            print("README 中的自动表格与当前数据不一致，请运行 python src/build_readme.py")
+            return 1
+        print("README 自动表格与当前数据一致。")
+        return 0
+    io.open(README, "w", encoding="utf-8", newline="\n").write(new)
+    print("README 自动表格已更新：%s" % ", ".join(sorted(BLOCKS)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

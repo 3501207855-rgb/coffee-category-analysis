@@ -50,6 +50,19 @@ BRAND_KEYWORDS = [
     "麦斯威尔", "MAXIM", "maxim", "菲诺", "illy", "ILLY", "辛鹿", "Sinloy", "摩可纳",
     "Moccona", "moccona", "chillglass", "Tims", "tims", "花田萃", "谷本", "UCC", "悠诗诗",
     "JOYINBAG", "兜饮", "金猫", "盒马", "moin", "魔饮", "轻上", "三得利", "blendy",
+    # 2026-12-14 人工核对 110 条样本后补充的品牌。
+    # 原词典只覆盖第一阶段的高频品牌，导致品牌准确率只有 76.36%。
+    # 这些品牌在第二阶段 48 词采样里真实出现，属于"漏识别"而非"误识别"。
+    "TAG泰阁", "泰阁", "唯芙卡", "SLAB TOWN", "SLABTOWN", "闪现", "华桑",
+    "奈娃", "咖蒙", "COMENG", "ARGITAL", "罗迪", "咕咚咚", "植小露",
+    "博多家园", "火山冰川", "晶花", "秋珀", "锐康", "coffeenergy", "连咖啡",
+    "Mr.VASA", "半觅", "泓菩", "悠禾", "金吾", "RaSay",
+    # 第二轮人工核对后补充：剩余 10 个品牌错误全部来自词典缺词。
+    "后谷", "观树", "伊藤园", "tullys", "明谦", "高领域", "京东京造",
+    "沃集鲜", "Peets", "皮爷", "VI咖啡",
+    # 第三轮人工核对后补充：剩余品牌错误全部来自词典缺词。
+    "拉瓦萨", "LAVAZZA", "TRABLIT", "萃丽", "DGF", "迪吉福", "貂鼠", "权焠帮",
+    "礼想纪", "CONF", "奥乐齐", "Grandessa", "炭仌", "云摩", "乔家栅",
 ]
 
 BRAND_CANON = {
@@ -91,20 +104,54 @@ PRICE_BANDS = ["0-10元", "10-20元", "20-30元", "30-50元", "50-100元", "100�
 SINGLE_IS_WHOLE_ML = 500
 SINGLE_IS_WHOLE_G = 500
 
-COUNT_UNITS = "颗|条|袋|杯|包|瓶|盒|罐|桶|支|粒"
+COUNT_UNITS = "颗|条|袋|杯|包|瓶|盒|罐|桶|支|粒|枚"
 SPEC_UNITS = "ml|mL|ML|毫升|L|升|l|g|G|克|kg|KG|千克|斤"
 
-RE_PACK_CNT_FIRST = re.compile(r"(\d+)\s*(" + COUNT_UNITS + r")\s*[\*x×]\s*(\d+(?:\.\d+)?)\s*(" + SPEC_UNITS + r")")
-RE_PACK_SPEC_FIRST = re.compile(r"(\d+(?:\.\d+)?)\s*(" + SPEC_UNITS + r")\s*[\*x×]\s*(\d+)")
-RE_CNT_AFTER_X = re.compile(r"[\*x×]\s*\d+\s*(" + COUNT_UNITS + ")")
+RE_PACK_CNT_FIRST = re.compile(r"(\d+)\s*(" + COUNT_UNITS + r")\s*[\*xX×]\s*(\d+(?:\.\d+)?)\s*(" + SPEC_UNITS + r")")
+RE_PACK_SPEC_FIRST = re.compile(r"(\d+(?:\.\d+)?)\s*(" + SPEC_UNITS + r")\s*[\*xX×]\s*(\d+)")
+# 紧跟在包装数字后面的件数单位名（例如 "15ml*30袋" 的 "30袋"）。
+RE_UNIT_AFTER_NUM = re.compile(r"^\s*(" + COUNT_UNITS + ")")
 RE_CNT_ANY = re.compile(r"(\d+)\s*(" + COUNT_UNITS + ")")
+# 所有件数候选，用于检测"同一单位出现两个不同件数"的规格混写。
+RE_CNT_ALL = re.compile(r"(\d+)\s*(" + COUNT_UNITS + ")")
+# 双层包装："24枚*3袋" 表示每袋 24 枚、共 3 袋，整体件数 72 枚。
+RE_LAYER_PACK = re.compile(r"(\d+)\s*枚\s*[\*xX×]\s*(\d+)\s*(?:袋|盒|包)")
+# 配料规格：数字属于配料而不是本品（如"椰浆125g"是椰浆的重量）。
+RE_COMPONENT_SPEC = re.compile(
+    r"(椰浆|厚椰乳|椰奶|牛奶|奶精|植脂末|淡奶油)\s*\d+(?:\.\d+)?\s*"
+    r"(?:ml|mL|ML|毫升|L|升|l|g|G|克|kg|KG|千克|斤)")
+# 价格档位结构：79元任选3盒 里的数字是可选档位，不是件数。
+RE_PRICE_TIER = re.compile(r"[0-9]+元[^0-9]{0,6}任选[0-9]+[盒包瓶杯件个]|任选[0-9]+[盒包瓶杯件个]|到手[0-9]+[杯盒包瓶]|拍[0-9]+发[0-9]+")
 RE_SINGLE_ML = re.compile(r"(\d+(?:\.\d+)?)\s*(?:ml|mL|ML|毫升)")
 RE_SINGLE_L = re.compile(r"(\d+(?:\.\d+)?)\s*(?:L升|升|L|l)(?![a-zA-Z])")
-RE_SINGLE_G = re.compile(r"(\d+(?:\.\d+)?)\s*(?:g|G|克)")
+RE_SINGLE_G = re.compile(r"(\d+(?:\.\d+)?)\s*[.、]?\s*(?:g|G|克)")
+# 兼容 704.g 这种小数点紧贴单位的写法（人工核对发现的漏识别）。
 RE_SINGLE_KG = re.compile(r"(\d+(?:\.\d+)?)\s*(?:kg|KG|千克)")
 RE_SINGLE_JIN = re.compile(r"(\d+(?:\.\d+)?)\s*斤")
 
 UNIT_NAME_CANON = {"粒": "颗"}
+
+
+def setup_font():
+    """跨平台字体回退：按实际可用性挑选中文字体，避免换台电脑出图乱码。
+
+    返回实际选中的字体名列表，便于排查出图问题。
+    """
+    import matplotlib
+    from matplotlib import font_manager
+
+    candidates = ["Microsoft YaHei", "SimHei", "Noto Sans CJK SC", "Source Han Sans SC",
+                  "PingFang SC", "Heiti SC", "WenQuanYi Micro Hei", "Arial Unicode MS"]
+    try:
+        available = {f.name for f in font_manager.fontManager.ttflist}
+    except Exception:
+        available = set()
+    picked = [c for c in candidates if c in available]
+    if not picked:
+        picked = candidates[:1]
+    matplotlib.rcParams["font.sans-serif"] = picked + ["DejaVu Sans"]
+    matplotlib.rcParams["axes.unicode_minus"] = False
+    return picked
 
 
 def parse_sales(text):
@@ -223,63 +270,120 @@ def _scale(unit, qty):
     return None
 
 
+def _count_candidates(text):
+    """收集标题里所有件数候选 [(件数, 单位)]，用于检测"同一商品多个规格混写"。"""
+    layer = RE_LAYER_PACK.search(text)
+    if layer:
+        # 双层包装 "24枚*3袋"：整体件数 = 每袋枚数 × 袋数。
+        # 该片段单独处理，不参与下面的冲突检测（枚与袋是不同单位的同一层含义）。
+        rest = RE_LAYER_PACK.sub(" ", text)
+        cands = [(int(layer.group(1)) * int(layer.group(2)), "枚")]
+    else:
+        rest = text
+        cands = []
+    for v, u in RE_CNT_ALL.findall(rest):
+        cands.append((int(v), u))
+    return cands
+
+
+def _count_conflict(cands):
+    """同一单位的件数出现两个不同取值 → 标题混写了多个规格，件数不可判定。
+
+    例："【12瓶】生椰拿铁整箱215ml*24瓶" 同时出现 12 瓶与 24 瓶。
+    这类商品的列表页标价对应哪一档规格无法确认，
+    取其中任意一个都会得到错误的单位成本，因此按缺失处理。
+    """
+    by_unit = {}
+    for v, u in cands:
+        by_unit.setdefault(u, set()).add(v)
+    return any(len(vs) > 1 for vs in by_unit.values())
+
+
 def parse_spec(title):
-    """解析规格。区分"整件量"（可判定）与"单件量"（整件数量缺失时不足以推单位成本）。"""
-    t = str(title)
-    out = {"spec_value": None, "spec_unit": None, "unit_count": None, "unit_name": None,
-           "count_known": 0, "total_ml": None, "total_g": None, "unit_ml": None, "unit_g": None}
+    """解析规格。区分"整件量"（可判定）与"单件量"（整件数量缺失时不足以推单位成本）。
 
-    def fill(value, unit, count, unit_name, count_known):
-        out.update(spec_value=value, spec_unit=unit, unit_count=count,
-                   unit_name=unit_name, count_known=count_known)
-        out["unit_ml"] = _scale(unit, value) if unit in ("ml", "L") else None
-        out["unit_g"] = _scale(unit, value) if unit in ("g", "kg", "斤") else None
-        if count_known:
-            out["total_ml"] = _scale(unit, value * count) if unit in ("ml", "L") else None
-            out["total_g"] = _scale(unit, value * count) if unit in ("g", "kg", "斤") else None
-        elif unit in ("ml", "L") and value >= SINGLE_IS_WHOLE_ML:
-            out["total_ml"] = _scale(unit, value)
-        elif unit in ("g", "kg", "斤") and _scale(unit, value) >= SINGLE_IS_WHOLE_G:
-            out["total_g"] = _scale(unit, value)
+    与数据有效性直接相关的三条规则：
+    1) 配料规格剥离：椰浆125g 里的数字属于配料而不是本品，按缺失处理；
+    2) 规格混写检测：同一单位的件数出现两个不同取值时，件数不可判定，按缺失处理；
+    3) 价格档位剥离：79元任选3盒 里的数字是可选档位，不是件数。
+    """
+    t = RE_COMPONENT_SPEC.sub(" ", str(title))
+    t_tier = RE_PRICE_TIER.sub(" ", t)
+    conflict = _count_conflict(_count_candidates(t_tier))
 
-    # 写法一：件数在前 "3条*33g"
+    spec_val = spec_unit = None
+    count_val = count_unit = None
+    count_known = 0  # 1 = 件数来自包装写法（规格 × 件数），可用于推整件量
+
     m = RE_PACK_CNT_FIRST.search(t)
     if m:
-        fill(float(m.group(3)), norm_unit(m.group(4)), int(m.group(1)),
-             UNIT_NAME_CANON.get(m.group(2), m.group(2)), 1)
-        return out
-
-    # 写法二：单件规格在前 "15ml*30" / "10g*18颗"
-    m = RE_PACK_SPEC_FIRST.search(t)
-    if m:
-        cm = RE_CNT_AFTER_X.search(t)
-        fill(float(m.group(1)), norm_unit(m.group(2)), int(m.group(3)),
-             UNIT_NAME_CANON.get(cm.group(1), cm.group(1)) if cm else None, 1)
-        return out
-
-    # 写法三：单件规格 + 邻近件数 "250ml 12杯"
-    single = None
-    for rx, unit in ((RE_SINGLE_ML, "ml"), (RE_SINGLE_L, "L"), (RE_SINGLE_G, "g"),
-                      (RE_SINGLE_KG, "kg"), (RE_SINGLE_JIN, "斤")):
-        sm = rx.search(t)
-        if sm:
-            single = (float(sm.group(1)), unit)
-            break
-    if single is not None:
-        value, unit = single
-        cm = RE_CNT_ANY.search(t)
-        if cm:
-            fill(value, unit, int(cm.group(1)),
-                 UNIT_NAME_CANON.get(cm.group(2), cm.group(2)), 1)
+        # 写法一：件数在前 "3条*33g"
+        spec_val, spec_unit = float(m.group(3)), norm_unit(m.group(4))
+        count_val = int(m.group(1))
+        count_unit = UNIT_NAME_CANON.get(m.group(2), m.group(2))
+        count_known = 1
+    else:
+        m = RE_PACK_SPEC_FIRST.search(t)
+        if m:
+            # 写法二：单件规格在前 "15ml*30" / "10g*18颗"
+            um = RE_UNIT_AFTER_NUM.match(t[m.end():])
+            spec_val, spec_unit = float(m.group(1)), norm_unit(m.group(2))
+            count_val = int(m.group(3))
+            count_unit = UNIT_NAME_CANON.get(um.group(1), um.group(1)) if um else None
+            count_known = 1
         else:
-            fill(value, unit, 1, None, 0)
-        return out
+            single = None
+            for rx, unit in ((RE_SINGLE_ML, "ml"), (RE_SINGLE_L, "L"), (RE_SINGLE_G, "g"),
+                             (RE_SINGLE_KG, "kg"), (RE_SINGLE_JIN, "斤")):
+                sm = rx.search(t)
+                if sm:
+                    single = (float(sm.group(1)), unit)
+                    break
+            if single is not None:
+                # 写法三：单件规格 + 邻近件数 "250ml 12杯"
+                spec_val, spec_unit = single
+                cm = RE_CNT_ANY.search(t_tier)
+                if cm:
+                    count_val = int(cm.group(1))
+                    count_unit = UNIT_NAME_CANON.get(cm.group(2), cm.group(2))
+                    count_known = 1
+                else:
+                    count_val, count_known = 1, 0
+            else:
+                # 写法四：只有件数没有容量 "32杯盒装"
+                cm = RE_CNT_ANY.search(t_tier)
+                if cm:
+                    count_val = int(cm.group(1))
+                    count_unit = UNIT_NAME_CANON.get(cm.group(2), cm.group(2))
+                    count_known = 0
+            lm = RE_LAYER_PACK.search(t)
+            if lm:
+                # 写法五：双层包装 "24枚*3袋"
+                count_val = int(lm.group(1)) * int(lm.group(2))
+                count_unit = "枚"
+                count_known = 1
 
-    # 写法四：只有件数没有容量（"32杯盒装"）
-    cm = RE_CNT_ANY.search(t)
-    if cm:
-        out.update(unit_count=int(cm.group(1)),
-                   unit_name=UNIT_NAME_CANON.get(cm.group(2), cm.group(2)))
+    if conflict and count_val is not None:
+        # 规格混写：件数不可判定，按缺失处理，不猜哪一个
+        count_val = count_unit = None
+        count_known = 0
+
+    out = {"spec_value": spec_val, "spec_unit": spec_unit, "unit_count": count_val,
+           "unit_name": count_unit, "count_known": count_known,
+           "total_ml": None, "total_g": None, "unit_ml": None, "unit_g": None}
+    if spec_val is not None and spec_unit is not None:
+        out["unit_ml"] = _scale(spec_unit, spec_val) if spec_unit in ("ml", "L") else None
+        out["unit_g"] = _scale(spec_unit, spec_val) if spec_unit in ("g", "kg", "斤") else None
+        if count_known and count_val is not None:
+            if spec_unit in ("ml", "L"):
+                out["total_ml"] = _scale(spec_unit, spec_val * count_val)
+            elif spec_unit in ("g", "kg", "斤"):
+                out["total_g"] = _scale(spec_unit, spec_val * count_val)
+        elif spec_unit in ("ml", "L") and _scale(spec_unit, spec_val) >= SINGLE_IS_WHOLE_ML:
+            # 必须先 _scale 再比较阈值：1L 需换算为 1000ml 才能与 500ml 阈值比较。
+            out["total_ml"] = _scale(spec_unit, spec_val)
+        elif spec_unit in ("g", "kg", "斤") and _scale(spec_unit, spec_val) >= SINGLE_IS_WHOLE_G:
+            out["total_g"] = _scale(spec_unit, spec_val)
     return out
 
 
@@ -355,8 +459,7 @@ def main():
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei"]
-    plt.rcParams["axes.unicode_minus"] = False
+    setup_font()
 
     known = scope[scope["price"].notna() & scope["sales_min"].notna()]
     ml = scope[scope["price_per_100ml"].notna()]

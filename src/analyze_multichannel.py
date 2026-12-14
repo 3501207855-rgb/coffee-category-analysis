@@ -27,15 +27,18 @@
 README 里写的每个第二阶段数字，都用同一份代码重算，避免"文档与代码两套口径"。
 """
 import os
+import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import analyze  # noqa: E402  复用阶段一解析口径与字体回退
 import pandas as pd
 import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei"]
-plt.rcParams["axes.unicode_minus"] = False
+analyze.setup_font()
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SKU_CSV = os.path.join(ROOT, "data", "processed", "mc_inscope.csv")
@@ -522,7 +525,6 @@ def main():
         print("— 同关键词配对·同时段口径（同一采集时段内两平台同一搜索词）—")
         print(matched_slot.to_string(index=False))
 
-    matched_slot = compute_matched_slot_price(obs, wave_info_tmp) if False else None
     # ---------------- 3. 价格带 / 规格 / 单位成本 ----------------
     pb_rows = []
     for p in platforms:

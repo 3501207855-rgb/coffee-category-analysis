@@ -23,6 +23,7 @@ import pandas as pd
 SRC_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, SRC_DIR)
 import analyze  # noqa: E402  阶段一解析口径复用
+import quality  # noqa: E402  样本质量标记与分层口径
 
 ROOT = os.path.dirname(SRC_DIR)
 RAW_MC = os.path.join(ROOT, "data", "raw_mc")
@@ -56,18 +57,50 @@ def parse_sales_mc(text, platform):
         return None
 
 
+def load_batch_manifest():
+    """读取 data/raw_mc/_batches.csv —— 哪些原始文件计入统计的唯一事实来源。
+
+    清单缺失时直接报错：没有清单就无法判断某个批次是不是冒烟测试，
+    而这会让时段聚类和全部统计口径失去可复核性。
+    """
+    mpath = os.path.join(RAW_MC, "_batches.csv")
+    if not os.path.exists(mpath):
+        raise SystemExit("缺少 data/raw_mc/_batches.csv：批次清单是统计口径的唯一事实来源")
+    m = pd.read_csv(mpath, dtype=str, keep_default_na=False).fillna("")
+    if "file" not in m.columns or "include" not in m.columns:
+        raise SystemExit("_batches.csv 至少需要 file 与 include 两列")
+    return m
+
+
 def load_mc_raw():
+    """按批次清单读取原始数据。只计入 include=1 的文件。
+
+    原始文件一律不改写、不删除；被排除的文件仍在磁盘上，只是不进统计。
+    """
+    manifest = load_batch_manifest()
+    # registered：所有登记过的文件；included：其中计入统计的。
+    # 两者必须分开：被排除的文件同样是"已登记"，只是不计入。
+    registered = {r["file"]: r for r in manifest.to_dict("records")}
+    included = {k: v for k, v in registered.items() if v["include"] == "1"}
     frames = []
     for path in sorted(glob.glob(os.path.join(RAW_MC, "*.csv"))):
+        name = os.path.basename(path)
+        if name == "_batches.csv":
+            continue
+        if name not in registered:
+            raise SystemExit("原始文件 %s 未登记在 _batches.csv，无法确定它是否计入统计" % name)
+        if name not in included:
+            continue
         df = pd.read_csv(path, dtype=str, keep_default_na=False).fillna("")
         for col in MC_COLUMNS:
             if col not in df.columns:
                 df[col] = ""
         df = df[MC_COLUMNS]
-        df["source_file"] = os.path.basename(path)
+        df["source_file"] = name
+        df["batch_kind"] = registered[name].get("kind", "")
         frames.append(df)
     if not frames:
-        raise SystemExit("data/raw_mc 下没有采集到的 csv")
+        raise SystemExit("批次清单里没有任何 include=1 的文件")
     return pd.concat(frames, ignore_index=True)
 
 
@@ -86,8 +119,12 @@ def enrich(df):
     out["in_scope"] = out["title"].str.contains("咖啡液", na=False).astype(int)
     out["is_b2b"] = out["title"].apply(lambda t: int(any(k in str(t) for k in analyze.B2B_WORDS)))
     out["is_bigsize"] = out["title"].apply(lambda t: int(any(k in str(t) for k in analyze.BIGSIZE_WORDS)))
+    # 旧字段 is_promo 把"广告位"和"店铺促销标签"混为一谈，语义含混。
+    # 保留它以兼容已有产物，但改名 is_ad_or_promo_shop 明确其含义；
+    # 真正用于分层的 promo_state 见 quality.mark_promo（三态：是/否/未判定）。
     promo_flag = out["shop"].map(lambda s: any(k in str(s) for k in analyze.AD_LABELS))
-    out["is_promo"] = ((out["is_ad"] == "1") | promo_flag).astype(int)
+    out["is_ad_or_promo_shop"] = ((out["is_ad"] == "1") | promo_flag).astype(int)
+    out["is_promo"] = out["is_ad_or_promo_shop"]
     out["shop_clean"] = out["shop"].map(lambda s: analyze.clean_shop(s)[0])
     out["brand_tier"] = "未识别"
     out.loc[out["brand"] != "未识别", "brand_tier"] = "品牌"
@@ -139,6 +176,8 @@ def main():
     raw = load_mc_raw()
     obs = enrich(raw)
 
+    # 质量标记需要跨批次信息（价格变异），所以在聚类之后、落盘之前打。
+    obs = quality.flag_quality(obs)
     obs = assign_slots(obs)
     obs.to_csv(os.path.join(OUT, "mc_obs.csv"), index=False, encoding="utf-8-sig", lineterminator="\n")
 
@@ -146,8 +185,16 @@ def main():
     kw_hit = (obs.groupby(["platform", "item_id"])["keyword"].nunique()
               .rename("keyword_hits").reset_index())
     sku = sku.merge(kw_hit, on=["platform", "item_id"], how="left")
-    sku.to_csv(os.path.join(OUT, "mc_sku.csv"), index=False, encoding="utf-8-sig", lineterminator="\n")
 
+    # 逐商品的质量标记汇总：任一观测命中即为该商品可疑。
+    sus = obs.groupby(["platform", "item_id"])[
+        ["suspect_price", "suspect_unit_cost", "suspect_ad_low", "suspect_any",
+         "is_expiry"]
+    ].max().reset_index()
+    sus.columns = ["platform", "item_id", "suspect_price", "suspect_unit_cost",
+                    "suspect_ad_low", "suspect_any", "is_expiry"]
+    sku = sku.merge(sus, on=["platform", "item_id"], how="left")
+    sku.to_csv(os.path.join(OUT, "mc_sku.csv"), index=False, encoding="utf-8-sig", lineterminator="\n")
     scope = sku[sku["in_scope"] == 1].copy().reset_index(drop=True)
     scope.to_csv(os.path.join(OUT, "mc_inscope.csv"), index=False, encoding="utf-8-sig", lineterminator="\n")
 
