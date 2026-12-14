@@ -1,0 +1,131 @@
+# -*- coding: utf-8 -*-
+"""阶段二数据建库：跨平台（淘宝 + 京东）多时段采集数据的清洗与字段解析。
+
+输入：data/raw_mc/*.csv
+      统一 10 列：platform,keyword,page,collected_at,title,price,sales,shop,item_id,is_ad
+输出：data/processed/mc_obs.csv      观测级：每条采集记录一行（保留重复观测，用于时段稳定性）
+      data/processed/mc_sku.csv      商品级：按 (platform,item_id) 去重
+      data/processed/mc_inscope.csv  商品级 + 品类内（标题含"咖啡液"），阶段二主分析口径
+
+口径纪律（与阶段一 src/analyze.py 完全一致，解析函数直接复用，不另写一套）：
+- 品牌分层：品牌 / 长尾店铺 / 未识别，规则见 analyze.parse_brand。
+- 规格与单位成本：只由"整件量"推出；容量口径与重量口径严格分开；
+  不做 1kg 咖啡液 ≈ 1L 的密度假设。
+- 销量下界：两平台文案不同，分别解析，但都只是下界，不是真实成交件数。
+- 时段 slot = 采集日期 + 小时；用于检验"结论是不是只是某个时刻的快照"。
+"""
+import glob
+import os
+import sys
+
+import pandas as pd
+
+SRC_DIR = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, SRC_DIR)
+import analyze  # noqa: E402  阶段一解析口径复用
+
+ROOT = os.path.dirname(SRC_DIR)
+RAW_MC = os.path.join(ROOT, "data", "raw_mc")
+OUT = os.path.join(ROOT, "data", "processed")
+
+MC_COLUMNS = ["platform", "keyword", "page", "collected_at", "title", "price",
+              "sales", "shop", "item_id", "is_ad"]
+
+
+def parse_sales_mc(text, platform):
+    """两平台销量文案 -> 下界数值；解析不出按缺失处理。
+
+    淘宝 "1000+人付款" / "10万+人付款"；京东 "20万+" / "已售100万+"。
+    """
+    t = str(text).strip()
+    if not t:
+        return None
+    t = t.replace("人付款", "").replace("已售", "").replace("+", "").replace("件", "").strip()
+    mult = 1
+    for suffix, m in (("万", 10000), ("亿", 100000000)):
+        if t.endswith(suffix):
+            mult = m
+            t = t[:-1]
+            break
+    try:
+        return int(float(t) * mult)
+    except ValueError:
+        return None
+
+
+def load_mc_raw():
+    frames = []
+    for path in sorted(glob.glob(os.path.join(RAW_MC, "*.csv"))):
+        df = pd.read_csv(path, dtype=str, keep_default_na=False).fillna("")
+        for col in MC_COLUMNS:
+            if col not in df.columns:
+                df[col] = ""
+        df = df[MC_COLUMNS]
+        df["source_file"] = os.path.basename(path)
+        frames.append(df)
+    if not frames:
+        raise SystemExit("data/raw_mc 下没有采集到的 csv")
+    return pd.concat(frames, ignore_index=True)
+
+
+def enrich(df):
+    """加平台无关的派生字段（复用阶段一解析口径）。"""
+    out = df.copy()
+    out["price"] = pd.to_numeric(out["price"], errors="coerce")
+    out["sales_min"] = [parse_sales_mc(s, p) for s, p in zip(out["sales"], out["platform"])]
+    parsed = [analyze.parse_brand(t, s) for t, s in zip(out["title"], out["shop"])]
+    out["brand"] = [p[0] for p in parsed]
+    out["brand_source"] = [p[1] for p in parsed]
+    out["shop_brand"] = [p[2] if p[2] else "" for p in parsed]
+    spec = out["title"].map(analyze.parse_spec).apply(pd.Series)
+    out = pd.concat([out, spec], axis=1)
+    out["price_band"] = out["price"].map(analyze.price_band)
+    out["in_scope"] = out["title"].str.contains("咖啡液", na=False).astype(int)
+    out["is_b2b"] = out["title"].apply(lambda t: int(any(k in str(t) for k in analyze.B2B_WORDS)))
+    out["is_bigsize"] = out["title"].apply(lambda t: int(any(k in str(t) for k in analyze.BIGSIZE_WORDS)))
+    promo_flag = out["shop"].map(lambda s: any(k in str(s) for k in analyze.AD_LABELS))
+    out["is_promo"] = ((out["is_ad"] == "1") | promo_flag).astype(int)
+    out["shop_clean"] = out["shop"].map(lambda s: analyze.clean_shop(s)[0])
+    out["brand_tier"] = "未识别"
+    out.loc[out["brand"] != "未识别", "brand_tier"] = "品牌"
+    out.loc[(out["brand"] == "未识别") & (out["shop_brand"] != ""), "brand_tier"] = "长尾店铺"
+    out["price_per_100ml"] = (out["price"] / out["total_ml"] * 100).round(2)
+    out["price_per_100g"] = (out["price"] / out["total_g"] * 100).round(2)
+    out["price_per_kg"] = (out["price"] / out["total_g"] * 1000).round(2)
+    out["price_per_100ml_unit"] = (out["price"] / out["unit_ml"] * 100).round(2)
+    ts = pd.to_datetime(out["collected_at"], errors="coerce")
+    out["day"] = ts.dt.strftime("%Y-%m-%d")
+    out["hour"] = ts.dt.hour
+    out["slot"] = ts.dt.strftime("%Y-%m-%d %H时")
+    out["ts"] = ts
+    return out
+
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    raw = load_mc_raw()
+    obs = enrich(raw)
+    obs.to_csv(os.path.join(OUT, "mc_obs.csv"), index=False, encoding="utf-8-sig", lineterminator="\n")
+
+    sku = obs.drop_duplicates(subset=["platform", "item_id"], keep="first").reset_index(drop=True)
+    kw_hit = (obs.groupby(["platform", "item_id"])["keyword"].nunique()
+              .rename("keyword_hits").reset_index())
+    sku = sku.merge(kw_hit, on=["platform", "item_id"], how="left")
+    sku.to_csv(os.path.join(OUT, "mc_sku.csv"), index=False, encoding="utf-8-sig", lineterminator="\n")
+
+    scope = sku[sku["in_scope"] == 1].copy().reset_index(drop=True)
+    scope.to_csv(os.path.join(OUT, "mc_inscope.csv"), index=False, encoding="utf-8-sig", lineterminator="\n")
+
+    print("观测行数:", len(obs), "| 商品级:", len(sku), "| 品类内:", len(scope))
+    print("-- 观测按平台 --")
+    print(obs.groupby("platform").size().to_string())
+    print("-- 品类内按平台 --")
+    print(scope.groupby("platform").size().to_string())
+    print("-- 观测按时段 --")
+    print(obs["slot"].value_counts().sort_index().to_string())
+    print("-- 品类内品牌分层 --")
+    print(scope.groupby(["platform", "brand_tier"]).size().to_string())
+
+
+if __name__ == "__main__":
+    main()
