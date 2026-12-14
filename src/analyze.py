@@ -31,6 +31,13 @@ B2B_KEYWORDS = ["商用", "奶茶店", "咖啡店", "餐饮", "1kg", "1KG", "1L"
 
 PRICE_BANDS = ["0-10元", "10-20元", "20-30元", "30-50元", "50-100元", "100元以上", "未知"]
 
+# 这些词是品类/形态词，不能当品牌
+BLOCK_BRAND_WORDS = {
+    "浓缩", "超浓缩", "冷萃", "速溶", "即溶", "冻干", "咖啡", "咖啡液", "液", "黑咖", "咖啡粉",
+    "拿铁", "美式", "意式", "商用", "家用", "冷热", "浓缩液", "摩卡", "榛果", "巧克力", "原味",
+    "无糖", "零糖", "低糖", "0糖", "0脂", "高倍", "超浓", "浓咖",
+}
+
 
 def parse_sales(text):
     """'60万+人付款' -> 600000；'1000+人付款' -> 1000；无值 -> None"""
@@ -63,7 +70,7 @@ def parse_brand(title):
             cand = core[:idx]
             cand = re.sub(r"[，,。!！:：|\-_/\\+0-9A-Za-z\u4e00-\u9fa5]*$", "", cand) if cand.endswith("进口") else cand
             cand = cand.replace("日本进口", "").replace("进口", "").strip()
-            if 1 < len(cand) <= 8:
+            if 1 < len(cand) <= 8 and cand not in BLOCK_BRAND_WORDS:
                 return cand
     return "未识别"
 
