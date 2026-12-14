@@ -431,6 +431,30 @@ def compute_phase1_recheck(mc_sku, mc_obs, p1_path=None):
     return df
 
 
+def compute_matched_slot_price(obs, wave_info):
+    """同关键词配对的"同时段"口径。
+
+    商品级去重口径（compute_matched_keyword_price）把不同批次的商品混在一个样本里，
+    比值会依赖"哪一次快照的商品先进了去重表"。这里再给一个同时段口径：
+    在同一个采集时段内，两个平台同一个搜索词的价格中位数之比。
+    """
+    scope = obs[obs["in_scope"] == 1]
+    rows = []
+    for sid, sub in scope.groupby("slot_id"):
+        med = sub.groupby(["platform", "keyword"])["price"].median().reset_index()
+        piv = med.pivot(index="keyword", columns="platform", values="price")
+        if not set(["taobao", "jd"]).issubset(piv.columns):
+            continue
+        for kw, row in piv.dropna().iterrows():
+            rows.append({
+                "时段": sub["slot_name"].iloc[0], "关键词": kw,
+                "淘宝价格中位": round(float(row["taobao"]), 2),
+                "京东价格中位": round(float(row["jd"]), 2),
+                "京东/淘宝": round(float(row["jd"]) / float(row["taobao"]), 3),
+            })
+    return pd.DataFrame(rows)
+
+
 def main():
     os.makedirs(TAB_DIR, exist_ok=True)
     os.makedirs(FIG_DIR, exist_ok=True)
@@ -491,6 +515,14 @@ def main():
         print()
         print("— 同关键词配对：两平台暂未出现足够的共同关键词，暂不可比 —")
 
+    matched_slot = compute_matched_slot_price(obs, compute_wave_info(obs))
+    if len(matched_slot):
+        save_csv(matched_slot, "mc_matched_keyword_price_by_slot.csv")
+        print()
+        print("— 同关键词配对·同时段口径（同一采集时段内两平台同一搜索词）—")
+        print(matched_slot.to_string(index=False))
+
+    matched_slot = compute_matched_slot_price(obs, wave_info_tmp) if False else None
     # ---------------- 3. 价格带 / 规格 / 单位成本 ----------------
     pb_rows = []
     for p in platforms:
@@ -650,7 +682,7 @@ def main():
     save_csv(pd.DataFrame(claim_rows), "mc_claim_by_platform.csv")
 
     # ---------------- 8. 图 ----------------
-    colors = {"taobao": "#c96f3f", "jd": "#2f6f6b"}
+    colors = {"taobao": "#c96f3f", "jd": "#2f6f6b", "淘宝": "#c96f3f", "京东": "#2f6f6b"}
     if platforms:
         fig, axes = plt.subplots(2, 2, figsize=(15, 10))
         for p in platforms:

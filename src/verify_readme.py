@@ -290,6 +290,28 @@ def main():
         chk("第二阶段·跨平台", "京东价格中位(配对)", m0["京东价格中位"], 35.9)
         chk("第二阶段·跨平台", "京东/淘宝 倍数", m0["京东/淘宝"], 3.017)
 
+    mc_files = [p for p in glob.glob(os.path.join(ROOT, "data", "raw_mc", "*.csv"))]
+    files_before = 0
+    for p in mc_files:
+        _d = pd.read_csv(p, dtype=str, encoding="utf-8-sig").fillna("")
+        if "collected_at" in _d.columns and (_d["collected_at"] <= MC_CUTOFF).any():
+            files_before += 1
+    chk("第二阶段·规模", "截止时间前的原始文件数", files_before, 15)
+
+    matched_slot = am.compute_matched_slot_price(obs2, am.compute_wave_info(obs2))
+    chk("第二阶段·跨平台", "同时段配对行数", len(matched_slot), 1)
+    if len(matched_slot):
+        m1 = matched_slot.iloc[0]
+        chk("第二阶段·跨平台", "同时段 淘宝价格中位", m1["淘宝价格中位"], 15.76)
+        chk("第二阶段·跨平台", "同时段 京东/淘宝 倍数", m1["京东/淘宝"], 2.278)
+    tb_kw = obs2[(obs2["platform"] == "taobao") & (obs2["keyword"] == "咖啡液")
+                 & (obs2["in_scope"] == 1)]
+    wave_med = tb_kw.groupby("wave")["price"].median()
+    chk("第二阶段·跨平台", "淘宝咖啡液批次中位下界", round(float(wave_med.min()), 2), 11.90)
+    chk("第二阶段·跨平台", "淘宝咖啡液批次中位上界", round(float(wave_med.max()), 2), 17.26)
+    chk("第二阶段·跨平台", "比值区间下界", round(35.9 / float(wave_med.max()), 2), 2.08)
+    chk("第二阶段·跨平台", "比值区间上界", round(35.9 / float(wave_med.min()), 2), 3.02)
+
     wave_info = am.compute_wave_info(obs2)
     drift = am.compute_drift(obs2, wave_info)
     sel = am.compute_selection_effect(obs2, wave_info)
@@ -336,8 +358,9 @@ def main():
     chk("第二阶段·复检", "价格带20-30元占比(全框)", rc("价格带[20-30元]占比", "阶段二_48词全框"), 18.8)
 
     # README 正文里引用的关键数字，必须真的出现在文中
-    for needle in ["4367", "1340", "914", "3.02", "10.9%", "74.9%", "87.1%", "7.76",
-                   "0.39", "30.5%", "9.30", "0.87", "1.11", "1.17", "18.8%", "2026-12-14 16:36"]:
+    for needle in ["4367", "1340", "914", "3.02", "2.08", "2.28", "10.9%", "74.9%", "87.1%", "7.76",
+                   "0.39", "30.5%", "9.30", "0.87", "1.11", "1.17", "18.8%", "15 个文件",
+                   "2026-12-14 16:36"]:
         chk_text(f"文中出现[{needle}]", needle)
 
     failed = [c for c in checks if not c[4]]
