@@ -256,19 +256,38 @@ def compute_price_stability(obs):
 
 
 def compute_effect_comparison(drift, sel):
-    """关键词选择效应 vs 采样时间效应的量级对比"""
+    """关键词选择效应 vs 采样时间效应的量级对比。
+
+    表里必须自带「不可解释」说明（评审 M4/P1）：
+    这张表是读者最可能先打开的一张，倍数行如果是裸露的数字，
+    很容易被读成「选词比选时重要」。所以说明写进表本身，
+    而不是只写在 README 或另一张表里。
+    """
     rows = []
     sel_med = round(sel["关键词选择效应"].median(), 4) if len(sel) else None
     drift_med = round(drift["相对漂移"].median(), 4) if len(drift) else None
     if sel_med is not None:
         rows.append({"效应": "关键词选择", "度量": "同批次内各搜索词价格中位的 (max-min)/median",
-                     "值": sel_med})
+                     "值": sel_med,
+                     "可比性说明": "同一批次内不同搜索词之间的价格离散度；描述词与词之间的差异有多大"})
     if drift_med is not None:
         rows.append({"效应": "采样时间", "度量": "同搜索词跨批次价格中位漂移 (max-min)/min 的中位数",
-                     "值": drift_med})
+                     "值": drift_med,
+                     "可比性说明": "同一搜索词在不同采样批次之间的价格中位漂移；描述分钟级波动"})
     if sel_med is not None and drift_med:
         rows.append({"效应": "倍数（关键词选择 / 采样时间）", "度量": "前者 / 后者",
-                     "值": round(sel_med / drift_med, 2)})
+                     "值": round(sel_med / drift_med, 2),
+                     "可比性说明": "【该倍数不可解释为「选词比选时重要」】两个效应的样本单位不同"
+                                   "（词 vs 批次），比的是中位数之比而非同一实验设计下的处理效应；"
+                                   "且「采样时间」因子的取值范围仅 64 分钟，衡量的是分钟级波动而非时点选择。"
+                                   "本行只作定性参考，不作量化结论"})
+        rows.append({"效应": "不可解释的原因", "度量": "为什么这个倍数不能当结论用",
+                     "值": None,
+                     "可比性说明": "① 样本单位不同（词 vs 批次）；② 采样时间因子的取值范围被压缩到 64 分钟，"
+                                   "测不到跨天差异；③ 咖啡液一词在这 64 分钟内的批次中位就从 11.36 涨到 15.06"
+                                   "（漂移 0.3048），与「时间效应很小」自相矛盾；"
+                                   "④ 因此本项目不下「选词比选时重要」的结论，"
+                                   "跨天数据积累到多天多时点后重算再定"})
     return pd.DataFrame(rows)
 
 

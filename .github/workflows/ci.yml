@@ -21,3 +21,5 @@ jobs:
         run: python src/verify_readme.py
       - name: 校验 README 自动表格是最新的
         run: python src/build_readme.py --check
+      - name: 三个分类器的人工审计打分
+        run: python src/audit_classifiers.py --score

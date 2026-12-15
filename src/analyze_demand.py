@@ -3,7 +3,7 @@
 
 为什么要有这个脚本
 ------------------
-此前的结论全部是供给侧：891 个商品的价格分布说明商家铺了多少货，
+此前的结论全部是供给侧：893 个商品的价格分布说明商家铺了多少货，
 不能说明钱花在哪里。列表页其实还给了销量文案，但它有两种，必须分开解析：
 
   「N+人付款」= 付款件数（成交侧信号）
@@ -21,7 +21,7 @@
 口径警告（引用本表任何结论时必须一起写上）
 --------------------------------------------
 1. 销量文案是「商品上线至今累计」付款数，不是采样窗口内的成交。
-   本项目数据只覆盖 2026-12-14 的一个 55 分钟窗口，所以这是存量成交，不是当日成交。
+   基线数据只覆盖 2026-12-14 的一个 64 分钟窗口，所以这是存量成交，不是当日成交。
 2. 带 + 的值是下界（「3000+人付款」= 至少 3000）。截断恰好发生在高销量商品上，
    件数权重被系统性压缩，因此加权中枢是保守估计（偏向下界方向）。
 3. 覆盖率不是 100%，缺失是否与价格/形态相关先查 mc_sales_coverage.csv；
@@ -70,8 +70,8 @@ def boot_median(values, weights=None, groups=None, n_boot=BOOT_N, seed=BOOT_SEED
     """中位数的 bootstrap 区间。
 
     groups 非空时用分层（cluster）bootstrap：先有放回地重采样批次，
-    再在每个被抽中的批次内重采样商品。14 个批次是同一次 session 内几分钟的重复，
-    不是彼此独立的样本；只在商品层重采样会把区间算窄。
+    再在每个被抽中的批次内重采样商品。基线的 15 个批次是同一次 session 内
+    64 分钟的重复，不是彼此独立的样本；只在商品层重采样会把区间算窄。
     """
     v = np.asarray(values, dtype=float)
     keep = v == v
@@ -113,10 +113,13 @@ def boot_median(values, weights=None, groups=None, n_boot=BOOT_N, seed=BOOT_SEED
     return point, float(np.quantile(meds, 0.025)), float(np.quantile(meds, 0.975)), len(v)
 
 
-def load_scope():
-    """读品类内商品表，按销量文案的两种口径补字段。"""
-    scope = pd.read_csv(os.path.join(PROC, "mc_inscope.csv"), encoding="utf-8-sig")
-    scope = config.slice_by_cutoff(scope)
+def enrich_scope(scope):
+    """把品类内商品表补成分析口径（需求侧字段 + 商品形态）。
+
+    与 load_scope 分开的原因：留一法稳健性检查要在「去掉某个批次」之后
+    重新聚合商品层，聚合结果是一个内存里的表而不是落盘文件，
+    所以补字段这一步必须能接受外部传入的表。
+    """
     tb = scope[(scope["platform"] == "taobao") & (scope["in_scope"] == 1)].copy()
     tb["price"] = pd.to_numeric(tb["price"], errors="coerce")
     detail = tb["sales"].map(quality.parse_sales_detail)
@@ -136,6 +139,13 @@ def load_scope():
             if diff:
                 print("[警告] 存量 pay_min 与本次解析不一致:", diff, "行")
     return tb
+
+
+def load_scope():
+    """读品类内商品表，按销量文案的两种口径补字段。"""
+    scope = pd.read_csv(os.path.join(PROC, "mc_inscope.csv"), encoding="utf-8-sig")
+    scope = config.slice_by_cutoff(scope)
+    return enrich_scope(scope)
 
 
 def _stat_row(name, defn, df, weight_col=None, note=""):

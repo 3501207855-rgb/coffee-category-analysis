@@ -297,6 +297,18 @@ def main():
     h20 = hs[hs["情形"] == "去掉金额下界前 20 个商品"]
     chk("需求侧", "去掉头部20个后金额加权中位", float(h20["金额加权中位(元)"].iloc[0]), 23.6, PRICE_TOL)
 
+    # ---------------- 两张效应表都必须自带「不可解释」说明（评审 M4/P1） ----------------
+    # 为什么必须断言：mc_effect_comparison.csv 是读者最可能先打开的一张表，
+    # 说明如果只写在 README 或另一张表里，这张表里的倍数仍是裸露数字。
+    for tbl, label_ in [("mc_effect_comparison.csv", "效应对比表"),
+                         ("mc_effect_fair.csv", "同口径效应表")]:
+        t = read(os.path.join(ROOT, "output", "tables", tbl))
+        has_col = "可比性说明" in t.columns
+        joined = " ".join(str(v) for v in t.values.ravel())
+        has_note = "不可解释" in joined
+        chk("效应说明", "%s 有可比性说明列" % label_, 1 if has_col else 0, 1)
+        chk("效应说明", "%s 含不可解释说明" % label_, 1 if has_note else 0, 1)
+
     # ---------------- 跨天复检 ----------------
     co = read(os.path.join(tab, "mc_crossday_overall.csv")).set_index("指标")
     chk("跨天复检", "首日唯一商品数", int(co.loc["首日唯一商品数", "值"]), 364)
@@ -310,6 +322,108 @@ def main():
     chk("跨天复检", "淘宝复检词数", len(tbk), 12)
     chk("跨天复检", "逐词复现率最低%", float(tbk["复现率（次日为基数）"].min()), 40.0, TOL)
     chk("跨天复检", "逐词复现率最高%", float(tbk["复现率（次日为基数）"].max()), 72.9, TOL)
+
+    # ---------------- 三个分类器的人工审计（评审第一优先级） ----------------
+    # 为什么必须断言：这些准确率直接决定哪些结论能进结论层。
+    # 店铺类型准确率只有 54%，所以「品牌层」相关表述必须带限定词；
+    # 如果有人把 README 里的限定词删掉，这里会失败。
+    cm = read(os.path.join(tab, "classifier_audit_metrics.csv"))
+    for classifier, want in [("品类边界", 0.8667), ("商品形态", 0.74),
+                             ("店铺类型", 0.54)]:
+        tot = cm[(cm["分类器"] == classifier) & (cm["类别"] == "【合计】")]
+        chk("分类器审计", "%s 准确率" % classifier,
+            round(float(tot["精确率"].iloc[0]), 4), want, 0.0001)
+    brand_rec = cm[(cm["分类器"] == "店铺类型") & (cm["类别"] == "品牌")]
+    chk("分类器审计", "店铺类型·品牌类召回",
+        round(float(brand_rec["召回率"].iloc[0]), 4), 0.4857, 0.0001)
+    form_rec = cm[(cm["分类器"] == "商品形态") & (cm["类别"] == "未判定")]
+    chk("分类器审计", "商品形态·未判定召回",
+        round(float(form_rec["召回率"].iloc[0]), 4), 0.7, 0.0001)
+    ca = read(os.path.join(tab, "classifier_audit_agreement.csv")).set_index("分类器")
+    chk("分类器审计", "形态 kappa", round(float(ca.loc["商品形态", "Cohen_kappa"]), 4),
+        0.9725, 0.0001)
+    chk("分类器审计", "店铺类型 kappa", round(float(ca.loc["店铺类型", "Cohen_kappa"]), 4),
+        0.7348, 0.0001)
+    chk("分类器审计", "边界 kappa", round(float(ca.loc["品类边界", "Cohen_kappa"]), 4),
+        1.0, 0.0001)
+    # 抽样条数必须够
+    for classifier, n in [("商品形态", 50), ("店铺类型", 50)]:
+        s = cm[(cm["分类器"] == classifier) & (cm["类别"] == "【合计】")]
+        chk("分类器审计", "%s 样本量" % classifier, int(s["样本数"].iloc[0]), n, 0)
+
+    # ---------------- H7 留一法稳健性（评审 P6） ----------------
+    # 为什么必须断言：H7 扩样前 q=0.0667 未通过、扩样后 q=0.0132 通过，
+    # 判定会随样本量翻转。如果留一法显示它并不稳（H7 判定不稳定），
+    # 那么 H7 不得进入 SUMMARY 结论层，也不得进入简历描述。
+    h7r = read(os.path.join(tab, "mc_h7_leave_one_batch_out.csv"))
+    loo = h7r[h7r["折类型"] == "留一"]
+    full = h7r[h7r["折类型"] == "全样本"]
+    chk("H7稳健性", "留一折数", len(loo), 15, 0)
+    chk("H7稳健性", "全样本行数", len(full), 1, 0)
+    chk("H7稳健性", "全样本q值", round(float(full["H7_FDR_q值"].iloc[0]), 4), 0.0132, 0.0001)
+    n_fail = int((loo["H7_判定"] == "未通过FDR").sum())
+    chk("H7稳健性", "未通过FDR的折数", n_fail, 4, 0)
+    chk("H7稳健性", "留一q值最小", round(float(loo["H7_FDR_q值"].min()), 4), 0.0001, 0.0001)
+    chk("H7稳健性", "留一q值最大", round(float(loo["H7_FDR_q值"].max()), 4), 0.1459, 0.0001)
+    chk("H7稳健性", "留一效应量最小", round(float(loo["H7_效应量r"].min()), 3), 0.228, 0.001)
+    chk("H7稳健性", "留一效应量最大", round(float(loo["H7_效应量r"].max()), 3), 0.475, 0.001)
+    ci_lo = float(full["H7_效应量r_CI95下"].iloc[0])
+    ci_hi = float(full["H7_效应量r_CI95上"].iloc[0])
+    chk("H7稳健性", "效应量CI下界跨零", 1 if ci_lo < 0 < ci_hi else 0, 1, 0)
+    chk("H7稳健性", "效应量CI下界", round(ci_lo, 2), -0.19, 0.01)
+    chk("H7稳健性", "效应量CI上界", round(ci_hi, 2), 0.60, 0.01)
+    # H7 必须在 mc_segment_tests.csv 里仍是「通过FDR」，但文档必须写明它不稳健
+    seg_tests = read(os.path.join(tab, "mc_segment_tests.csv"))
+    h7 = seg_tests[seg_tests["假设"] == "H7"]
+    chk("H7稳健性", "H7 原始判定为通过FDR", str(h7["判定"].iloc[0]), "通过FDR")
+
+    # ---------------- 同口径漂移对照（评审 P5） ----------------
+    dc = read(os.path.join(tab, "mc_drift_caliber.csv")).set_index("口径")
+    s1b = dc.loc[[i for i in dc.index if i.startswith("S1b")][0]]
+    s2r = dc.loc[[i for i in dc.index if i.startswith("S2")][0]]
+    cr = dc.loc[[i for i in dc.index if i.startswith("C ")][0]]
+    chk("同口径漂移", "同日最早vs最晚 中位%", float(s1b["漂移绝对值中位%"]), 3.86, 0.01)
+    chk("同口径漂移", "同日近邻两批 中位%", float(s2r["漂移绝对值中位%"]), 4.01, 0.01)
+    chk("同口径漂移", "跨天 中位%", float(cr["漂移绝对值中位%"]), 12.46, 0.01)
+    chk("同口径漂移", "跨天 中位%", float(cr["漂移中位%"]), -12.46, 0.01)
+    chk("同口径漂移", "跨天词数", int(cr["词数"]), 12, 0)
+    # 旧口径行必须明确标注「口径不同」
+    old_row = dc.loc[[i for i in dc.index if i.startswith("旧口径")][0]]
+    chk("同口径漂移", "旧口径行标注口径不同", 1 if "口径不同" in str(old_row["度量口径"]) else 0, 1)
+    chk("同口径漂移", "旧口径 中位%", float(old_row["漂移绝对值中位%"]), 10.9, 0.01)
+
+    # ---------------- 四组分离对照（评审 P9） ----------------
+    sep = read(os.path.join(tab, "mc_effect_separation.csv")).set_index("对比组")
+    for gid in ["A", "B", "C", "D"]:
+        chk("分离对照", "存在对比组 %s" % gid, 1 if gid in sep.index else 0, 1)
+    a_row = sep.loc["A"]
+    d_row = sep.loc["D"]
+    chk("分离对照", "A组漂移中位%", float(a_row["逐词价格中位漂移绝对值中位%"]), 4.01, 0.01)
+    chk("分离对照", "D组漂移中位%", float(d_row["逐词价格中位漂移绝对值中位%"]), 12.46, 0.01)
+    chk("分离对照", "A组可比词数", int(a_row["可比词数"]), 12, 0)
+    chk("分离对照", "D组可比词数", int(d_row["可比词数"]), 12, 0)
+    # B/C 在 15:30 批次落地前必须明确写「缺批次，尚未采集」，不许留空
+    for gid in ["B", "C"]:
+        note = str(sep.loc[gid, "说明"])
+        chk("分离对照", "%s 组标注缺批次" % gid, 1 if "缺批次，尚未采集" in note else 0, 1)
+        chk("分离对照", "%s 组无数字（不臆造）" % gid,
+            1 if pd.isna(sep.loc[gid, "逐词价格中位漂移绝对值中位%"]) else 0, 1)
+
+    # ---------------- 规格归一（评审 P7） ----------------
+    sp = read(os.path.join(tab, "mc_crossday_spec_normalized.csv"))
+    spec_rows = sp[sp["口径"].astype(str).str.contains("规格归一")]
+    chk("规格归一", "有规格归一口径行", len(spec_rows), 1, 0)
+    if len(spec_rows):
+        base_row = sp[sp["口径"].astype(str).str.contains("全部商品")].iloc[0]
+        norm_row = spec_rows.iloc[0]
+        chk("规格归一", "归一前后可比商品数相同",
+            int(norm_row["可比商品数"]), int(base_row["可比商品数"]), 0)
+        chk("规格归一", "归一前后价格变过占比相同",
+            round(float(norm_row["价格变过的占比%"]), 1),
+            round(float(base_row["价格变过的占比%"]), 1), 0)
+        chk("规格归一", "归一前后>30%占比相同",
+            round(float(norm_row["漂移>30%的占比%"]), 1),
+            round(float(base_row["漂移>30%的占比%"]), 1), 0)
 
     # ---------------- 文档文本必须出现关键数字 ----------------
     readme_path = os.path.join(ROOT, "README.md")
@@ -354,6 +468,135 @@ def main():
 
     CHECKS.append(("文档引用", "README 声明数据截止时间", 1 if MC_CUTOFF in text else 0, 1,
                    MC_CUTOFF in text))
+
+    # ---------------- H7 不得进入结论层与简历（评审 P6 的硬约束） ----------------
+    # 背景：H7 在留一法 15 折里有 4 折不通过 FDR、效应量区间跨零，
+    # 所以它是探索性观察。只要它出现在 SUMMARY 的结论表或简历描述里，
+    # 这个断言就会失败——防止「降级了但文案没跟着改」。
+    summary_rows = re.findall(r"^\|\s*(\d+)\s*\|", summary_text, flags=re.M)
+    concl_head = re.search(r"^##\s*([一二三四五六七八九十]+)条结论", summary_text, flags=re.M)
+    cn = {"一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9}
+    if concl_head:
+        want_n = cn.get(concl_head.group(1), -1)
+        chk("结论层", "SUMMARY 标题声明条数", want_n, len(summary_rows), 0)
+        chk("结论层", "SUMMARY 结论表行数与标题一致", len(summary_rows), want_n, 0)
+    # 取 SUMMARY 的结论表正文（从标题到下一个 ## 为止）
+    if concl_head:
+        tail = summary_text[concl_head.end():]
+        nxt = tail.find(chr(10) + "## ")
+        concl_body = tail[:nxt] if nxt >= 0 else tail
+        chk("结论层", "SUMMARY 结论层不含 H7", 1 if "H7" not in concl_body else 0, 1)
+    # 简历描述里同样不能出现 H7
+    rp_path = os.path.join(ROOT, "docs", "RESUME_BULLETS.md")
+    rp_all = open(rp_path, encoding="utf-8").read() if os.path.exists(rp_path) else ""
+    chk("结论层", "简历描述不含 H7", 1 if "H7" not in rp_all else 0, 1)
+    # 但 README 必须写明 H7 降级与留一法结果
+    for needle in ["留一法", "H7", "不进入结论层", "0.1459", "4 折"]:
+        CHECKS.append(("结论层", "README 含 H7 降级说明 [%s]" % needle,
+                       1 if needle in text else 0, 1, needle in text))
+    for needle in ["H7", "留一法"]:
+        CHECKS.append(("结论层", "SUMMARY 含 H7 降级说明 [%s]" % needle,
+                       1 if needle in summary_text else 0, 1, needle in summary_text))
+
+    # ---------------- README 必须与新产物表一致（评审 P5/P7/P9） ----------------
+    for needle in ["3.86", "5.14", "4.01", "12.46", "2–3 倍",
+                   "规格归一没有过滤掉任何一个商品", "多规格链接",
+                   "缺批次，尚未采集", "量级对照，不是统计推断",
+                   "同一个下午时段的两次近邻采样"]:
+        CHECKS.append(("跨天文档", "README 含 [%s]" % needle,
+                       1 if needle in text else 0, 1, needle in text))
+    for needle in ["12.46", "3.86%", "2–3 倍", "标注观测窗口"]:
+        CHECKS.append(("跨天文档", "SUMMARY 含 [%s]" % needle,
+                       1 if needle in summary_text else 0, 1, needle in summary_text))
+
+    # ---------------- 小节编号必须与文档顺序一致（避免「见 3.5」指错） ----------------
+    heads = re.findall(r"^###\s+(\d+\.\d+)\s", text, flags=re.M)
+    seq = [tuple(int(x) for x in h.split(".")) for h in heads]
+    ordered = all(seq[i] < seq[i + 1] for i in range(len(seq) - 1))
+    chk("文档引用", "README 小节编号递增且与顺序一致", 1 if ordered else 0, 1, ordered)
+    # 交叉引用「见 3.x」必须指向真实存在的小节
+    existing = set(heads)
+    bad_refs = []
+    for ref in re.findall(r"见\s*(\d+\.\d+)", text):
+        if ref not in existing:
+            bad_refs.append(ref)
+    chk("文档引用", "README 交叉引用都指向存在的小节",
+        1 if not bad_refs else 0, 1, not bad_refs)
+
+    # ---------------- 分类器审计的限定词必须留在文档里 ----------------
+    for needle in ["74.0%", "54.0%", "86.7%", "48.6%", "已知品牌",
+                   "不等于人际标注一致性"]:
+        CHECKS.append(("分类器审计", "README 含限定词 [%s]" % needle,
+                       1 if needle in text else 0, 1, needle in text))
+    for needle in ["86.7%", "74.0%", "54.0%"]:
+        CHECKS.append(("分类器审计", "SUMMARY 含 [%s]" % needle,
+                       1 if needle in summary_text else 0, 1, needle in summary_text))
+
+    # ---------------- 全库口径扫描（防止陈旧数字漏网） ----------------
+    # 背景：只看 README/SUMMARY 的数值是不够的——散文、源码注释、docstring
+    # 里也会留下旧口径（批次数量、窗口分钟数、「预注册」字样），
+    # 而且这些地方不会被 AUTO 表格覆盖，只靠人记必然反复漏网。
+    # 这里扫描全部 Markdown 与源码，命中与当前口径不一致的写法就报错。
+    stale_hits = []
+    scan_targets = [
+        os.path.join(ROOT, "README.md"),
+        os.path.join(ROOT, "SUMMARY.md"),
+        os.path.join(ROOT, "docs", "INTERVIEW_QA.md"),
+        os.path.join(ROOT, "docs", "RESUME_BULLETS.md"),
+    ]
+    src_dir = os.path.join(ROOT, "src")
+    for fn in sorted(os.listdir(src_dir)):
+        if fn.endswith(".py"):
+            scan_targets.append(os.path.join(src_dir, fn))
+    # 当前口径：批次数量、窗口分钟数由数据算出，不写死
+    n_waves = int(obs["wave"].nunique())
+    win_min = int(round(
+        (pd.to_datetime(obs["collected_at"].max()) -
+         pd.to_datetime(obs["collected_at"].min())).total_seconds() / 60))
+    # 允许出现的表述：这些数字是当前口径，不能误报
+    allow = {str(n_waves), str(win_min), str(len(obs)), str(len(sku)), str(len(scope))}
+    # 常见的历史口径写法（一旦出现即为陈旧）
+    stale_patterns = [
+        (r"共\s*14\s*个批次", "共 14 个批次（当前基线为 %d 个批次）" % n_waves),
+        (r"14\s*个批次", "14 个批次（当前基线为 %d 个批次）" % n_waves),
+        (r"55\s*分钟", "55 分钟（当前基线窗口为 %d 分钟）" % win_min),
+        (r"16:26", "16:26（基线窗口结束时间为 %s）" % str(obs["collected_at"].max())[:16]),
+        (r"891\s*个品类内商品", "891 个品类内商品（当前为 %d 个）" % len(scope)),
+        (r"912\s*个品类内", "912 个品类内（当前为 %d 个）" % len(scope)),
+        (r"3788\s*条观测", "3788 条观测（当前为 %d 条）" % len(obs)),
+        (r"1332\s*个商品", "1332 个商品（当前为 %d 个）" % len(sku)),
+        (r"预注册", "预注册（应改为「事先写在脚本里的假设 / 事后假设检验」）"),
+    ]
+    # 「正当提及」白名单：这些行里的旧数字不是陈旧口径，不该拦。
+    # 1) 明确否定或对照的说法（例：「基线窗口是 64 分钟，不是 55 分钟」）；
+    # 2) 具体某个历史批次自身的时间戳（例：某个批次 16:25:28–16:26:12 结束）；
+    # 3) 「不构成独立预注册」这类明确否定预注册的表述。
+    ALLOW_MARKERS = ["不是 55", "不是55", "不构成独立预注册", "独立预注册",
+                     "改为「事先写在脚本里的假设", "而非「事先预注册", "不是「事先预注册",
+                     "不能叫「预注册」", "不是独立预注册", "pre-registration"]
+    # 批次自身时间戳白名单：批次起止时间表里出现的 HH:MM
+    BATCH_TIME_ALLOW = re.compile(r"\|\s*\d{2}-\d{2}\s+\d{2}:\d{2}")
+    for path in scan_targets:
+        if not os.path.exists(path):
+            continue
+        # 扫描器自身的源码里含有全部模式串，扫描自己必然自我误报，排除。
+        if os.path.abspath(path) == os.path.abspath(__file__):
+            continue
+        rel = os.path.relpath(path, ROOT)
+        body = open(path, encoding="utf-8").read()
+        lines = body.splitlines()
+        for pat, msg in stale_patterns:
+            for m in re.finditer(pat, body):
+                line_no = body[:m.start()].count("\n") + 1
+                line = lines[line_no - 1] if line_no <= len(lines) else ""
+                if any(mk in line for mk in ALLOW_MARKERS):
+                    continue
+                # 批次清单表里的起止时间是各批次自身的事实，不是基线窗口口径
+                if pat == r"16:26" and BATCH_TIME_ALLOW.search(line):
+                    continue
+                stale_hits.append("%s:%d %s" % (rel, line_no, msg))
+    for hit in stale_hits:
+        CHECKS.append(("全库口径扫描", "陈旧口径 [%s]" % hit, 1, 0, False))
 
     # ---------------- README 自动表格必须是最新的 ----------------
     rebuilt = build_readme.render(text)

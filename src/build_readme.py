@@ -248,7 +248,7 @@ def block_demand_head():
 
 
 def block_segment_tests():
-    """预注册假设族 + BH-FDR 校正 + 效应量。"""
+    """事先写在脚本里的假设族 + BH-FDR 校正 + 效应量。"""
     d = _read("mc_segment_tests.csv")
     cols = ["假设", "内容", "检验", "样本量", "统计量", "p值", "FDR_q值", "效应量", "判定"]
     return md_table(d[cols])
@@ -282,6 +282,54 @@ def block_crossday_keyword():
     return md_table(d[cols])
 
 
+def block_crossday_spec():
+    """跨天规格归一对照：标题与规格都没变，真正的机制是多规格链接标价跳变。"""
+    d = _read("mc_crossday_spec_normalized.csv")
+    return md_table(d)
+
+
+def block_effect_separation():
+    """天效应 / 时刻效应分离对照：四组同口径数字。"""
+    d = _read("mc_effect_separation.csv")
+    cols = ["对比组", "天因素", "时刻因素", "可比词数",
+            "逐词价格中位漂移绝对值中位%", "逐词价格中位漂移中位%",
+            "逐词价格中位漂移绝对值最大%", "漂移>5%的词数",
+            "复现率（前侧为基数）", "复现率（后侧为基数）", "说明"]
+    cols = [c for c in cols if c in d.columns]
+    return md_table(d[cols])
+
+
+def block_drift_caliber():
+    """同日与跨天的同口径漂移对照（统一为两点相对变化）。"""
+    d = _read("mc_drift_caliber.csv")
+    cols = ["口径", "天因素", "时刻差说明", "词数", "漂移绝对值中位%",
+            "漂移中位%", "漂移绝对值最大%", "漂移>5%的词数"]
+    return md_table(d[cols])
+
+
+def block_classifier_audit():
+    """三个分类器的人工审计：逐类精确率/召回率/F1。"""
+    d = _read("classifier_audit_metrics.csv")
+    cols = ["分类器", "类别", "样本数", "正确数", "精确率", "召回率", "F1"]
+    return md_table(d[cols])
+
+
+def block_classifier_agreement():
+    """两个标注列之间的一致性与 Cohen's kappa。"""
+    d = _read("classifier_audit_agreement.csv")
+    cols = ["分类器", "参与条数", "两列一致条数", "一致率", "Cohen_kappa"]
+    return md_table(d[cols])
+
+
+def block_h7_robustness():
+    """H7 留一法稳健性：逐折重算 q 值与效应量。"""
+    d = _read("mc_h7_leave_one_batch_out.csv")
+    cols = ["折类型", "留出批次", "留出批次时间", "H7样本量",
+            "低价入口词商品数", "高价带词商品数", "H7_p值", "H7_FDR_q值",
+            "H7_效应量r", "H7_判定"]
+    return md_table(d[cols])
+
+
 BLOCKS = {
     "scale": block_scale,
     "core": block_core,
@@ -309,6 +357,12 @@ BLOCKS = {
     "spec_structure": block_spec_structure,
     "crossday_overall": block_crossday_overall,
     "crossday_keyword": block_crossday_keyword,
+    "crossday_spec": block_crossday_spec,
+    "effect_separation": block_effect_separation,
+    "drift_caliber": block_drift_caliber,
+    "h7_robustness": block_h7_robustness,
+    "classifier_audit": block_classifier_audit,
+    "classifier_agreement": block_classifier_agreement,
 }
 
 

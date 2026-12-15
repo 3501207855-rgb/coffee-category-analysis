@@ -180,26 +180,21 @@ def assign_slots(obs):
     return out
 
 
-def main():
-    os.makedirs(OUT, exist_ok=True)
-    raw = load_mc_raw()
-    obs = enrich(raw)
+def build_sku_scope(obs):
+    """由观测级表生成商品级表与品类内商品级表。
 
-    # 质量标记需要跨批次信息（价格变异），所以在聚类之后、落盘之前打。
-    # 先按「数据截止时间」切片，再算质量标记与时段聚类，最后才落盘：
-    # 否则 mc_obs.csv 会含截止后的行，而 mc_sku / mc_inscope 不含，
-    # 观测表与商品表口径分裂，slot_id 编号也可能对不上（口径见 src/config.py）。
-    obs = config.slice_by_cutoff(obs)
-    obs = quality.flag_quality(obs)
-    obs = assign_slots(obs)
-    obs.to_csv(os.path.join(OUT, "mc_obs.csv"), index=False, encoding="utf-8-sig", lineterminator="\n")
+    口径（唯一）：行身份取「最早一次观测」（显式排序，否则"首次"取决于批次清单登记顺序）；
+    价格类字段取「同一商品各次观测的中位数」。
+    为什么价格类要用中位数：最早的观测可能缺价格或规格，取 first 会把后面有效的值一起丢掉；
+    而且 pandas 的 agg("first") 会跳过空值、drop_duplicates(keep="first") 不会，
+    两条路径会给出不同的商品级价格（曾导致 README 表格里同时出现 20.1 与 20.30）。
+    analyze_quality.sku_level() 必须用同一条规则。
 
-    # 商品层口径：行身份取「最早一次观测」（显式排序，否则"首次"取决于批次清单登记顺序）；
-    # 价格类字段取「同一商品各次观测的中位数」。
-    # 为什么价格类要用中位数：最早的观测可能缺价格或规格，取 first 会把后面有效的值一起丢掉；
-    # 而且 pandas 的 agg("first") 会跳过空值、drop_duplicates(keep="first") 不会，
-    # 两条路径会给出不同的商品级价格（曾导致 README 表格里同时出现 20.1 与 20.30）。
-    # analyze_quality.sku_level() 必须用同一条规则。
+    抽成独立函数的原因：留一法稳健性检查（src/analyze_h7_robustness.py）需要在
+    「去掉某个批次」之后重新聚合商品层。只在成品表上删行是错的——商品的价格中位数、
+    最早一次观测的身份、关键词归属都会因为少一个批次而改变，
+    所以每一折都必须从观测级表重新聚合。
+    """
     sku = (obs.sort_values("collected_at")
               .drop_duplicates(subset=["platform", "item_id"], keep="first")
               .reset_index(drop=True))
@@ -223,8 +218,26 @@ def main():
     sus.columns = ["platform", "item_id", "suspect_price", "suspect_unit_cost",
                     "suspect_ad_low", "suspect_any", "is_expiry"]
     sku = sku.merge(sus, on=["platform", "item_id"], how="left")
-    sku.to_csv(os.path.join(OUT, "mc_sku.csv"), index=False, encoding="utf-8-sig", lineterminator="\n")
     scope = sku[sku["in_scope"] == 1].copy().reset_index(drop=True)
+    return sku, scope
+
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    raw = load_mc_raw()
+    obs = enrich(raw)
+
+    # 质量标记需要跨批次信息（价格变异），所以在聚类之后、落盘之前打。
+    # 先按「数据截止时间」切片，再算质量标记与时段聚类，最后才落盘：
+    # 否则 mc_obs.csv 会含截止后的行，而 mc_sku / mc_inscope 不含，
+    # 观测表与商品表口径分裂，slot_id 编号也可能对不上（口径见 src/config.py）。
+    obs = config.slice_by_cutoff(obs)
+    obs = quality.flag_quality(obs)
+    obs = assign_slots(obs)
+    obs.to_csv(os.path.join(OUT, "mc_obs.csv"), index=False, encoding="utf-8-sig", lineterminator="\n")
+
+    sku, scope = build_sku_scope(obs)
+    sku.to_csv(os.path.join(OUT, "mc_sku.csv"), index=False, encoding="utf-8-sig", lineterminator="\n")
     scope.to_csv(os.path.join(OUT, "mc_inscope.csv"), index=False, encoding="utf-8-sig", lineterminator="\n")
 
     print("观测行数:", len(obs), "| 商品级:", len(sku), "| 品类内:", len(scope))
