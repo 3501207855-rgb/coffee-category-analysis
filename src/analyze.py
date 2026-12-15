@@ -65,6 +65,18 @@ BRAND_KEYWORDS = [
     "礼想纪", "CONF", "奥乐齐", "Grandessa", "炭仌", "云摩", "乔家栅",
 ]
 
+# 第一版品牌词典（人工核对之前的基线）。保留它是为了让"词典补充前"的准确率基线
+# 可以在同一批人工真值上重算，而不是靠一句无法复核的旧结论。
+# 改 BRAND_KEYWORDS 时不要动这里。
+BRAND_KEYWORDS_V1 = [
+    "瑞幸", "luckin", "隅田川", "AGF", "挪瓦", "NOWWA", "知乎知物", "三顿半", "永璞",
+    "seesaw", "Seesaw", "库迪", "COTTI", "cotti", "Manner", "MANNER", "雀巢", "NESCAFÉ",
+    "nescafe", "星巴克", "STARBUCKS", "costa", "COSTA", "贝纳颂", "元气森林", "燃茶",
+    "麦斯威尔", "MAXIM", "maxim", "菲诺", "illy", "ILLY", "辛鹿", "Sinloy", "摩可纳",
+    "Moccona", "moccona", "chillglass", "Tims", "tims", "花田萃", "谷本", "UCC", "悠诗诗",
+    "JOYINBAG", "兜饮", "金猫", "盒马", "moin", "魔饮", "轻上", "三得利", "blendy",
+]
+
 BRAND_CANON = {
     "luckin": "瑞幸", "cotti": "库迪", "seesaw": "Seesaw", "manner": "Manner",
     "nescafe": "雀巢", "starbucks": "星巴克", "costa": "COSTA", "maxim": "麦斯威尔",
@@ -223,16 +235,20 @@ def title_brand_candidates(title):
     return None
 
 
-def parse_brand(title, shop):
-    """返回 (品牌, 来源标记, 店铺反推名)。品牌只在词典命中或被店铺佐证时才给出。"""
+def parse_brand(title, shop, keywords=None):
+    """返回 (品牌, 来源标记, 店铺反推名)。品牌只在词典命中或被店铺佐证时才给出。
+
+    keywords 用于做规则消融（如"词典补充前的基线"），默认用当前词典。
+    """
+    kws = BRAND_KEYWORDS if keywords is None else keywords
     t = str(title)
     low = t.lower()
-    for kw in BRAND_KEYWORDS:
+    for kw in kws:
         if kw.lower() in low:
             return canon_brand(kw), "dict", shop_core(shop)
     s_clean, _ = clean_shop(shop)
     if s_clean:
-        for kw in BRAND_KEYWORDS:
+        for kw in kws:
             if kw.lower() in s_clean.lower():
                 return canon_brand(kw), "dict", shop_core(shop)
     cand = title_brand_candidates(t)

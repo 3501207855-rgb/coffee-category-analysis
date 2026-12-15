@@ -96,3 +96,51 @@ def test_flag_quality_adds_columns():
     assert int(out["is_expiry"].sum()) == 2
     # 经销商判定：店铺名无品牌词
     assert (out["shop_type"] == "经销商").all()
+
+
+def test_product_form_split_concentrate_and_rtd():
+    """单位成本必须分形态：即饮瓶罐装与浓缩小包装混算没有业务含义。
+
+    这条规则直接决定每 100ml 成本能不能直接比较。
+    """
+    assert quality.product_form('瑞幸浓缩咖啡液25ml*10袋', '袋', 25.0, 'ml') == '浓缩小包装'
+    assert quality.product_form('瑞幸咖啡浓缩液15ml条状', None, 15.0, 'ml') == '浓缩小包装'
+    assert quality.product_form('炭仌无糖黑咖啡900ml*3瓶即饮浓咖啡饮料', '瓶', 900.0, 'ml') == '即饮瓶罐装'
+    assert quality.product_form('隅田川即饮美式黑咖啡饮料1L大容量瓶装', None, 1.0, 'L') == '即饮瓶罐装'
+    assert quality.product_form('商用冷萃咖啡液1kg奶茶店专用原料', None, 1.0, 'kg') == '商用大包装'
+    assert quality.product_form('瑞幸咖啡浓缩液', None, None, None) == '未判定'
+
+
+def test_scope_boundary_candidates_exclude_in_scope():
+    """漏检候选必须是「含咖啡、含形态词、但不含咖啡液子串」的商品。
+
+    这条规则决定了品类边界审计抽的样本是否有意义。
+    """
+    import pandas as pd
+    import audit_scope_boundary as asb
+
+    sku = pd.DataFrame([
+        {'platform': 'taobao', 'item_id': '1', 'title': '瑞幸咖啡浓缩液生椰风味15条', 'in_scope': 0},
+        {'platform': 'taobao', 'item_id': '2', 'title': '瑞幸咖啡浓缩咖啡液15ml', 'in_scope': 1},
+        {'platform': 'taobao', 'item_id': '3', 'title': '浓缩咖啡粉末香精', 'in_scope': 0},
+    ])
+    missed, flagged, ins = asb.build_candidates(sku)
+    assert '1' in list(missed['item_id']), missed['item_id'].tolist()
+    assert '2' not in list(missed['item_id']), missed['item_id'].tolist()
+    assert len(ins) == 1
+
+
+def test_brand_dictionary_baseline_is_kept():
+    """第一版品牌词典必须保留：词典消融基线要能在同一批真值上重算。
+
+    没有它，准确率从 81.25% 提升到 100% 这句话就没法复现。
+    """
+    import analyze
+
+    assert len(analyze.BRAND_KEYWORDS_V1) < len(analyze.BRAND_KEYWORDS)
+    assert '瑞幸' in analyze.BRAND_KEYWORDS_V1
+    assert '拉瓦萨' not in analyze.BRAND_KEYWORDS_V1
+    b, _, _ = analyze.parse_brand('拉瓦萨咖啡液', '某店', analyze.BRAND_KEYWORDS_V1)
+    assert b == '未识别'
+    b2, _, _ = analyze.parse_brand('拉瓦萨咖啡液', '某店')
+    assert b2 == '拉瓦萨'

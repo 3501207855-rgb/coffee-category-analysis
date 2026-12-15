@@ -24,10 +24,10 @@ output/tables/parse_accuracy_by_layer.csv   分层准确率
 output/tables/parse_accuracy_errors.csv     错误明细与错误类型
 data/processed/parse_accuracy_eval.csv      逐条打分明细
 """
+import math
 import os
 import sys
 
-import numpy as np
 import pandas as pd
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -36,9 +36,25 @@ sys.path.insert(0, os.path.join(ROOT, "src"))
 import analyze  # noqa: E402
 
 SEED = 20261214
-BOOT = 2000
 GT_CSV = os.path.join(ROOT, "data", "manual", "parse_accuracy_gt.csv")
 TAB_DIR = os.path.join(ROOT, "output", "tables")
+Z95 = 1.959963984540054
+
+
+def wilson_ci(x, n, z=Z95):
+    """Wilson 得分区间。
+
+    为什么不用 bootstrap：对 0/1 向量做百分位 bootstrap，在全对的样本上会得到
+    退化的 [100%, 100%]，把不确定性说成零。128 条全对时，真实的 95% 下界
+    约为 97%，Wilson 区间能如实给出这个宽度。
+    """
+    if n <= 0:
+        return None, None
+    p = x / n
+    denom = 1 + z * z / n
+    center = (p + z * z / (2 * n)) / denom
+    half = (z / denom) * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n))
+    return max(0.0, center - half), min(1.0, center + half)
 
 
 def _num(v):
@@ -117,6 +133,15 @@ def main():
         g_whole = gt_whole_available(g_spec_v, g_spec_u, g_count, g_ck)
         p_whole = int(sp["total_ml"] is not None or sp["total_g"] is not None)
         whole_ok = int(g_whole == bool(p_whole))
+        # 可判定 = 真值里确实有值（不是标注缺失导致的弃权）
+        brand_dec = int(g_brand not in ("", "未识别"))
+        spec_dec = int(g_spec_v is not None)
+        count_dec = int(g_count is not None)
+        whole_dec = spec_dec
+        brand_abst = int(brand == "未识别")
+        spec_abst = int(p_spec_v is None)
+        count_abst = int(p_count is None)
+        whole_abst = int(p_whole == 0)
 
         err = []
         if not brand_ok:
@@ -139,7 +164,12 @@ def main():
             "parsed_count": p_count, "parsed_count_unit": sp["unit_name"],
             "gt_whole_available": int(g_whole), "parsed_whole_available": p_whole,
             "brand_ok": brand_ok, "spec_ok": spec_ok, "count_ok": count_ok,
-            "whole_ok": whole_ok, "error_fields": "/".join(err), "note": r["gt_note"],
+            "whole_ok": whole_ok,
+            "brand_decidable": brand_dec, "spec_decidable": spec_dec,
+            "count_decidable": count_dec, "whole_decidable": whole_dec,
+            "brand_abstain": brand_abst, "spec_abstain": spec_abst,
+            "count_abstain": count_abst, "whole_abstain": whole_abst,
+            "error_fields": "/".join(err), "note": r["gt_note"],
         })
 
     ev = pd.DataFrame(rows)
@@ -147,30 +177,71 @@ def main():
     ev.to_csv(os.path.join(ROOT, "data", "processed", "parse_accuracy_eval.csv"),
               index=False, encoding="utf-8-sig", lineterminator="\n")
 
-    fields = [("品牌", "brand_ok"), ("规格", "spec_ok"), ("件数", "count_ok"),
-              ("整件量可算", "whole_ok")]
-    rng = np.random.default_rng(SEED)
+    fields = [("品牌", "brand_ok", "brand_decidable", "brand_abstain"),
+              ("规格", "spec_ok", "spec_decidable", "spec_abstain"),
+              ("件数", "count_ok", "count_decidable", "count_abstain"),
+              ("整件量可算", "whole_ok", "whole_decidable", "whole_abstain")]
     rep = []
-    for name, col in fields:
+    cond = []
+    for name, col, dcol, acol in fields:
         v = ev[col].astype(float).to_numpy()
-        idx = rng.integers(0, len(v), size=(BOOT, len(v)))
-        means = v[idx].mean(axis=1)
-        acc = round(float(v.mean()) * 100, 2)
-        lo = round(float(np.quantile(means, 0.025)) * 100, 2)
-        hi = round(float(np.quantile(means, 0.975)) * 100, 2)
+        d = ev[dcol].astype(float).to_numpy()
+        a = ev[acol].astype(float).to_numpy()
+        n, x = len(v), int(v.sum())
+        acc = round(x / n * 100, 2)
+        lo, hi = wilson_ci(x, n)
         ok = acc >= 95
         treat = "-" if ok else "准确率未达 95%，结论中该字段降级说明（错误类型见 parse_accuracy_errors.csv）"
-        rep.append({"字段": name, "样本量n": len(v), "正确数": int(v.sum()),
-                    "准确率%": acc, "bootstrap_CI95下": lo, "bootstrap_CI95上": hi,
+        rep.append({"字段": name, "样本量n": n, "正确数": x, "准确率%": acc,
+                    "CI95下": round(lo * 100, 2), "CI95上": round(hi * 100, 2),
+                    "区间算法": "Wilson",
                     "是否达到95%": "达标" if ok else "未达标", "未达标时处理": treat})
+        nd = int(d.sum())
+        xd = int(v[d == 1].sum())
+        clo, chi = wilson_ci(xd, nd)
+        abst = int((d == 0).sum())
+        abst_ok = int(((d == 0) & (a == 1)).sum())
+        cond.append({"字段": name, "全体样本量": n, "全体正确数": x,
+                     "全体准确率%": acc,
+                     "可判定行数": nd,
+                     "条件准确率%": round(xd / nd * 100, 2) if nd else None,
+                     "条件CI95下": round(clo * 100, 2) if nd else None,
+                     "条件CI95上": round(chi * 100, 2) if nd else None,
+                     "弃权行数": abst, "弃权且解析同样弃权": abst_ok})
     rep = pd.DataFrame(rep)
     rep.to_csv(os.path.join(TAB_DIR, "parse_accuracy_report.csv"), index=False,
                encoding="utf-8-sig", lineterminator="\n")
+    cond = pd.DataFrame(cond)
+    cond.to_csv(os.path.join(TAB_DIR, "parse_accuracy_conditional.csv"), index=False,
+                encoding="utf-8-sig", lineterminator="\n")
+
+    # 词典消融基线：同一批真值上，第一版品牌词典的品牌准确率
+    base = []
+    for _, r in gt.iterrows():
+        b, _, _ = analyze.parse_brand(str(r["title"]), str(r["shop"]),
+                                      analyze.BRAND_KEYWORDS_V1)
+        base.append(int(b == str(r["gt_brand"]).strip()))
+    xb, nb = sum(base), len(base)
+    blo, bhi = wilson_ci(xb, nb)
+    cur_x = int(ev["brand_ok"].sum())
+    clo2, chi2 = wilson_ci(cur_x, len(ev))
+    baseline = pd.DataFrame([
+        {"规则版本": "第一版品牌词典（人工核对前）", "字段": "品牌",
+         "样本量n": nb, "正确数": xb, "准确率%": round(xb / nb * 100, 2),
+         "CI95下": round(blo * 100, 2), "CI95上": round(bhi * 100, 2),
+         "说明": "BRAND_KEYWORDS_V1，见 src/analyze.py"},
+        {"规则版本": "当前词典（三轮补充后）", "字段": "品牌",
+         "样本量n": len(ev), "正确数": cur_x, "准确率%": round(cur_x / len(ev) * 100, 2),
+         "CI95下": round(clo2 * 100, 2), "CI95上": round(chi2 * 100, 2),
+         "说明": "BRAND_KEYWORDS，见 src/analyze.py"},
+    ])
+    baseline.to_csv(os.path.join(TAB_DIR, "parse_accuracy_baseline.csv"), index=False,
+                    encoding="utf-8-sig", lineterminator="\n")
 
     layers = []
     for lay, g in ev.groupby("layer"):
         row = {"分层": lay, "样本量n": len(g)}
-        for name, col in fields:
+        for name, col, dcol, acol in fields:
             row[name + "准确率%"] = round(float(g[col].mean()) * 100, 2)
         layers.append(row)
     pd.DataFrame(layers).to_csv(os.path.join(TAB_DIR, "parse_accuracy_by_layer.csv"),
@@ -216,9 +287,15 @@ def main():
                               index=False, encoding="utf-8-sig", lineterminator="\n")
 
     print("=" * 66)
-    print("解析准确率（人工标注真值比对，n=%d，bootstrap %d 次）" % (len(ev), BOOT))
+    print("解析准确率（人工标注真值比对，n=%d，Wilson 95%% 区间）" % len(ev))
     print("=" * 66)
     print(rep.to_string(index=False))
+    print()
+    print("- 条件准确率（只在真值有值的行上计算，剔除弃权）-")
+    print(cond.to_string(index=False))
+    print()
+    print("- 词典消融基线 -")
+    print(baseline.to_string(index=False))
     print()
     print("- 分层准确率 -")
     for row in layers:

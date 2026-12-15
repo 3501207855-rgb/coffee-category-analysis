@@ -22,6 +22,9 @@ import sys
 import numpy as np
 import pandas as pd
 
+import audit_scope_boundary  # noqa: E402  品类边界候选规则与审计口径共用
+import quality  # noqa: E402  商品形态判定
+
 SRC_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, SRC_DIR)
 ROOT = os.path.dirname(SRC_DIR)
@@ -68,6 +71,10 @@ def sku_level(df):
     保留标记列的"最坏值"：只要有一条观测可疑，该商品就算可疑。
     """
     agg = {
+        "title": "first",
+        "unit_name": "first",
+        "spec_value": "first",
+        "spec_unit": "first",
         "price": "first",
         "price_per_100ml": "first",
         "price_per_100g": "first",
@@ -345,6 +352,82 @@ def build_fair_effects(obs):
     return df
 
 
+def build_unit_cost_by_form(sku):
+    """单位成本按商品形态分层。
+
+    即饮瓶罐装与浓缩小包装的每 100ml 成本不在一个量级，混算的中位数没有业务含义，
+    所以这里分开报；每层样本量不足 30 的只作线索。
+    """
+    ins = sku[sku["in_scope"] == 1].copy()
+    forms = ins.apply(lambda r: quality.product_form(
+        r["title"], r.get("unit_name"), r.get("spec_value"), r.get("spec_unit")), axis=1)
+    ins["product_form"] = forms
+    rows = []
+    for form in ["浓缩小包装", "即饮瓶罐装", "商用大包装", "未判定"]:
+        s = ins[ins["product_form"] == form]
+        if len(s) == 0:
+            continue
+        uc = s["price_per_100ml"].dropna()
+        ug = s["price_per_100g"].dropna()
+        med, lo, hi, n = bootstrap_median_ci(uc)
+        gmed, glo, ghi, gn = bootstrap_median_ci(ug)
+        rows.append({
+            "商品形态": form, "品类内商品数": len(s),
+            "价格中位": round(float(s["price"].median()), 2) if s["price"].notna().any() else None,
+            "每100ml可算样本": n,
+            "每100ml中位": round(med, 2) if n else None,
+            "每100ml_CI95下": round(lo, 2) if n else None,
+            "每100ml_CI95上": round(hi, 2) if n else None,
+            "每100g可算样本": gn,
+            "每100g中位": round(gmed, 2) if gn else None,
+            "每100g_CI95下": round(glo, 2) if gn else None,
+            "每100g_CI95上": round(ghi, 2) if gn else None,
+            "可信等级": "结论" if n >= 30 else "线索",
+        })
+    return pd.DataFrame(rows)
+
+
+def build_scope_sensitivity(sku):
+    """品类边界的扩展口径敏感性：把漏检候选并进来，价格带会怎么变。
+
+    主口径仍是「标题含咖啡液」（可复现、规则明确）；这里给出两个可计算的边界：
+      扩展上限 = 并入全部漏检候选（其中约三分之一并不是咖啡液，所以是上限）；
+      扩展下限 = 只并入人工抽样确认属于品类的那些。
+    """
+    ins = sku[sku["in_scope"] == 1].copy()
+    tb = ins[ins["platform"] == "taobao"]
+    missed, _flagged, _ins = audit_scope_boundary.build_candidates(sku)
+    missed_tb = missed[missed["platform"] == "taobao"]
+    labels_path = os.path.join(ROOT, "data", "manual", "scope_boundary_sample.csv")
+    confirmed_keys = set()
+    if os.path.exists(labels_path):
+        lab = pd.read_csv(labels_path, encoding="utf-8-sig", dtype=str).fillna("")
+        lab = lab[lab["kind"] == "漏检候选"]
+        for _, r in lab.iterrows():
+            if str(r["gt_in_scope"]).strip() == "1":
+                confirmed_keys.add((str(r["platform"]), str(r["item_id"])))
+    confirmed = missed_tb[[(str(a), str(b)) in confirmed_keys
+                          for a, b in zip(missed_tb["platform"], missed_tb["item_id"])]]
+    rows = []
+    for label, extra in [("主口径：标题含咖啡液", tb),
+                          ("扩展上限：并入全部漏检候选", pd.concat([tb, missed_tb], ignore_index=True)),
+                          ("扩展下限：并入抽样确认属品类的漏检", pd.concat([tb, confirmed], ignore_index=True))]:
+        uc = extra["price_per_100ml"].dropna()
+        ug = extra["price_per_100g"].dropna()
+        med, lo, hi, n = bootstrap_median_ci(uc)
+        gmed, glo, ghi, gn = bootstrap_median_ci(ug)
+        rows.append({
+            "口径": label, "淘宝品类内商品数": len(extra),
+            "价格中位": round(float(extra["price"].median()), 2),
+            "每100ml可算样本": n, "每100ml中位": round(med, 2) if n else None,
+            "每100ml_CI95下": round(lo, 2) if n else None,
+            "每100ml_CI95上": round(hi, 2) if n else None,
+            "每100g可算样本": gn, "每100g中位": round(gmed, 2) if gn else None,
+            "可信等级": "结论" if n >= 30 else "线索",
+        })
+    return pd.DataFrame(rows)
+
+
 def build_quality_summary(obs, sku):
     """各质量标记的命中规模汇总。"""
     rows = []
@@ -422,6 +505,19 @@ def main():
                                          index=False, encoding="utf-8-sig")
         eff.attrs["detail_word"].to_csv(os.path.join(TAB, "mc_effect_fair_by_wave.csv"),
                                         index=False, encoding="utf-8-sig")
+
+    # 7) 单位成本按商品形态分层
+    uf = build_unit_cost_by_form(scope_i)
+    uf.to_csv(os.path.join(TAB, "mc_unit_cost_by_form.csv"), index=False, encoding="utf-8-sig")
+    print("\n== 单位成本按商品形态分层 ==")
+    print(uf.to_string(index=False))
+
+    # 8) 品类边界的扩展口径敏感性
+    ss = build_scope_sensitivity(sku)
+    ss.to_csv(os.path.join(TAB, "mc_scope_boundary_sensitivity.csv"), index=False,
+              encoding="utf-8-sig")
+    print("\n== 品类边界扩展口径敏感性（淘宝）==")
+    print(ss.to_string(index=False))
 
     print("\n结果已写入 output/tables/")
 

@@ -184,6 +184,77 @@ def main():
     chk("阶段一", "每100g可算样本", len(gk1), 18)
     chk("阶段一", "每100g中位", round(gk1["price_per_100g"].median(), 2), 8.5, PRICE_TOL)
 
+    # ---------------- 阶段一复检的评级分布（防止概述数字与表漂移） ----------------
+    rc = read(os.path.join(ROOT, "output", "tables", "mc_phase1_recheck.csv"))
+    concl = rc[rc["指标类型"] == "结论类"]
+    grades = concl["总变化评级"].value_counts().to_dict()
+    chk("复检评级", "结论类指标数", len(concl), 18)
+    chk("复检评级", "基本一致", int(grades.get("基本一致", 0)), 3)
+    chk("复检评级", "小幅变化", int(grades.get("小幅变化", 0)), 6)
+    chk("复检评级", "中等变化", int(grades.get("中等变化", 0)), 5)
+    chk("复检评级", "明显变化", int(grades.get("明显变化", 0)), 4)
+
+    # ---------------- 单位成本按商品形态分层 ----------------
+    form = read(os.path.join(ROOT, "output", "tables", "mc_unit_cost_by_form.csv"))
+    fm = form.set_index("商品形态")
+    chk("形态分层", "浓缩小包装商品数", int(fm.loc["浓缩小包装", "品类内商品数"]), 294)
+    chk("形态分层", "浓缩小包装每100ml中位", float(fm.loc["浓缩小包装", "每100ml中位"]), 10.99, PRICE_TOL)
+    chk("形态分层", "浓缩小包装每100ml样本量", int(fm.loc["浓缩小包装", "每100ml可算样本"]), 108)
+    chk("形态分层", "即饮瓶罐装商品数", int(fm.loc["即饮瓶罐装", "品类内商品数"]), 141)
+    chk("形态分层", "即饮瓶罐装每100ml中位", float(fm.loc["即饮瓶罐装", "每100ml中位"]), 1.88, PRICE_TOL)
+    chk("形态分层", "即饮瓶罐装每100ml样本量", int(fm.loc["即饮瓶罐装", "每100ml可算样本"]), 57)
+    chk("形态分层", "浓缩小包装每100g中位", float(fm.loc["浓缩小包装", "每100g中位"]), 10.93, PRICE_TOL)
+
+    # ---------------- 品类边界审计 ----------------
+    aud = read(os.path.join(ROOT, "output", "tables", "scope_boundary_audit.csv"))
+    a_miss = aud[aud["方向"] == "漏检"].iloc[0]
+    a_fp = aud[aud["口径"] == "品类内随机抽样"].iloc[0]
+    chk("品类边界", "漏检候选抽样量", int(a_miss["抽样量"]), 40)
+    chk("品类边界", "漏检率宽松%", float(a_miss["误差率_宽松%"]), 65.0)
+    chk("品类边界", "漏检率严格%", float(a_miss["误差率_严格%"]), 75.0)
+    chk("品类边界", "多算随机抽样量", int(a_fp["抽样量"]), 30)
+    chk("品类边界", "多算率宽松%", float(a_fp["误差率_宽松%"]), 6.7)
+    chk("品类边界", "多算率严格%", float(a_fp["误差率_严格%"]), 13.3)
+    cand = read(os.path.join(ROOT, "output", "tables", "scope_boundary_candidates.csv"))
+    chk("品类边界", "漏检候选总数", len(cand), 127)
+
+    # ---------------- 品类边界扩展口径敏感性 ----------------
+    ss = read(os.path.join(ROOT, "output", "tables", "mc_scope_boundary_sensitivity.csv"))
+    ss = ss.set_index("口径")
+    chk("边界敏感性", "主口径商品数", int(ss.loc["主口径：标题含咖啡液", "淘宝品类内商品数"]), 891)
+    chk("边界敏感性", "主口径价格中位", float(ss.loc["主口径：标题含咖啡液", "价格中位"]), 20.1, PRICE_TOL)
+    chk("边界敏感性", "扩展上限商品数", int(ss.loc["扩展上限：并入全部漏检候选", "淘宝品类内商品数"]), 1016)
+    chk("边界敏感性", "扩展上限价格中位", float(ss.loc["扩展上限：并入全部漏检候选", "价格中位"]), 20.61, PRICE_TOL)
+    chk("边界敏感性", "扩展下限商品数", int(ss.loc["扩展下限：并入抽样确认属品类的漏检", "淘宝品类内商品数"]), 915)
+
+    # ---------------- 解析准确率：区间、可判定行数、词典基线 ----------------
+    acc = read(os.path.join(ROOT, "output", "tables", "parse_accuracy_report.csv"))
+    am = acc.set_index("字段")
+    chk("解析准确率", "品牌CI下界", float(am.loc["品牌", "CI95下"]), 97.09)
+    chk("解析准确率", "件数准确率", float(am.loc["件数", "准确率%"]), 99.22)
+    cond = read(os.path.join(ROOT, "output", "tables", "parse_accuracy_conditional.csv"))
+    cm = cond.set_index("字段")
+    chk("解析准确率", "品牌可判定行数", int(cm.loc["品牌", "可判定行数"]), 98)
+    chk("解析准确率", "品牌弃权行数", int(cm.loc["品牌", "弃权行数"]), 30)
+    chk("解析准确率", "规格可判定行数", int(cm.loc["规格", "可判定行数"]), 65)
+    chk("解析准确率", "件数可判定行数", int(cm.loc["件数", "可判定行数"]), 75)
+    base = read(os.path.join(ROOT, "output", "tables", "parse_accuracy_baseline.csv"))
+    b0 = base.iloc[0]
+    chk("解析准确率", "第一版词典准确率", float(b0["准确率%"]), 81.25)
+
+    # ---------------- 价格稳定性的三种口径（防止数字打架） ----------------
+    price_list = obs.groupby(["platform", "item_id"])["price"].apply(
+        lambda s: s.dropna().unique().tolist())
+    multi = price_list[price_list.apply(len) > 1]
+    rel = multi.apply(lambda vs: (max(vs) - min(vs)) / min(vs) if min(vs) > 0 else 0)
+    chk("价格稳定性", "全商品重复观测数", int((obs.groupby(["platform", "item_id"]).size() >= 2).sum()), 559)
+    chk("价格稳定性", "全商品价格变动数", len(multi), 68)
+    chk("价格稳定性", "全商品波动>30%数", int((rel > 0.3).sum()), 58)
+    st = read(os.path.join(ROOT, "output", "tables", "mc_price_stability_summary.csv"))
+    stv = st.set_index("指标")["值"]
+    chk("价格稳定性", "品类内重复观测数", int(stv["重复观测商品数"]), 367)
+    chk("价格稳定性", "品类内价格未变占比%", round(float(stv["价格未变占比"]) * 100, 1), 86.9)
+
     # ---------------- 文档文本必须出现关键数字 ----------------
     readme_path = os.path.join(ROOT, "README.md")
     text = open(readme_path, encoding="utf-8").read()
@@ -191,14 +262,27 @@ def main():
     summary_text = open(summary_path, encoding="utf-8").read() if os.path.exists(summary_path) else ""
 
     for needle in ["3788", "1332", "912", "891", "20.1", "4.50", "8.84", "0.9417",
-                   "0.0833", "99.22", "2.28", "2026-12-14 15:31", "MC_CUTOFF_NOT_USED"]:
-        if needle == "MC_CUTOFF_NOT_USED":
-            continue
+                   "0.0833", "99.22", "2.28", "2026-12-14 15:31",
+                   "10.99", "1.88", "81.25", "97.09", "65%", "6.7%", "20.61",
+                   "计算可复现，采集不可复现", "供给侧"]:
         CHECKS.append(("文档引用", "README 含 [%s]" % needle, 1 if needle in text else 0, 1,
                        needle in text))
-    for needle in ["3788", "912", "20.1", "4.50", "99.22"]:
+    for needle in ["3788", "912", "20.1", "4.50", "99.22", "10.99", "1.88", "81.25"]:
         CHECKS.append(("文档引用", "SUMMARY 含 [%s]" % needle, 1 if needle in summary_text else 0, 1,
                        needle in summary_text))
+    qa_path = os.path.join(ROOT, "docs", "INTERVIEW_QA.md")
+    qa_text = open(qa_path, encoding="utf-8").read() if os.path.exists(qa_path) else ""
+    for needle in ["10.99", "1.88", "81.25", "97.09", "65%", "13.3%", "20.61",
+                   "3 项基本一致 / 6 项小幅变化 / 5 项中等变化 / 4 项明显变化",
+                   "供给分布不是需求分布", "方法闭环、没有业务闭环"]:
+        CHECKS.append(("文档引用", "面试问答含 [%s]" % needle, 1 if needle in qa_text else 0, 1,
+                       needle in qa_text))
+    rp_path = os.path.join(ROOT, "docs", "RESUME_BULLETS.md")
+    rp_text = open(rp_path, encoding="utf-8").read() if os.path.exists(rp_path) else ""
+    for needle in ["14 批次", "81.25", "99.22", "10.99", "1.88", "65%", "13.3%",
+                   "3 项基本一致 / 6 项小幅 / 5 项中等 / 4 项明显变化"]:
+        CHECKS.append(("文档引用", "简历描述含 [%s]" % needle, 1 if needle in rp_text else 0, 1,
+                       needle in rp_text))
     CHECKS.append(("文档引用", "README 声明数据截止时间", 1 if MC_CUTOFF in text else 0, 1,
                    MC_CUTOFF in text))
 

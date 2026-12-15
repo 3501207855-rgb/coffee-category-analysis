@@ -134,11 +134,12 @@ def block_effect():
 def block_parse():
     d = _read("parse_accuracy_report.csv")
     d = d.rename(columns={"字段": "字段", "样本量n": "样本量 n", "正确数": "正确数",
-                          "准确率%": "准确率 %", "bootstrap_CI95下": "CI95 下界",
-                          "bootstrap_CI95上": "CI95 上界", "是否达到95%": "达到 95%",
+                          "准确率%": "准确率 %", "CI95下": "CI95 下界",
+                          "CI95上": "CI95 上界", "区间算法": "区间算法",
+                          "是否达到95%": "达到 95%",
                           "未达标时处理": "未达标时处理"})
     cols = ["字段", "样本量 n", "正确数", "准确率 %", "CI95 下界", "CI95 上界",
-            "达到 95%", "未达标时处理"]
+            "区间算法", "达到 95%", "未达标时处理"]
     return md_table(d[cols])
 
 
@@ -178,6 +179,36 @@ def block_cross():
     return md_table(pd.DataFrame(rows))
 
 
+def block_form():
+    """单位成本按商品形态分层：即饮与浓缩小包装不能混算。"""
+    d = _read("mc_unit_cost_by_form.csv")
+    return md_table(d)
+
+
+def block_scope_audit():
+    """品类边界审计：漏检率与多算率（含人工抽样与区间）。"""
+    d = _read("scope_boundary_audit.csv")
+    return md_table(d)
+
+
+def block_scope_sens():
+    """品类边界扩展口径的敏感性对比。"""
+    d = _read("mc_scope_boundary_sensitivity.csv")
+    return md_table(d)
+
+
+def block_acc_cond():
+    """条件准确率：只在真值有值的行上计算，剔除弃权。"""
+    d = _read("parse_accuracy_conditional.csv")
+    return md_table(d)
+
+
+def block_acc_baseline():
+    """品牌词典消融：同一批人工真值上，第一版词典 vs 当前词典。"""
+    d = _read("parse_accuracy_baseline.csv")
+    return md_table(d)
+
+
 BLOCKS = {
     "scale": block_scale,
     "core": block_core,
@@ -190,6 +221,11 @@ BLOCKS = {
     "parse": block_parse,
     "claim": block_claim,
     "cross": block_cross,
+    "form": block_form,
+    "scope_audit": block_scope_audit,
+    "scope_sens": block_scope_sens,
+    "acc_cond": block_acc_cond,
+    "acc_baseline": block_acc_baseline,
 }
 
 

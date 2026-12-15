@@ -120,6 +120,42 @@ def mark_shop_type(shop, brand=None):
     return "官方" if RE_OFFICIAL.search(s) else "经销商"
 
 
+# 商品形态：把即饮瓶罐装与浓缩小包装分开。
+# 为什么要分：两者的每 100ml 成本不在一个量级，混在一起算中位数没有业务含义。
+FORM_RTD_WORDS = ["即饮", "饮料", "瓶装", "罐装", "金罐", "利乐", "开盖即饮"]
+FORM_B2B_WORDS = ["奶茶店", "商用", "餐饮", "原料", "烘焙", "批发", "桶装"]
+FORM_SMALL_UNITS = ("条", "袋", "颗", "杯", "包", "粒", "枚")
+FORM_LARGE_UNITS = ("瓶", "罐", "桶")
+
+
+def product_form(title, unit_name=None, spec_value=None, spec_unit=None):
+    """判定商品形态：浓缩小包装 / 即饮瓶罐装 / 商用大包装 / 未判定。
+
+    规则（按顺序）：
+    1) 件数单位是小包装单位（条/袋/颗/杯/包/粒/枚）=> 浓缩小包装；
+    2) 件数单位是瓶/罐/桶：标题带即饮/饮料/瓶装/罐装等词 => 即饮瓶罐装，否则 => 商用大包装；
+    3) 没有件数信息：标题带即饮/饮料等词 => 即饮瓶罐装；带商用/奶茶店等词 => 商用大包装；
+    4) 单件规格 <= 50ml 或 <= 50g => 浓缩小包装（典型条装浓缩液）；
+    5) 其余 => 未判定（不猜）。
+    """
+    t = str(title)
+    u = str(unit_name or "")
+    if u in FORM_SMALL_UNITS:
+        return "浓缩小包装"
+    if u in FORM_LARGE_UNITS:
+        if any(w in t for w in FORM_RTD_WORDS) or "冷萃" in t or "冰美式" in t:
+            return "即饮瓶罐装"
+        return "商用大包装"
+    if any(w in t for w in FORM_RTD_WORDS):
+        return "即饮瓶罐装"
+    if any(w in t for w in FORM_B2B_WORDS):
+        return "商用大包装"
+    if spec_value is not None and spec_unit in ("ml", "g"):
+        if spec_value <= 50:
+            return "浓缩小包装"
+    return "未判定"
+
+
 def price_variation_by_item(obs):
     """计算每个商品（平台+商品ID）跨批次的相对价格变异。
 
