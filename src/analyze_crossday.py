@@ -116,8 +116,10 @@ def build_overall(d1, d2, platform):
     add("复检词数", int(d1["keyword"].nunique()), "两天词表一致")
 
     # 匹配商品的跨天价格漂移
+    # 注意：inter 是 set，迭代顺序不固定，直接遍历会让输出文件行序每次不同
+    # （重跑一次 git status 就变脏）。必须排序后再遍历，保证输出可复现。
     drift = []
-    for item in inter:
+    for item in sorted(inter):
         a = p1.get((platform, item))
         b = p2.get((platform, item))
         if a is None or b is None or a != a or b != b or a <= 0:
