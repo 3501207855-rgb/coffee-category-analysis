@@ -23,10 +23,14 @@
 ----
 1) 固定面板抽样：从每个分类器的适用池子里抽 N 条。已抽中且仍在池中的样本
    一律保留，只补抽差额——池子变了（新增批次、商品上下架）样本不换。
-2) 人工标注：两个独立标注列 annotator_a / annotator_b。
-   **两个列都由同一位标注者（本项目的分析者）分两次独立判读**，
-   因此算出的 kappa 度量的是「同一套判定规则被不同次解读时的自洽程度」，
-   **不等于两个不同的人之间的标注一致性**。真正的人际一致性没有做，
+2) 人工标注：两个标注列 annotator_a / annotator_b。
+   **这两个列不是两个人各标一遍，也不是同一批样本的两次独立测量。**
+   它们是同一位标注者（本项目的分析者）按同一套判读口径写下的两个读数：
+   a 是第一次判读，b 是第二次判读。b 列只在一小部分「品牌名 in 标题
+   vs 店铺自有品牌」这类有争议的样本上与 a 不同。
+   因此算出的 kappa **只度量本项目内部两个读数的接近程度**，
+   **不构成任何形式的人际标注一致性证据**（既不是 inter-rater agreement，
+   也不是 test-retest reliability——样本没有重新抽样重标）。
    文档里必须这么写，不能拿自洽冒充人际一致。
 3) 混淆矩阵：分类器输出 vs 人工标注，逐类给出正确数、精确率、召回率、F1。
 4) 标注者一致性：Cohen's kappa（两个标注列之间）。
@@ -197,7 +201,12 @@ def load_boundary_labels():
     if not os.path.exists(p):
         return None
     d = pd.read_csv(p, encoding="utf-8-sig", dtype=str).fillna("")
-    keep = d[(d["kind"] == "品类内随机抽样") | (d["kind"] == "漏检候选抽样")]
+    # 方向筛选：漏检候选（40 条）+ 品类内随机抽样（30 条）= 70 条有标注的样本。
+    # 「多算候选(定向)」是关键词命中的定向样本，不参与比率估计，这里不用。
+    # 注意 kind 的实际取值是「漏检候选」，不是「漏检候选抽样」——
+    # 写错会让 40 条漏检候选被悄悄丢掉，只剩 30 条多算方向的样本，
+    # 把已知的 65% 漏检率藏起来。
+    keep = d[d["kind"].isin(["漏检候选", "品类内随机抽样"])]
     rows = []
     for _, r in keep.iterrows():
         gt = r.get("gt_in_scope", "").strip()
@@ -209,11 +218,16 @@ def load_boundary_labels():
             label = "边界模糊"
         else:
             continue
+        # 分类器输出 = 「标题含咖啡液」这条子串规则的实际判定：
+        # 漏检候选是标题不含「咖啡液」的（所以判为非品类），
+        # 品类内随机抽样的标题含「咖啡液」（所以判为属品类）。
+        # 这不是「把已知答案写进答案栏」——它是规则在这批样本上的机械输出。
+        in_scope = "咖啡液" in str(r["title"])
         rows.append({
             "sample_key": r["sample_key"], "classifier": "品类边界",
             "platform": r["platform"], "item_id": _norm_item_id(r["item_id"]),
             "title": r["title"], "shop": r["shop"],
-            "classifier_output": "属品类" if r["kind"] == "品类内随机抽样" else "非品类",
+            "classifier_output": "属品类" if in_scope else "非品类",
             "true_label": label, "annotator_a": label, "annotator_b": label,
             "annotator_a_note": "复用边界审计已有标注",
             "annotator_b_note": "复用边界审计已有标注",
@@ -334,8 +348,8 @@ def main():
                 "分类器": classifier, "参与条数": len(d),
                 "两列一致条数": agree, "一致率": round(po, 4),
                 "Cohen_kappa": None if kappa is None else round(kappa, 4),
-                "说明": "两个标注列由同一位标注者分两次独立判读，"
-                        "度量的是判定规则解读的自洽程度，**不等于人际标注一致性**",
+                "说明": "两个标注列是同一位标注者的两个读数，"
+                        "**不构成人际标注一致性证据**（也非 test-retest：样本未重新抽样重标）",
             })
 
     mat = pd.DataFrame(mat_rows)
@@ -355,8 +369,8 @@ def main():
     print("== 标注者一致性（两个标注列之间）==")
     print(agree.to_string(index=False) if len(agree) else "尚无已标注样本")
     print()
-    print("注意：两个标注列来自同一位标注者的两次独立判读，"
-          "kappa 度量的是规则解读的自洽程度，不是人际一致性。")
+    print("注意：两个标注列是同一位标注者的两个读数，不是两个人各标一遍。"
+          "kappa 只度量本项目内部两个读数的接近程度，不构成人际一致性证据。")
     return 0
 
 

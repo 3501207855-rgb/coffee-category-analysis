@@ -328,11 +328,16 @@ def main():
     # 店铺类型准确率只有 54%，所以「品牌层」相关表述必须带限定词；
     # 如果有人把 README 里的限定词删掉，这里会失败。
     cm = read(os.path.join(tab, "classifier_audit_metrics.csv"))
-    for classifier, want in [("品类边界", 0.8667), ("商品形态", 0.74),
+    for classifier, want in [("品类边界", 0.5143), ("商品形态", 0.74),
                              ("店铺类型", 0.54)]:
         tot = cm[(cm["分类器"] == classifier) & (cm["类别"] == "【合计】")]
         chk("分类器审计", "%s 准确率" % classifier,
             round(float(tot["精确率"].iloc[0]), 4), want, 0.0001)
+    bnd_tot = cm[(cm["分类器"] == "品类边界") & (cm["类别"] == "【合计】")]
+    chk("分类器审计", "品类边界样本量", int(bnd_tot["样本数"].iloc[0]), 70, 0)
+    bnd_rec = cm[(cm["分类器"] == "品类边界") & (cm["类别"] == "属品类")]
+    chk("分类器审计", "品类边界·属品类召回",
+        round(float(bnd_rec["召回率"].iloc[0]), 4), 0.5, 0.0001)
     brand_rec = cm[(cm["分类器"] == "店铺类型") & (cm["类别"] == "品牌")]
     chk("分类器审计", "店铺类型·品牌类召回",
         round(float(brand_rec["召回率"].iloc[0]), 4), 0.4857, 0.0001)
@@ -524,11 +529,12 @@ def main():
         1 if not bad_refs else 0, 1, not bad_refs)
 
     # ---------------- 分类器审计的限定词必须留在文档里 ----------------
-    for needle in ["74.0%", "54.0%", "86.7%", "48.6%", "已知品牌",
-                   "不等于人际标注一致性"]:
+    for needle in ["74.0%", "54.0%", "51.4%", "48.6%", "50.0%", "已知品牌",
+                   "不构成任何形式的人际标注一致性证据",
+                   "尚未完成"]:
         CHECKS.append(("分类器审计", "README 含限定词 [%s]" % needle,
                        1 if needle in text else 0, 1, needle in text))
-    for needle in ["86.7%", "74.0%", "54.0%"]:
+    for needle in ["51.4%", "74.0%", "54.0%"]:
         CHECKS.append(("分类器审计", "SUMMARY 含 [%s]" % needle,
                        1 if needle in summary_text else 0, 1, needle in summary_text))
 

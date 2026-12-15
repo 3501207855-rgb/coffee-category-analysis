@@ -86,7 +86,20 @@ def test_agreement_table_states_it_is_not_inter_human():
     """一致性表必须写明这不是人际标注一致性。"""
     a = _read(os.path.join(TAB, "classifier_audit_agreement.csv"))
     for _, r in a.iterrows():
-        assert "不等于人际标注一致性" in str(r["说明"])
+        note = str(r["说明"])
+        assert "不构成人际标注一致性证据" in note
+        assert "test-retest" in note
+
+
+def test_readme_does_not_overclaim_two_independent_annotators():
+    """README 不得声称是两个独立标注者（或两次独立测量）。"""
+    p = os.path.join(ROOT, "README.md")
+    if not os.path.exists(p):
+        pytest.skip("README 不存在")
+    text = io.open(p, encoding="utf-8").read()
+    assert "不是两个人各标一遍" in text
+    assert "不构成任何形式的人际标注一致性证据" in text
+    assert "分两次独立判读" not in text
 
 
 def test_readme_keeps_classifier_qualifiers():
@@ -95,7 +108,8 @@ def test_readme_keeps_classifier_qualifiers():
     if not os.path.exists(p):
         pytest.skip("README 不存在")
     text = io.open(p, encoding="utf-8").read()
-    for needle in ["74.0%", "54.0%", "86.7%", "已知品牌", "不等于人际标注一致性"]:
+    for needle in ["74.0%", "54.0%", "51.4%", "已知品牌",
+                   "不构成任何形式的人际标注一致性证据"]:
         assert needle in text, "README 缺少分类器审计限定词：%s" % needle
 
 
