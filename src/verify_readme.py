@@ -13,6 +13,7 @@ CI 每次提交都跑它。
 """
 import glob
 import os
+import re
 import sys
 
 import pandas as pd
@@ -283,6 +284,14 @@ def main():
                    "3 项基本一致 / 6 项小幅 / 5 项中等 / 4 项明显变化"]:
         CHECKS.append(("文档引用", "简历描述含 [%s]" % needle, 1 if needle in rp_text else 0, 1,
                        needle in rp_text))
+
+    # ---------------- 文档内部计数必须一致（防止概述数字与自己的表对不上） ----------------
+    qa_count = len(re.findall(r"[*][*]Q[0-9]+[.]", qa_text))
+    m = re.search(r"([0-9]+) *条面试追问", summary_text)
+    summary_count = int(m.group(1)) if m else -1
+    chk("文档引用", "INTERVIEW_QA 问答条数", qa_count, 26, 0)
+    chk("文档引用", "SUMMARY 声明条数与问答条数一致", summary_count, qa_count, 0)
+
     CHECKS.append(("文档引用", "README 声明数据截止时间", 1 if MC_CUTOFF in text else 0, 1,
                    MC_CUTOFF in text))
 
