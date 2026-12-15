@@ -326,7 +326,7 @@ def block_h7_robustness():
     d = _read("mc_h7_leave_one_batch_out.csv")
     cols = ["折类型", "留出批次", "留出批次时间", "H7样本量",
             "低价入口词商品数", "高价带词商品数", "H7_p值", "H7_FDR_q值",
-            "H7_效应量r", "H7_判定"]
+            "H7_效应量r", "H7_判定", "是否有效折"]
     return md_table(d[cols])
 
 

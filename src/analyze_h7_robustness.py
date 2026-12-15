@@ -185,17 +185,33 @@ def main():
     out.loc[0, "H7_效应量r_CI95下"] = None if ci_lo is None else round(ci_lo, 4)
     out.loc[0, "H7_效应量r_CI95上"] = None if ci_hi is None else round(ci_hi, 4)
 
+    # 有效折：留出该批次后 H7 的样本量或 q 值至少有一个发生变化。
+    # 若留出后样本量与 q 值都与全样本完全相同，说明该批次不参与 H7 的估计，
+    # 这一折没有提供稳健性信息——报「15 折 / 有效 12 折」，不能把 15 折都算成有效证据。
+    full_n = int(full["H7样本量"])
+    full_q = float(full["H7_FDR_q值"])
+    out["是否有效折"] = "—"
+    eff = []
+    for _, rr in out[out["折类型"] == "留一"].iterrows():
+        changed = (int(rr["H7样本量"]) != full_n or
+                   abs(float(rr["H7_FDR_q值"]) - full_q) > 1e-12)
+        eff.append("是" if changed else "否")
+    out.loc[out["折类型"] == "留一", "是否有效折"] = eff
+
     cols = ["折类型", "留出批次", "留出批次时间", "剩余批次数",
             "H7样本量", "低价入口词商品数", "高价带词商品数",
             "H7_p值", "H7_FDR_q值", "H7_效应量r",
             "H7_效应量r_CI95下", "H7_效应量r_CI95上",
-            "H7_判定", "q值较全样本变化"]
+            "H7_判定", "q值较全样本变化", "是否有效折"]
     out = out[cols]
     out.to_csv(os.path.join(TAB, "mc_h7_leave_one_batch_out.csv"), index=False,
                 encoding="utf-8-sig", lineterminator="\n")
 
     loo = out[out["折类型"] == "留一"]
     n_pass = int((loo["H7_判定"] == "通过FDR").sum())
+    loo_eff = loo[loo["是否有效折"] == "是"]
+    n_eff = len(loo_eff)
+    n_eff_fail = int((loo_eff["H7_判定"] == "未通过FDR").sum())
     print()
     print("== H7 留一法稳健性 ==")
     print("全样本: p=%.6f q=%.4f r=%.3f 判定=%s"
@@ -204,6 +220,9 @@ def main():
         print("全样本效应量 r 的分层 bootstrap 95%% 区间: [%.3f, %.3f]" % (ci_lo, ci_hi))
     print("留一 %d 折：通过 FDR %d 折，未通过 %d 折"
           % (len(loo), n_pass, len(loo) - n_pass))
+    print("有效折 %d 折（另有 %d 折留出后样本量与 q 值与全样本相同，不提供稳健性信息）："
+          "有效折中未通过 FDR %d 折（%d/%d）"
+          % (n_eff, len(loo) - n_eff, n_eff_fail, n_eff_fail, n_eff))
     print("留一 q 值范围: %.4f ~ %.4f" % (loo["H7_FDR_q值"].min(), loo["H7_FDR_q值"].max()))
     print("留一效应量 r 范围: %.3f ~ %.3f" % (loo["H7_效应量r"].min(), loo["H7_效应量r"].max()))
     print()

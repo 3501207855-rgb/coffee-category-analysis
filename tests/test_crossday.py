@@ -11,7 +11,6 @@ import os
 import sys
 
 import pandas as pd
-import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
@@ -48,11 +47,9 @@ def test_sample_key_survives_float_item_id():
 def test_manual_annotation_keys_match_their_items():
     """人工标注文件里，键必须与该行的商品一致（错位就直接拒绝出比率）。"""
     path = os.path.join(ROOT, "data", "manual", "scope_boundary_sample.csv")
-    if not os.path.exists(path):
-        pytest.skip("标注文件不存在")
+    assert os.path.exists(path), "标注文件不存在"
     s = pd.read_csv(path, encoding="utf-8-sig", dtype=str).fillna("")
-    if "sample_key" not in s.columns:
-        pytest.skip("标注文件无 sample_key 列")
+    assert "sample_key" in s.columns, "标注文件无 sample_key 列"
     for _, r in s.iterrows():
         expect = asb.make_key(asb.PREFIX_OF.get(r["kind"], "x"),
                               r["platform"], r["item_id"])
@@ -63,8 +60,7 @@ def test_manual_annotation_keys_match_their_items():
 def test_manual_annotations_are_not_lost():
     """已标注条数不得因重跑抽样而减少。"""
     path = os.path.join(ROOT, "data", "manual", "scope_boundary_sample.csv")
-    if not os.path.exists(path):
-        pytest.skip("标注文件不存在")
+    assert os.path.exists(path), "标注文件不存在"
     s = pd.read_csv(path, encoding="utf-8-sig", dtype=str).fillna("")
     assert int((s["gt_in_scope"] != "").sum()) >= 94
 
@@ -80,8 +76,7 @@ def test_crossday_tables_exist():
 def test_crossday_reproduction_rate_has_both_directions():
     """复现率必须同时给两个方向，单给一个会误导。"""
     path = os.path.join(ROOT, "output", "tables", "mc_crossday_overall.csv")
-    if not os.path.exists(path):
-        pytest.skip("跨天结果表不存在")
+    assert os.path.exists(path), "跨天结果表不存在"
     d = pd.read_csv(path, encoding="utf-8-sig").set_index("指标")
     assert "复现率（首日为基数）" in d.index
     assert "复现率（次日为基数）" in d.index
@@ -94,8 +89,7 @@ def test_crossday_reproduction_rate_has_both_directions():
 def test_crossday_only_compares_identical_word_lists():
     """跨天复检只能比同词表的两批数据，不能把 48 词批次混进来。"""
     path = os.path.join(ROOT, "output", "tables", "mc_crossday_by_keyword.csv")
-    if not os.path.exists(path):
-        pytest.skip("跨天结果表不存在")
+    assert os.path.exists(path), "跨天结果表不存在"
     d = pd.read_csv(path, encoding="utf-8-sig")
     tb = d[d["平台"] == "淘宝"]
     assert len(tb) == 12, "淘宝跨天复检应固定 12 个词，实际 %d 个" % len(tb)

@@ -69,6 +69,38 @@ def main():
     chk("规模", "首批采集时间", str(obs["collected_at"].min())[:16], "2026-12-14 15:31")
     chk("规模", "末批采集时间", str(obs["collected_at"].max())[:16], "2026-12-14 16:35")
 
+    # ---------------- 批次数 / 时段数与 _batches.csv 联动（评审 Q2） ----------------
+    # 为什么必须联动：12-15 的批次与时段数变过（cron01 -> cron02 -> cron03），
+    # 文档里的「几个批次、几个时段」靠人记一定会漏。
+    # 从 _batches.csv（include=1）逐文件取最早 collected_at，按 cutoff 前后分组，
+    # 用与建库相同的 SLOT_GAP_MIN=15 规则数时段，再与文档里的说法对齐。
+    bt = read(os.path.join(ROOT, "data", "raw_mc", "_batches.csv"))
+    bt = bt[bt["include"] == 1].copy()
+    starts = []
+    for _, rr in bt.iterrows():
+        raw = read(os.path.join(ROOT, "data", "raw_mc", rr["file"]))
+        starts.append((rr["file"], pd.to_datetime(raw["collected_at"]).min()))
+    starts.sort(key=lambda x: x[1])
+    cutoff_ts = pd.Timestamp(MC_CUTOFF)
+
+    def _count_slots(seq):
+        n, prev = 0, None
+        for _f, t in seq:
+            if prev is None or (t - prev).total_seconds() > 15 * 60:
+                n += 1
+            prev = t
+        return n
+
+    pre_b = [s for s in starts if s[1] <= cutoff_ts]
+    post_b = [s for s in starts if s[1] > cutoff_ts]
+    post_slot_n = _count_slots(post_b)
+    chk("批次联动", "截止前批次数", len(pre_b), 15, 0)
+    chk("批次联动", "截止后批次数", len(post_b), 3, 0)
+    chk("批次联动", "截止后时段数", post_slot_n, 2, 0)
+    chk("批次联动", "截止后日期数", len(set(s[1].date() for s in post_b)), 1, 0)
+    chk("批次联动", "基线批次集合与 _batches.csv 前段一致",
+        1 if set(obs["wave"].unique()) == set(s[0] for s in pre_b) else 0, 1, 0)
+
     # ---------------- 阶段二核心指标（bootstrap 重算） ----------------
     def boot(sub, col):
         med, lo, hi, n = aq.bootstrap_median_ci(sub[col].dropna())
@@ -364,6 +396,14 @@ def main():
     loo = h7r[h7r["折类型"] == "留一"]
     full = h7r[h7r["折类型"] == "全样本"]
     chk("H7稳健性", "留一折数", len(loo), 15, 0)
+    eff = loo[loo["是否有效折"] == "是"]
+    noop = loo[loo["是否有效折"] == "否"]
+    chk("H7稳健性", "有效折数", len(eff), 12, 0)
+    chk("H7稳健性", "无效折数", len(noop), 3, 0)
+    chk("H7稳健性", "无效折批次", ",".join(sorted(noop["留出批次"])),
+        "mc_jd_s1_b01.csv,mc_taobao_s3_b10.csv,mc_taobao_s3_b11.csv")
+    chk("H7稳健性", "有效折中未通过FDR折数",
+        int((eff["H7_判定"] == "未通过FDR").sum()), 4, 0)
     chk("H7稳健性", "全样本行数", len(full), 1, 0)
     chk("H7稳健性", "全样本q值", round(float(full["H7_FDR_q值"].iloc[0]), 4), 0.0132, 0.0001)
     n_fail = int((loo["H7_判定"] == "未通过FDR").sum())
@@ -407,6 +447,10 @@ def main():
     chk("分离对照", "D组漂移中位%", float(d_row["逐词价格中位漂移绝对值中位%"]), 12.46, 0.01)
     chk("分离对照", "A组可比词数", int(a_row["可比词数"]), 12, 0)
     chk("分离对照", "D组可比词数", int(d_row["可比词数"]), 12, 0)
+    chk("分离对照", "A组复现率前侧", float(a_row["复现率（前侧为基数）"]), 91.4, TOL)
+    chk("分离对照", "A组复现率后侧", float(a_row["复现率（后侧为基数）"]), 92.7, TOL)
+    chk("分离对照", "D组复现率前侧", float(d_row["复现率（前侧为基数）"]), 57.4, TOL)
+    chk("分离对照", "D组复现率后侧", float(d_row["复现率（后侧为基数）"]), 60.2, TOL)
     # B/C 在 15:30 批次落地前必须明确写「缺批次，尚未采集」，不许留空
     for gid in ["B", "C"]:
         note = str(sep.loc[gid, "说明"])
@@ -464,6 +508,29 @@ def main():
         CHECKS.append(("文档引用", "简历描述含 [%s]" % needle, 1 if needle in rp_text else 0, 1,
                        needle in rp_text))
 
+    # 简历第 1 条写「单位成本口径」而不是「定价体制」；治理那条带分类器审计半句（评审 Q6）
+    for needle in ["单位成本口径", "形态 74%", "店铺类型 54%", "边界 51.4%",
+                   "下调品牌层与形态条数结论的可信度"]:
+        CHECKS.append(("简历口径", "简历描述含 [%s]" % needle, 1 if needle in rp_text else 0, 1,
+                       needle in rp_text))
+    CHECKS.append(("简历口径", "简历描述不再写「拆开定价体制」",
+                   1 if "拆开定价体制" not in rp_text else 0, 1,
+                   "拆开定价体制" not in rp_text))
+
+    # ---------------- 批次数 / 时段数说法必须与 _batches.csv 一致（评审 Q2） ----------------
+    cn = {1: "一", 2: "两", 3: "三", 4: "四", 5: "五"}
+    post_phrase = "2026-12-15 %s个批次" % cn[len(post_b)]
+    slot_phrase = "12-15 %s个时段" % cn[post_slot_n]
+    for label__, body__ in [("README", text), ("SUMMARY", summary_text)]:
+        CHECKS.append(("批次联动", "%s 截止后批次数与数据一致 [%s]" % (label__, post_phrase),
+                       1 if post_phrase in body__ else 0, 1, post_phrase in body__))
+    for label__, body__ in [("README", text), ("SUMMARY", summary_text), ("面试问答", qa_text)]:
+        CHECKS.append(("批次联动", "%s 时段数与数据一致 [%s]" % (label__, slot_phrase),
+                       1 if slot_phrase in body__ else 0, 1, slot_phrase in body__))
+    missing_in_readme = [s[0] for s in starts if ("`%s`" % s[0]) not in text]
+    CHECKS.append(("批次联动", "README 2.1 清单覆盖 _batches.csv 全部批次",
+                   1 if not missing_in_readme else 0, 1, not missing_in_readme))
+
     # ---------------- 文档内部计数必须一致（防止概述数字与自己的表对不上） ----------------
     qa_count = len(re.findall(r"[*][*]Q[0-9]+[.]", qa_text))
     m = re.search(r"([0-9]+) *条面试追问", summary_text)
@@ -499,6 +566,9 @@ def main():
     for needle in ["留一法", "H7", "不进入结论层", "0.1459", "4 折"]:
         CHECKS.append(("结论层", "README 含 H7 降级说明 [%s]" % needle,
                        1 if needle in text else 0, 1, needle in text))
+    for needle in ["15 折 / 有效 12 折", "4/12", "是否有效折", "有效折是 12 折"]:
+        CHECKS.append(("结论层", "README 含 H7 有效折说明 [%s]" % needle,
+                       1 if needle in text else 0, 1, needle in text))
     for needle in ["H7", "留一法"]:
         CHECKS.append(("结论层", "SUMMARY 含 H7 降级说明 [%s]" % needle,
                        1 if needle in summary_text else 0, 1, needle in summary_text))
@@ -512,6 +582,13 @@ def main():
                        1 if needle in text else 0, 1, needle in text))
     for needle in ["12.46", "3.86%", "2–3 倍", "标注观测窗口"]:
         CHECKS.append(("跨天文档", "SUMMARY 含 [%s]" % needle,
+                       1 if needle in summary_text else 0, 1, needle in summary_text))
+    for needle in ["91.4%", "92.7%", "57.4%", "60.2%", "317/347", "209/364",
+                   "只说明搜索结果集在重排，不等于价格或结论失效"]:
+        CHECKS.append(("跨天文档", "README 含复现率衰减 [%s]" % needle,
+                       1 if needle in text else 0, 1, needle in text))
+    for needle in ["91.4%", "92.7%", "不等于价格或结论失效"]:
+        CHECKS.append(("跨天文档", "SUMMARY 含复现率衰减 [%s]" % needle,
                        1 if needle in summary_text else 0, 1, needle in summary_text))
 
     # ---------------- 小节编号必须与文档顺序一致（避免「见 3.5」指错） ----------------
@@ -536,6 +613,9 @@ def main():
                        1 if needle in text else 0, 1, needle in text))
     for needle in ["51.4%", "74.0%", "54.0%"]:
         CHECKS.append(("分类器审计", "SUMMARY 含 [%s]" % needle,
+                       1 if needle in summary_text else 0, 1, needle in summary_text))
+    for needle in ["仅限词典收录的品牌", "词典未收录品牌漏判见分类器审计"]:
+        CHECKS.append(("分类器审计", "SUMMARY 含品牌限定词 [%s]" % needle,
                        1 if needle in summary_text else 0, 1, needle in summary_text))
 
     # ---------------- 全库口径扫描（防止陈旧数字漏网） ----------------
@@ -571,6 +651,8 @@ def main():
         (r"912\s*个品类内", "912 个品类内（当前为 %d 个）" % len(scope)),
         (r"3788\s*条观测", "3788 条观测（当前为 %d 条）" % len(obs)),
         (r"1332\s*个商品", "1332 个商品（当前为 %d 个）" % len(sku)),
+        (r"每天\s*1\s*个时段", "每天 1 个时段（12-15 已不止一个时段）"),
+        (r"两个\s*12-15\s*批次", "两个 12-15 批次（12-15 已有三个批次）"),
         (r"预注册", "预注册（应改为「事先写在脚本里的假设 / 事后假设检验」）"),
     ]
     # 「正当提及」白名单：这些行里的旧数字不是陈旧口径，不该拦。

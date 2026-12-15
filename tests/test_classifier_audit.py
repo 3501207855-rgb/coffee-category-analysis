@@ -11,7 +11,6 @@ import os
 import sys
 
 import pandas as pd
-import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
@@ -23,8 +22,7 @@ MANUAL = os.path.join(ROOT, "data", "manual")
 
 
 def _read(path):
-    if not os.path.exists(path):
-        pytest.skip("%s 不存在，请先跑对应脚本" % path)
+    assert os.path.exists(path), "%s 不存在，请先跑 run_pipeline.py" % path
     return pd.read_csv(path, encoding="utf-8-sig", dtype=str).fillna("")
 
 
@@ -94,8 +92,7 @@ def test_agreement_table_states_it_is_not_inter_human():
 def test_readme_does_not_overclaim_two_independent_annotators():
     """README 不得声称是两个独立标注者（或两次独立测量）。"""
     p = os.path.join(ROOT, "README.md")
-    if not os.path.exists(p):
-        pytest.skip("README 不存在")
+    assert os.path.exists(p), "README 不存在"
     text = io.open(p, encoding="utf-8").read()
     assert "不是两个人各标一遍" in text
     assert "不构成任何形式的人际标注一致性证据" in text
@@ -105,8 +102,7 @@ def test_readme_does_not_overclaim_two_independent_annotators():
 def test_readme_keeps_classifier_qualifiers():
     """README 里关于分类器准确率的限定词不能被删掉。"""
     p = os.path.join(ROOT, "README.md")
-    if not os.path.exists(p):
-        pytest.skip("README 不存在")
+    assert os.path.exists(p), "README 不存在"
     text = io.open(p, encoding="utf-8").read()
     for needle in ["74.0%", "54.0%", "51.4%", "已知品牌",
                    "不构成任何形式的人际标注一致性证据"]:
