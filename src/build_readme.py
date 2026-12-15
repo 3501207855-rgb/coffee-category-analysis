@@ -267,6 +267,21 @@ def block_spec_structure():
     return md_table(d)
 
 
+def block_crossday_overall():
+    """跨天复检（第 1 次）：商品复现率与匹配商品价格漂移。"""
+    d = _read("mc_crossday_overall.csv")
+    return md_table(d)
+
+
+def block_crossday_keyword():
+    """跨天复检：逐词复现率与逐词价格中位对比。"""
+    d = _read("mc_crossday_by_keyword.csv")
+    cols = ["平台", "搜索词", "首日商品数", "次日商品数", "两日都出现",
+            "复现率（首日为基数）", "复现率（次日为基数）",
+            "首日价格中位", "次日价格中位", "价格中位漂移%"]
+    return md_table(d[cols])
+
+
 BLOCKS = {
     "scale": block_scale,
     "core": block_core,
@@ -292,6 +307,8 @@ BLOCKS = {
     "segment_tests": block_segment_tests,
     "brand_benchmark": block_brand_benchmark,
     "spec_structure": block_spec_structure,
+    "crossday_overall": block_crossday_overall,
+    "crossday_keyword": block_crossday_keyword,
 }
 
 

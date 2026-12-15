@@ -70,18 +70,20 @@ def sku_level(df):
 
     保留标记列的"最坏值"：只要有一条观测可疑，该商品就算可疑。
     """
+    # 价格类字段取「同一商品各次观测的中位数」，其余取最早一次观测的非空值。
+    # 规则必须与 build_multichannel 的商品层口径一致，否则两套口径会给出不同的商品级价格。
     agg = {
         "title": "first",
         "unit_name": "first",
-        "spec_value": "first",
+        "spec_value": "median",
         "spec_unit": "first",
-        "price": "first",
-        "price_per_100ml": "first",
-        "price_per_100g": "first",
+        "price": "median",
+        "price_per_100ml": "median",
+        "price_per_100g": "median",
         "brand": "first",
         "keyword": "first",
-        "total_ml": "first",
-        "total_g": "first",
+        "total_ml": "median",
+        "total_g": "median",
         "suspect_price": "max",
         "suspect_unit_cost": "max",
         "suspect_ad_low": "max",
@@ -344,7 +346,13 @@ def build_fair_effects(obs):
          "样本单位": "-", "样本量n": "-",
          "离散度中位": round(w_med / t_med, 2) if t_med > 0 else None,
          "离散度均值": None, "离散度最小": None, "离散度最大": None,
-         "可比性说明": "量纲可比，但样本单位不同（词 vs 批次），仅作定性参考，不作量化结论"},
+         "可比性说明": "【该倍数不可解释为「选词比选时重要」】样本单位不同（词 vs 批次），且采样时间因子的取值范围仅 64 分钟，测不到跨天差异；本行只作定性参考，不作量化结论"},
+        {"效应": "不可解释的原因",
+         "定义": "为什么这个倍数不能当结论用",
+         "样本单位": "-", "样本量n": "-",
+         "离散度中位": None, "离散度均值": None,
+         "离散度最小": None, "离散度最大": None,
+         "可比性说明": "① 两个效应的样本单位不同（词 vs 批次），比的是中位数之比而非同一实验设计下的处理效应；② 「采样时间」因子的取值范围被压缩到 64 分钟，衡量的是分钟级波动而非时点选择；③ 咖啡液一词在这 64 分钟内的批次中位就从 11.36 涨到 15.06（漂移 0.3048），与「时间效应很小」自相矛盾；④ 因此本项目不下「选词比选时重要」的结论，跨天数据积累到多天多时点后重算再定"},
     ]
     df = pd.DataFrame(rows)
     df.attrs["detail_time"] = pd.DataFrame(detail_time)
@@ -466,62 +474,62 @@ def main():
 
     # 1) 敏感性对比
     sens = build_sensitivity(obs, scope_i)
-    sens.to_csv(os.path.join(TAB, "mc_sensitivity.csv"), index=False, encoding="utf-8-sig")
+    sens.to_csv(os.path.join(TAB, "mc_sensitivity.csv"), index=False, encoding="utf-8-sig", lineterminator="\n")
     print("== 敏感性对比（剔除可疑样本前后）==")
     print(sens.to_string(index=False))
 
     # 2) 可疑样本清单
     susp = build_suspicious_list(obs)
-    susp.to_csv(os.path.join(TAB, "mc_suspicious_samples.csv"), index=False, encoding="utf-8-sig")
+    susp.to_csv(os.path.join(TAB, "mc_suspicious_samples.csv"), index=False, encoding="utf-8-sig", lineterminator="\n")
     print("\n== 可疑样本：%d 条观测 ==" % len(susp))
     if len(susp):
         print(susp["命中信号"].value_counts().to_string())
 
     # 3) 质量标记汇总
     qsum = build_quality_summary(obs, sku_i)
-    qsum.to_csv(os.path.join(TAB, "mc_quality_summary.csv"), index=False, encoding="utf-8-sig")
+    qsum.to_csv(os.path.join(TAB, "mc_quality_summary.csv"), index=False, encoding="utf-8-sig", lineterminator="\n")
     print("\n== 质量标记汇总 ==")
     print(qsum.to_string(index=False))
 
     # 4) 临期 / 促销分层
     ep = build_expiry_promo(scope_i)
-    ep.to_csv(os.path.join(TAB, "mc_expiry_promo.csv"), index=False, encoding="utf-8-sig")
+    ep.to_csv(os.path.join(TAB, "mc_expiry_promo.csv"), index=False, encoding="utf-8-sig", lineterminator="\n")
     print("\n== 临期与促销分层 ==")
     print(ep.to_string(index=False))
 
     # 5) 官方 / 经销商分层
     od = build_official_dealer(scope_i)
-    od.to_csv(os.path.join(TAB, "mc_official_dealer.csv"), index=False, encoding="utf-8-sig")
+    od.to_csv(os.path.join(TAB, "mc_official_dealer.csv"), index=False, encoding="utf-8-sig", lineterminator="\n")
     print("\n== 官方与经销商分层 ==")
     print(od.to_string(index=False))
 
     # 6) bootstrap 置信区间
     bc = build_bootstrap_ci(scope_i)
-    bc.to_csv(os.path.join(TAB, "mc_bootstrap_ci.csv"), index=False, encoding="utf-8-sig")
+    bc.to_csv(os.path.join(TAB, "mc_bootstrap_ci.csv"), index=False, encoding="utf-8-sig", lineterminator="\n")
     print("\n== bootstrap 置信区间（商品层，%d 次重采样，种子 %d）==" % (BOOT_N, BOOT_SEED))
     print(bc.to_string(index=False))
 
     # 7) 同口径效应对比
     eff = build_fair_effects(obs)
-    eff.to_csv(os.path.join(TAB, "mc_effect_fair.csv"), index=False, encoding="utf-8-sig")
+    eff.to_csv(os.path.join(TAB, "mc_effect_fair.csv"), index=False, encoding="utf-8-sig", lineterminator="\n")
     print("\n== 同口径效应对比 ==")
     print(eff.to_string(index=False))
     if "detail_time" in eff.attrs:
         eff.attrs["detail_time"].to_csv(os.path.join(TAB, "mc_effect_fair_by_keyword.csv"),
-                                         index=False, encoding="utf-8-sig")
+                                         index=False, encoding="utf-8-sig", lineterminator="\n")
         eff.attrs["detail_word"].to_csv(os.path.join(TAB, "mc_effect_fair_by_wave.csv"),
-                                        index=False, encoding="utf-8-sig")
+                                        index=False, encoding="utf-8-sig", lineterminator="\n")
 
     # 7) 单位成本按商品形态分层
     uf = build_unit_cost_by_form(scope_i)
-    uf.to_csv(os.path.join(TAB, "mc_unit_cost_by_form.csv"), index=False, encoding="utf-8-sig")
+    uf.to_csv(os.path.join(TAB, "mc_unit_cost_by_form.csv"), index=False, encoding="utf-8-sig", lineterminator="\n")
     print("\n== 单位成本按商品形态分层 ==")
     print(uf.to_string(index=False))
 
     # 8) 品类边界的扩展口径敏感性
     ss = build_scope_sensitivity(sku)
     ss.to_csv(os.path.join(TAB, "mc_scope_boundary_sensitivity.csv"), index=False,
-              encoding="utf-8-sig")
+              encoding="utf-8-sig", lineterminator="\n")
     print("\n== 品类边界扩展口径敏感性（淘宝）==")
     print(ss.to_string(index=False))
 

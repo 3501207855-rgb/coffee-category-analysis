@@ -13,10 +13,11 @@
    漏检候选：全量商品里，标题含"咖啡"且含 浓缩液/原液/提取液/咖啡精/冷萃液 等形态词，
              但不含"咖啡液"的商品；
    多算候选：品类内商品里，标题命中 分装/器具/设备/香精/粉 等"非商品语境"词。
-2) 随机抽样
-   漏检侧抽 N1 条（固定种子）；
-   多算侧从品类内商品里**随机**抽 N2 条（固定种子）——随机抽样才能估计多算率，
-   关键词命中的那批只作为定向线索单独报告，不混进比率。
+2) 抽样（固定面板）
+   漏检侧从漏检候选里抽 N1 条；多算侧从品类内商品里**随机**抽 N2 条
+   —— 随机抽样才能估计多算率，关键词命中的那批只作定向线索，不混进比率。
+   抽样是**固定面板**：已抽中且仍在池中的样本一律保留，只补抽差额。
+   池子一变（新增批次、商品上下架、口径调整）不会换样本。
 3) 人工标注
    写人工标注文件 data/manual/scope_boundary_sample.csv 的 gt_in_scope 列：
      1  = 是咖啡液品类的商品（售卖主体是咖啡浓缩液/咖啡液本身）
@@ -25,10 +26,21 @@
 4) 统计
    多算率与漏检率都给出区间：宽松（只算明确判 0）与严格（把 -1 也算作误差）两种口径。
 
+样本键为什么必须由商品决定（评审揪出的真实缺陷）
+------------------------------------------------
+最早的写法用 "missed_%d" / "in_%d" / "flag_%d"，下标是**池内下标**。
+池子一变（新增采集批次、品类口径调整、商品上下架），同一个下标就指向了另一个商品
+—— 实测 56 个同名键里 56 个对应的商品都变了。
+而人工标注是按 sample_key 关联的，键错位 = 标注被贴到错的商品上，
+比率估计直接失真，而且不会报错，只会安静地给出错误的数字。
+
+现在键 = 方向前缀 + 平台 + 商品ID（如 missed_taobao_1069430154437）：
+商品不变则键不变，池子怎么变都不会错位。
+
 输出：
   data/manual/scope_boundary_sample.csv   待标注 / 已标注的抽样清单
   output/tables/scope_boundary_audit.csv   漏检率、多算率与区间
-  output/tables/scope_boundary_candidates.csv  漏检候选清单（供扩展口径敏感性用）
+  output/tables/scope_boundary_candidates.csv 漏检候选清单（供扩展口径敏感性用）
 
 用法：
   python src/audit_scope_boundary.py            # 生成抽样清单（待标注）
@@ -49,6 +61,28 @@ SEED = 20261215
 N_MISSED = 40     # 漏检候选抽样条数
 N_FALSE = 30      # 品类内随机抽样条数（用于估计多算率）
 
+# 抽样方向 -> 键前缀
+PREFIX_OF = {"漏检候选": "missed", "品类内随机抽样": "in", "多算候选(定向)": "flag"}
+
+
+def norm_item_id(v):
+    """商品ID 归一化成字符串。
+
+    mc_sku.csv 的 item_id 会被 pandas 读成 float（列里混了空值），
+    于是同一个商品的 ID 在不同地方可能是 "123" 也可能是 "123.0"。
+    键一旦带上 ".0" 就对不上，标注会静默丢失。
+    """
+    s = str(v).strip()
+    if s.endswith(".0"):
+        s = s[:-2]
+    return s
+
+
+def make_key(kind_prefix, platform, item_id):
+    """样本键 = 方向前缀 + 平台 + 商品ID。商品不变则键不变。"""
+    return "%s_%s_%s" % (kind_prefix, platform, norm_item_id(item_id))
+
+
 # 形态词：出现这些词说明商品是"液体形态的咖啡"，但未必含"咖啡液"子串
 FORM_WORDS = ["浓缩液", "原液", "提取液", "咖啡精", "咖啡浓缩", "冷萃液",
               "浓缩咖啡", "咖啡原液", "咖啡浓缩液"]
@@ -60,6 +94,7 @@ NON_PRODUCT_WORDS = ["分装瓶", "密封罐", "接液杯", "分装杯", "器具
 
 def load():
     sku = pd.read_csv(os.path.join(PROC, "mc_sku.csv"), encoding="utf-8-sig")
+    sku["item_id"] = sku["item_id"].map(norm_item_id)
     return sku
 
 
@@ -76,35 +111,70 @@ def build_candidates(sku):
     return missed.reset_index(drop=True), flagged.reset_index(drop=True), ins
 
 
-def sample(missed, flagged, ins):
+def read_manual(path):
+    """读已有人工标注，并按新键规则重算键。
+
+    重算是必须的：早期版本用的是池内下标形式的键，
+    不重算就与新抽样对不上，标注会被当成"新样本"而丢弃。
+    """
+    if not os.path.exists(path):
+        return None
+    old = pd.read_csv(path, encoding="utf-8-sig", dtype=str).fillna("")
+    if "kind" not in old.columns or "item_id" not in old.columns:
+        return None
+    old["item_id"] = old["item_id"].map(norm_item_id)
+    old["sample_key"] = [
+        make_key(PREFIX_OF.get(k, "x"), p, i)
+        for k, p, i in zip(old["kind"], old["platform"], old["item_id"])
+    ]
+    return old
+
+
+def sample(missed, flagged, ins, prev=None):
+    """抽样（固定面板）：已抽中且仍在池中的样本保留，只补抽差额。"""
     rng = random.Random(SEED)
     rows = []
+    kept_total = 0
 
-    pool_m = missed.sample(n=min(N_MISSED, len(missed)), random_state=None) if False else missed
-    idx = list(range(len(pool_m)))
-    rng.shuffle(idx)
-    for i in idx[:N_MISSED]:
-        r = pool_m.iloc[i]
-        rows.append({"sample_key": "missed_%d" % i, "kind": "漏检候选",
-                     "platform": r["platform"], "item_id": r["item_id"],
+    prev_keys = set()
+    if prev is not None:
+        prev_keys = set(prev["sample_key"])
+
+    def block(pool, prefix, kind, quota):
+        """从 pool 里抽 quota 条：先留已抽中的，再补差额。"""
+        nonlocal kept_total
+        out = []
+        for _, r in pool.iterrows():
+            key = make_key(prefix, r["platform"], r["item_id"])
+            if key in prev_keys:
+                out.append((key, r))
+        kept = len(out)
+        kept_total += kept
+        rest = [(make_key(prefix, r["platform"], r["item_id"]), r)
+                for _, r in pool.iterrows()
+                if make_key(prefix, r["platform"], r["item_id"]) not in prev_keys]
+        rng.shuffle(rest)
+        out.extend(rest[:max(0, quota - kept)])
+        for key, r in out:
+            rows.append({"sample_key": key, "kind": kind,
+                         "platform": r["platform"], "item_id": norm_item_id(r["item_id"]),
+                         "keyword": r["keyword"], "title": r["title"], "shop": r["shop"],
+                         "gt_in_scope": ""})
+        return kept
+
+    # 漏检侧：随机抽 N_MISSED 条
+    block(missed, "missed", "漏检候选", N_MISSED)
+    # 多算侧：从品类内商品里**随机**抽 N_FALSE 条（定向候选不混进比率）
+    block(ins, "in", "品类内随机抽样", N_FALSE)
+    # 定向线索：全部列出（不参与比率估计）
+    for _, r in flagged.iterrows():
+        rows.append({"sample_key": make_key("flag", r["platform"], r["item_id"]),
+                     "kind": "多算候选(定向)",
+                     "platform": r["platform"], "item_id": norm_item_id(r["item_id"]),
                      "keyword": r["keyword"], "title": r["title"], "shop": r["shop"],
                      "gt_in_scope": ""})
 
-    idx = list(range(len(ins)))
-    rng.shuffle(idx)
-    for i in idx[:N_FALSE]:
-        r = ins.iloc[i]
-        rows.append({"sample_key": "in_%d" % i, "kind": "品类内随机抽样",
-                     "platform": r["platform"], "item_id": r["item_id"],
-                     "keyword": r["keyword"], "title": r["title"], "shop": r["shop"],
-                     "gt_in_scope": ""})
-
-    for i in range(len(flagged)):
-        r = flagged.iloc[i]
-        rows.append({"sample_key": "flag_%d" % i, "kind": "多算候选(定向)",
-                     "platform": r["platform"], "item_id": r["item_id"],
-                     "keyword": r["keyword"], "title": r["title"], "shop": r["shop"],
-                     "gt_in_scope": ""})
+    print("面板保持：原样本仍在池中的条数 = %d / %d" % (kept_total, len(prev_keys)))
     return pd.DataFrame(rows)
 
 
@@ -114,6 +184,14 @@ def score():
         print("缺少人工标注文件 data/manual/scope_boundary_sample.csv")
         return 1
     s = pd.read_csv(path, encoding="utf-8-sig", dtype=str).fillna("")
+    s["item_id"] = s["item_id"].map(norm_item_id)
+    # 键与商品必须一致，否则标注关联已经错位，必须报错而不是给出一个错的比率
+    expect = [make_key(PREFIX_OF.get(k, "x"), p, i)
+              for k, p, i in zip(s["kind"], s["platform"], s["item_id"])]
+    bad = int(sum(1 for a, b in zip(expect, s["sample_key"]) if a != b))
+    if bad:
+        print("[错误] %d 行的 sample_key 与商品不一致：标注关联已错位，拒绝出比率" % bad)
+        return 1
     if (s["gt_in_scope"] == "").any():
         print("还有 %d 条未标注" % int((s["gt_in_scope"] == "").sum()))
         return 1
@@ -172,25 +250,32 @@ def main():
     sku = load()
     missed, flagged, ins = build_candidates(sku)
     missed.to_csv(os.path.join(TAB, "scope_boundary_candidates.csv"), index=False,
-                  encoding="utf-8-sig", lineterminator="\n")
-    s = sample(missed, flagged, ins)
+                   encoding="utf-8-sig", lineterminator="\n")
     os.makedirs(MANUAL, exist_ok=True)
     path = os.path.join(MANUAL, "scope_boundary_sample.csv")
-    # 已有人工标注时不能覆盖：重跑抽样只补新样本，保留已有标注。
-    if os.path.exists(path):
-        old = pd.read_csv(path, encoding="utf-8-sig", dtype=str).fillna("")
-        merged = old.merge(s, on="sample_key", how="outer", suffixes=("_old", ""))
-        merged["gt_in_scope"] = merged["gt_in_scope"].fillna("")
-        if "gt_in_scope_old" in merged.columns:
-            merged["gt_in_scope"] = merged.apply(
-                lambda r: r["gt_in_scope"] or r["gt_in_scope_old"], axis=1)
-        merged["gt_note"] = merged.get("gt_note", "").fillna("")
-        keep = [c for c in s.columns if c in merged.columns] + ["gt_note"]
-        s = merged[keep]
+    prev = read_manual(path)
+    s = sample(missed, flagged, ins, prev)
+    # 把旧标注按新键贴回新样本；已离池的旧样本保留在文件里（标注是人工投入，不能丢）
+    if prev is not None and len(prev):
+        ann = prev[["sample_key", "gt_in_scope", "gt_note"]].copy()
+        ann = ann[ann["gt_in_scope"] != ""].drop_duplicates(subset=["sample_key"])
+        ann = ann.rename(columns={"gt_in_scope": "_gt", "gt_note": "_note"})
+        s = s.merge(ann, on="sample_key", how="outer")
+        s["gt_in_scope"] = s["_gt"].fillna("")
+        s["gt_note"] = s["_note"].fillna("")
+        s = s.drop(columns=["_gt", "_note"])
+        s = s.sort_values(["kind", "sample_key"]).reset_index(drop=True)
+    cols = ["sample_key", "kind", "platform", "item_id", "keyword", "title", "shop",
+            "gt_in_scope", "gt_note"]
+    for c in cols:
+        if c not in s.columns:
+            s[c] = ""
+    s = s[cols]
     s.to_csv(path, index=False, encoding="utf-8-sig", lineterminator="\n")
     print("漏检候选 %d 条，多算定向候选 %d 条，品类内 %d 条"
           % (len(missed), len(flagged), len(ins)))
-    print("抽样待标注 %d 条 -> %s" % (len(s), path))
+    print("抽样清单 %d 条（已标注 %d 条）-> %s"
+          % (len(s), int((s["gt_in_scope"] != "").sum()), path))
     return 0
 
 

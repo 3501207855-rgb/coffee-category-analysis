@@ -13,11 +13,19 @@ B 关键词价格分层（检索视角、词级）：哪些搜索词把高价商
   —— 商品跨词重复（891 个品类内商品里 326 个出现在多个词下），段计数不可相加
 C 数据驱动的关键词聚类（词级）：对每个词的价格画像做 KMeans，k 的敏感性一并报告
 
-预注册假设与多重比较
---------------------
-PRE_REGISTERED 是写死在脚本里的假设族，先定假设再看结果；
+事先写在脚本里的假设与多重比较
+------------------------------
+DECLARED_HYPOTHESES 是写死在脚本里的假设族。
 族内用 Benjamini-Hochberg 做 FDR 校正，并报效应量（不只报区间是否重叠）。
 其余一切分析都是探索性的，不写成结论。
+
+关于措辞（评审 M3）
+------------------
+这里不能叫「预注册」。这些假设是在数据采集与分析之后才确定并写进脚本的，
+因此不构成独立预注册（pre-registration）。变量名也从 PRE_REGISTERED 改为
+DECLARED_HYPOTHESES，避免文档与代码给出比实际更强的保证。
+BH-FDR 只控制这一族之内的假阳性比例，不能消除事后选择偏差：
+选哪几个假设、怎么定义形态、怎么分层，本身仍是在看过数据之后决定的。
 """
 
 import os
@@ -38,8 +46,8 @@ SEED = 20261214
 PERM_N = 2000
 DECIDED_FORMS = ["浓缩小包装", "即饮瓶罐装", "商用大包装"]
 
-# 预注册假设族（写死在这里，先定后算）
-PRE_REGISTERED = [
+# 事先写在脚本里的假设族（写死在这里；注意不是独立预注册，见文件头说明）
+DECLARED_HYPOTHESES = [
     ("H1", "三个判定形态之间的价格中枢不同", "Kruskal-Wallis", "形态", "价格"),
     ("H2", "三个判定形态之间的每100ml单位成本不同", "Kruskal-Wallis", "形态", "每100ml"),
     ("H3", "件数加权中枢与未加权中枢不同", "Permutation", "品类内淘宝", "价格"),
@@ -229,7 +237,7 @@ def silhouette_score_safe(X, labels):
 
 
 def build_tests(tb, kw):
-    """预注册假设族 + BH-FDR 校正 + 效应量。"""
+    """事先写在脚本里的假设族 + BH-FDR 校正 + 效应量。"""
     rows = []
     decided = tb[tb["form"].isin(DECIDED_FORMS)]
 
@@ -238,7 +246,7 @@ def build_tests(tb, kw):
     k = len(groups)
     n = sum(len(x) for x in groups)
     eps2 = (h - k + 1) / (n - k)
-    rows.append({"假设": "H1", "内容": PRE_REGISTERED[0][1], "检验": "Kruskal-Wallis",
+    rows.append({"假设": "H1", "内容": DECLARED_HYPOTHESES[0][1], "检验": "Kruskal-Wallis",
                  "样本量": n, "统计量": round(float(h), 3), "p值": float(p1),
                  "效应量": "epsilon²=%.3f" % eps2,
                  "效应量值": round(float(eps2), 4),
@@ -250,7 +258,7 @@ def build_tests(tb, kw):
         h2, p2 = stats.kruskal(*g2)
         n2 = sum(len(x) for x in g2)
         eps2_2 = (h2 - len(g2) + 1) / (n2 - len(g2))
-        rows.append({"假设": "H2", "内容": PRE_REGISTERED[1][1], "检验": "Kruskal-Wallis",
+        rows.append({"假设": "H2", "内容": DECLARED_HYPOTHESES[1][1], "检验": "Kruskal-Wallis",
                      "样本量": n2, "统计量": round(float(h2), 3), "p值": float(p2),
                      "效应量": "epsilon²=%.3f" % eps2_2,
                      "效应量值": round(float(eps2_2), 4),
@@ -265,7 +273,7 @@ def build_tests(tb, kw):
         rng.shuffle(w)
         perm_vals[i] = abs(ad.weighted_median(sub["price"].values, w) - float(sub["price"].median()))
     p3 = float((np.sum(perm_vals >= abs(obs)) + 1) / (PERM_N + 1))
-    rows.append({"假设": "H3", "内容": PRE_REGISTERED[2][1], "检验": "Permutation",
+    rows.append({"假设": "H3", "内容": DECLARED_HYPOTHESES[2][1], "检验": "Permutation",
                  "样本量": len(sub), "统计量": round(float(obs), 3), "p值": p3,
                  "效应量": "加权-未加权中位差=%.2f 元" % obs,
                  "效应量值": round(float(obs), 4),
@@ -280,7 +288,7 @@ def build_tests(tb, kw):
             continue
         u, pp = stats.mannwhitneyu(xa, xb, alternative="two-sided")
         rb = 2.0 * u / (len(xa) * len(xb)) - 1.0
-        rows.append({"假设": hid, "内容": PRE_REGISTERED[int(hid[1]) - 1][1],
+        rows.append({"假设": hid, "内容": DECLARED_HYPOTHESES[int(hid[1]) - 1][1],
                      "检验": "Mann-Whitney", "样本量": len(xa) + len(xb),
                      "统计量": round(float(u), 1), "p值": float(pp),
                      "效应量": "秩二列相关 r=%.3f" % rb, "效应量值": round(float(rb), 4),
@@ -295,7 +303,7 @@ def build_tests(tb, kw):
         if len(xa) >= 5 and len(xb) >= 5:
             u, pp = stats.mannwhitneyu(xa, xb, alternative="two-sided")
             rb = 2.0 * u / (len(xa) * len(xb)) - 1.0
-            rows.append({"假设": "H7", "内容": PRE_REGISTERED[6][1], "检验": "Mann-Whitney",
+            rows.append({"假设": "H7", "内容": DECLARED_HYPOTHESES[6][1], "检验": "Mann-Whitney",
                          "样本量": len(xa) + len(xb), "统计量": round(float(u), 1), "p值": float(pp),
                          "效应量": "秩二列相关 r=%.3f" % rb, "效应量值": round(float(rb), 4),
                          "说明": "低价入口词 n=%d vs 高价带词 n=%d 的每100ml单位成本" % (len(xa), len(xb))})
@@ -325,7 +333,7 @@ def main():
                  "付款件数下界占比%", "金额下界占比%"]].to_string(index=False))
     print("== 关键词分层 ==")
     print(tiers[["分段", "词数", "去重商品数", "段内价格中位", "付款件数下界占比%", "金额下界占比%"]].to_string(index=False))
-    print("== 预注册假设 ==")
+    print("== 事先声明的假设族 ==")
     print(tests[["假设", "检验", "样本量", "统计量", "p值", "FDR_q值", "效应量", "判定"]].to_string(index=False))
     print("== k 敏感性 ==")
     print(sens.to_string(index=False))

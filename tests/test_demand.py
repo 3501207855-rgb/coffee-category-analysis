@@ -68,6 +68,22 @@ def test_cutoff_slicing():
     assert config.slice_by_cutoff(df, col="not_there") is df
 
 
+
+
+def test_artifacts_respect_cutoff():
+    """截止时间之后的数据不得进入观测表与商品表（观测层口径不能分裂）。"""
+    import pandas as pd
+    for name in ["mc_obs.csv", "mc_sku.csv", "mc_inscope.csv"]:
+        path = os.path.join(ROOT, "data", "processed", name)
+        if not os.path.exists(path):
+            continue
+        df = pd.read_csv(path, encoding="utf-8-sig")
+        if "collected_at" not in df.columns:
+            continue
+        late = df[df["collected_at"] > config.DATA_CUTOFF]
+        assert len(late) == 0, "%s 含 %d 行截止后的数据" % (name, len(late))
+
+
 def test_demand_tables_exist():
     tab = os.path.join(ROOT, "output", "tables")
     for name in ["mc_demand_weighted.csv", "mc_priceband_supply_vs_demand.csv",

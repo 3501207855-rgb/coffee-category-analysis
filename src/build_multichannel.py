@@ -186,20 +186,37 @@ def main():
     obs = enrich(raw)
 
     # 质量标记需要跨批次信息（价格变异），所以在聚类之后、落盘之前打。
+    # 先按「数据截止时间」切片，再算质量标记与时段聚类，最后才落盘：
+    # 否则 mc_obs.csv 会含截止后的行，而 mc_sku / mc_inscope 不含，
+    # 观测表与商品表口径分裂，slot_id 编号也可能对不上（口径见 src/config.py）。
+    obs = config.slice_by_cutoff(obs)
     obs = quality.flag_quality(obs)
     obs = assign_slots(obs)
     obs.to_csv(os.path.join(OUT, "mc_obs.csv"), index=False, encoding="utf-8-sig", lineterminator="\n")
 
-    # 商品级与品类内表按「数据截止时间」切片：跨天采集还在进行，新数据要等
-    # 窗口关闭、人工确认后再统一重新基线（口径见 src/config.py）。
-    obs_cut = config.slice_by_cutoff(obs)
-    sku = obs_cut.drop_duplicates(subset=["platform", "item_id"], keep="first").reset_index(drop=True)
-    kw_hit = (obs_cut.groupby(["platform", "item_id"])["keyword"].nunique()
+    # 商品层口径：行身份取「最早一次观测」（显式排序，否则"首次"取决于批次清单登记顺序）；
+    # 价格类字段取「同一商品各次观测的中位数」。
+    # 为什么价格类要用中位数：最早的观测可能缺价格或规格，取 first 会把后面有效的值一起丢掉；
+    # 而且 pandas 的 agg("first") 会跳过空值、drop_duplicates(keep="first") 不会，
+    # 两条路径会给出不同的商品级价格（曾导致 README 表格里同时出现 20.1 与 20.30）。
+    # analyze_quality.sku_level() 必须用同一条规则。
+    sku = (obs.sort_values("collected_at")
+              .drop_duplicates(subset=["platform", "item_id"], keep="first")
+              .reset_index(drop=True))
+    num_cols = [c for c in ["price", "price_per_100ml", "price_per_100g",
+                            "total_ml", "total_g", "spec_value"] if c in obs.columns]
+    med = obs.groupby(["platform", "item_id"])[num_cols].median().reset_index()
+    med = med.rename(columns={c: c + "_med" for c in num_cols})
+    sku = sku.merge(med, on=["platform", "item_id"], how="left")
+    for c in num_cols:
+        sku[c] = sku[c + "_med"]
+    sku = sku.drop(columns=[c + "_med" for c in num_cols])
+    kw_hit = (obs.groupby(["platform", "item_id"])["keyword"].nunique()
               .rename("keyword_hits").reset_index())
     sku = sku.merge(kw_hit, on=["platform", "item_id"], how="left")
 
     # 逐商品的质量标记汇总：任一观测命中即为该商品可疑。
-    sus = obs_cut.groupby(["platform", "item_id"])[
+    sus = obs.groupby(["platform", "item_id"])[
         ["suspect_price", "suspect_unit_cost", "suspect_ad_low", "suspect_any",
          "is_expiry"]
     ].max().reset_index()
