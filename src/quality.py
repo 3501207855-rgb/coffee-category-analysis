@@ -156,6 +156,43 @@ def product_form(title, unit_name=None, spec_value=None, spec_unit=None):
     return "未判定"
 
 
+def parse_sales_detail(text):
+    """销量文案 -> (kind, value, censored)。
+
+    列表页的销量文案有两种，必须分开：
+      「N+人付款」= 付款件数（成交侧信号）
+      「N+人看过」= 浏览件数（曝光侧信号）
+    看过是流量、付款才是成交，混用会把曝光当成需求。
+
+    返回 kind ∈ {'付款', '看过', ''}（空串表示没有文案）；
+    value 是数值；censored=1 表示文案带 +（数值是下界而非精确值）。
+    """
+    t = str(text).strip()
+    if not t:
+        return "", None, 0
+    censored = 1 if "+" in t else 0
+    if "人看过" in t:
+        kind = "看过"
+        t = t.replace("人看过", "")
+    else:
+        kind = "付款"
+        t = t.replace("人付款", "").replace("已售", "").replace("付款", "")
+    t = t.replace("+", "").replace("件", "").strip()
+    mult = 1
+    for suf, m in (("万", 10000), ("亿", 100000000)):
+        if t.endswith(suf):
+            mult = m
+            t = t[:-1]
+            break
+    try:
+        v = float(t) * mult
+    except ValueError:
+        return "", None, 0
+    if v != v or v < 0:      # NaN（缺失值被读成字符串 "nan"）或负数一律按缺失处理
+        return "", None, 0
+    return kind, int(v), censored
+
+
 def price_variation_by_item(obs):
     """计算每个商品（平台+商品ID）跨批次的相对价格变异。
 

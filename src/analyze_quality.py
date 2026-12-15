@@ -446,9 +446,15 @@ def build_quality_summary(obs, sku):
     return pd.DataFrame(rows)
 
 
+import config  # noqa: E402  数据截止时间切片
+
+
 def main():
     os.makedirs(TAB, exist_ok=True)
     obs, sku, scope = load()
+    # 按数据截止时间切片：跨天采集仍在进行，新数据不进本轮分析表
+    obs = config.slice_by_cutoff(obs)
+    sku = config.slice_by_cutoff(sku)
     sku_i = sku_level(obs)  # 商品层（全部商品），用于数据质量汇总
     # 结论类表的商品口径统一到 data/processed/mc_inscope.csv：
     # 同一 item_id 在不同批次偶发出现不同标题（采集端抓到热评文案），

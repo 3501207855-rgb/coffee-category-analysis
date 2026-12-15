@@ -209,6 +209,64 @@ def block_acc_baseline():
     return md_table(d)
 
 
+def block_segment_form():
+    """子市场分段：按商品形态拆开的价格中枢、单位成本与需求权重。"""
+    d = _read("mc_segment_form.csv")
+    cols = ["商品形态", "商品数", "价格中位", "CI95下", "CI95上",
+            "每100ml中位", "每100g中位", "付款件数下界占比%", "金额下界占比%", "可信等级"]
+    return md_table(d[cols])
+
+
+def block_keyword_tiers():
+    """关键词价格分层：哪些词带低价商品，哪些词带高价商品。"""
+    d = _read("mc_segment_keyword_tiers.csv")
+    cols = ["分段", "词数", "去重商品数", "段内价格中位", "CI95下", "CI95上",
+            "付款件数下界占比%", "金额下界占比%", "词中位价最低3个", "词中位价最高3个"]
+    return md_table(d[cols])
+
+
+def block_demand():
+    """供给侧 vs 需求侧：三个口径的中位与区间。"""
+    d = _read("mc_demand_weighted.csv")
+    cols = ["口径", "商品数", "点估计(元)", "商品层CI95下", "商品层CI95上",
+            "分层批次CI95下", "分层批次CI95上", "说明"]
+    return md_table(d[cols])
+
+
+def block_priceband_demand():
+    """价格带 × 三套口径：铺了多少货 / 卖了多少件 / 钱花在哪里。"""
+    d = _read("mc_priceband_supply_vs_demand.csv")
+    cols = ["价格带", "商品数", "商品数占比%", "付款文案覆盖率%", "付款件数下界",
+            "件数占比%", "金额下界(元)", "金额占比%"]
+    return md_table(d[cols])
+
+
+def block_demand_head():
+    """头部集中度：需求侧中枢对少数爆款的敏感性。"""
+    d = _read("mc_demand_head_sensitivity.csv")
+    return md_table(d)
+
+
+def block_segment_tests():
+    """预注册假设族 + BH-FDR 校正 + 效应量。"""
+    d = _read("mc_segment_tests.csv")
+    cols = ["假设", "内容", "检验", "样本量", "统计量", "p值", "FDR_q值", "效应量", "判定"]
+    return md_table(d[cols])
+
+
+def block_brand_benchmark():
+    """阶段一品牌定位表（12 个搜索词基线口径）。"""
+    d = _read("brand_benchmark.csv")
+    cols = ["brand", "sku", "价格中位", "价格最低", "价格最高", "主力价格带", "主力形态", "每100ml中位"]
+    return md_table(d[cols], max_rows=12)
+
+
+def block_spec_structure():
+    """阶段一规格结构表。"""
+    d = _read("spec_structure.csv")
+    return md_table(d)
+
+
 BLOCKS = {
     "scale": block_scale,
     "core": block_core,
@@ -226,6 +284,14 @@ BLOCKS = {
     "scope_sens": block_scope_sens,
     "acc_cond": block_acc_cond,
     "acc_baseline": block_acc_baseline,
+    "segment_form": block_segment_form,
+    "keyword_tiers": block_keyword_tiers,
+    "demand": block_demand,
+    "priceband_demand": block_priceband_demand,
+    "demand_head": block_demand_head,
+    "segment_tests": block_segment_tests,
+    "brand_benchmark": block_brand_benchmark,
+    "spec_structure": block_spec_structure,
 }
 
 

@@ -256,6 +256,35 @@ def main():
     chk("价格稳定性", "品类内重复观测数", int(stv["重复观测商品数"]), 367)
     chk("价格稳定性", "品类内价格未变占比%", round(float(stv["价格未变占比"]) * 100, 1), 86.9)
 
+    # ---------------- 需求侧与子市场分段 ----------------
+    tab = os.path.join(ROOT, "output", "tables")
+    dw = read(os.path.join(tab, "mc_demand_weighted.csv")).set_index("口径")
+    chk("需求侧", "件数加权中位", float(dw.loc["件数加权 · 付款件数下界", "点估计(元)"]), 17.9, PRICE_TOL)
+    chk("需求侧", "金额加权中位", float(dw.loc["金额加权 · 价格×付款件数下界", "点估计(元)"]), 39.9, PRICE_TOL)
+    chk("需求侧", "未加权(有付款文案子集)", float(dw.loc["未加权 · 仅有付款文案的商品", "点估计(元)"]), 19.9, PRICE_TOL)
+    chk("需求侧", "有付款文案商品数", int(dw.loc["未加权 · 仅有付款文案的商品", "商品数"]), 729)
+    pbd = read(os.path.join(tab, "mc_priceband_supply_vs_demand.csv")).set_index("价格带")
+    chk("需求侧", "100元以上金额占比%", float(pbd.loc["100元以上", "金额占比%"]), 23.61, TOL)
+    chk("需求侧", "0-10元件数占比%", float(pbd.loc["0-10元", "件数占比%"]), 30.64, TOL)
+    chk("需求侧", "0-10元商品数占比%", float(pbd.loc["0-10元", "商品数占比%"]), 22.0, TOL)
+    sf = read(os.path.join(tab, "mc_segment_form.csv")).set_index("商品形态")
+    chk("分段", "浓缩小包装商品数", int(sf.loc["浓缩小包装", "商品数"]), 274)
+    chk("分段", "即饮瓶罐装商品数", int(sf.loc["即饮瓶罐装", "商品数"]), 141)
+    chk("分段", "商用大包装商品数", int(sf.loc["商用大包装", "商品数"]), 122)
+    chk("分段", "未判定商品数", int(sf.loc["未判定", "商品数"]), 354)
+    chk("分段", "浓缩小包装每100ml", float(sf.loc["浓缩小包装", "每100ml中位"]), 10.92, PRICE_TOL)
+    chk("分段", "即饮瓶罐装每100ml", float(sf.loc["即饮瓶罐装", "每100ml中位"]), 1.88, PRICE_TOL)
+    chk("分段", "商用大包装每100ml", float(sf.loc["商用大包装", "每100ml中位"]), 3.41, PRICE_TOL)
+    kt = read(os.path.join(tab, "mc_segment_keyword_tiers.csv")).set_index("分段")
+    chk("分段", "低价入口件数占比%", float(kt.loc["低价入口", "付款件数下界占比%"]), 51.24, TOL)
+    chk("分段", "高价带金额占比%", float(kt.loc["高价带", "金额下界占比%"]), 35.88, TOL)
+    st = read(os.path.join(tab, "mc_segment_tests.csv")).set_index("假设")
+    chk("预注册检验", "H1 判定", str(st.loc["H1", "判定"]), "未通过FDR")
+    chk("预注册检验", "H2 判定", str(st.loc["H2", "判定"]), "通过FDR")
+    hs = read(os.path.join(tab, "mc_demand_head_sensitivity.csv"))
+    h5 = hs[hs["情形"] == "去掉金额下界前 5 个商品"]
+    chk("需求侧", "去掉头部5个后金额加权中位", float(h5["金额加权中位(元)"].iloc[0]), 28.85, PRICE_TOL)
+
     # ---------------- 文档文本必须出现关键数字 ----------------
     readme_path = os.path.join(ROOT, "README.md")
     text = open(readme_path, encoding="utf-8").read()
@@ -265,10 +294,12 @@ def main():
     for needle in ["3788", "1332", "912", "891", "20.1", "4.50", "8.84", "0.9417",
                    "0.0833", "99.22", "2.28", "2026-12-14 15:31",
                    "10.99", "1.88", "81.25", "97.09", "65%", "6.7%", "20.61",
+                   "17.9", "39.9", "28.85", "未通过FDR",
                    "计算可复现，采集不可复现", "供给侧"]:
         CHECKS.append(("文档引用", "README 含 [%s]" % needle, 1 if needle in text else 0, 1,
                        needle in text))
-    for needle in ["3788", "912", "20.1", "4.50", "99.22", "10.99", "1.88", "81.25"]:
+    for needle in ["3788", "912", "20.1", "4.50", "99.22", "10.99", "1.88", "81.25",
+                   "17.9", "39.9"]:
         CHECKS.append(("文档引用", "SUMMARY 含 [%s]" % needle, 1 if needle in summary_text else 0, 1,
                        needle in summary_text))
     qa_path = os.path.join(ROOT, "docs", "INTERVIEW_QA.md")
@@ -289,7 +320,7 @@ def main():
     qa_count = len(re.findall(r"[*][*]Q[0-9]+[.]", qa_text))
     m = re.search(r"([0-9]+) *条面试追问", summary_text)
     summary_count = int(m.group(1)) if m else -1
-    chk("文档引用", "INTERVIEW_QA 问答条数", qa_count, 26, 0)
+    chk("文档引用", "INTERVIEW_QA 问答条数", qa_count, 27, 0)
     chk("文档引用", "SUMMARY 声明条数与问答条数一致", summary_count, qa_count, 0)
 
     CHECKS.append(("文档引用", "README 声明数据截止时间", 1 if MC_CUTOFF in text else 0, 1,

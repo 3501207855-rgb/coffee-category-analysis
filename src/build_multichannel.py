@@ -36,6 +36,9 @@ MC_COLUMNS = ["platform", "keyword", "page", "collected_at", "title", "price",
 SLOT_GAP_MIN = 15
 
 
+import config  # noqa: E402  数据截止时间切片
+
+
 def parse_sales_mc(text, platform):
     """两平台销量文案 -> 下界数值；解析不出按缺失处理。
 
@@ -109,6 +112,12 @@ def enrich(df):
     out = df.copy()
     out["price"] = pd.to_numeric(out["price"], errors="coerce")
     out["sales_min"] = [parse_sales_mc(s, p) for s, p in zip(out["sales"], out["platform"])]
+    # 销量文案分两种，必须分开：「N+人付款」是成交侧信号，「N+人看过」是曝光侧信号。
+    detail = [quality.parse_sales_detail(s) for s in out["sales"]]
+    out["sales_kind"] = [d[0] for d in detail]
+    out["pay_min"] = [d[1] if d[0] == "付款" else None for d in detail]
+    out["pay_censored"] = [d[2] if d[0] == "付款" else None for d in detail]
+    out["view_min"] = [d[1] if d[0] == "看过" else None for d in detail]
     parsed = [analyze.parse_brand(t, s) for t, s in zip(out["title"], out["shop"])]
     out["brand"] = [p[0] for p in parsed]
     out["brand_source"] = [p[1] for p in parsed]
@@ -181,13 +190,16 @@ def main():
     obs = assign_slots(obs)
     obs.to_csv(os.path.join(OUT, "mc_obs.csv"), index=False, encoding="utf-8-sig", lineterminator="\n")
 
-    sku = obs.drop_duplicates(subset=["platform", "item_id"], keep="first").reset_index(drop=True)
-    kw_hit = (obs.groupby(["platform", "item_id"])["keyword"].nunique()
+    # 商品级与品类内表按「数据截止时间」切片：跨天采集还在进行，新数据要等
+    # 窗口关闭、人工确认后再统一重新基线（口径见 src/config.py）。
+    obs_cut = config.slice_by_cutoff(obs)
+    sku = obs_cut.drop_duplicates(subset=["platform", "item_id"], keep="first").reset_index(drop=True)
+    kw_hit = (obs_cut.groupby(["platform", "item_id"])["keyword"].nunique()
               .rename("keyword_hits").reset_index())
     sku = sku.merge(kw_hit, on=["platform", "item_id"], how="left")
 
     # 逐商品的质量标记汇总：任一观测命中即为该商品可疑。
-    sus = obs.groupby(["platform", "item_id"])[
+    sus = obs_cut.groupby(["platform", "item_id"])[
         ["suspect_price", "suspect_unit_cost", "suspect_ad_low", "suspect_any",
          "is_expiry"]
     ].max().reset_index()

@@ -458,11 +458,17 @@ def compute_matched_slot_price(obs, wave_info):
     return pd.DataFrame(rows)
 
 
+import config  # noqa: E402  数据截止时间切片
+
+
 def main():
     os.makedirs(TAB_DIR, exist_ok=True)
     os.makedirs(FIG_DIR, exist_ok=True)
 
     sku, obs = load_processed()
+    # 按数据截止时间切片：跨天采集仍在进行，新数据不进本轮分析表
+    obs = config.slice_by_cutoff(obs)
+    sku = config.slice_by_cutoff(sku)
     platforms = [p for p in ["taobao", "jd"] if p in set(sku["platform"])]
 
     print("=" * 74)
