@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>咖啡液品类结构 · 以及它在时间上如何失效</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=JetBrains+Mono:wght@400;500&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f7f5f0; --paper:#fffdf9; --ink:#14171e; --ink2:#3a4256; --muted:#75736b;
+  --line:#e8e1d4; --line-soft:#efe9dd; --primary:#2f6f5e; --primary-2:#4c8a77; --primary-soft:#e4efe9;
+  --accent:#c97b3f; --accent-soft:#f5e8db; --clay:#b06367; --sand:#d8d2c4;
+  --sans:"Outfit","PingFang SC","Microsoft YaHei","Hiragino Sans GB",sans-serif;
+  --serif:"DM Serif Display","Noto Serif SC","Songti SC","STSong","SimSun",serif;
+  --mono:"JetBrains Mono","SFMono-Regular",Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.66;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:radial-gradient(720px 420px at 86% -4%,rgba(201,123,63,.07),transparent 62%),radial-gradient(680px 420px at -6% 34%,rgba(47,111,94,.055),transparent 64%)}
+.wrap{max-width:1120px;margin:0 auto;padding:0 28px;position:relative;z-index:1}
+a{color:inherit}
+.mono{font-family:var(--mono);font-size:11px;letter-spacing:.09em;text-transform:uppercase}
+.progress{position:fixed;top:0;left:0;height:2px;width:0;background:var(--primary);z-index:50;transition:width .08s linear}
+.topbar{position:sticky;top:0;z-index:40;background:rgba(247,245,240,.86);backdrop-filter:blur(10px);border-bottom:1px solid rgba(232,225,212,.7)}
+.topbar-in{max-width:1120px;margin:0 auto;padding:11px 28px;display:flex;align-items:center;justify-content:space-between;gap:18px}
+.brand{display:flex;align-items:center;gap:9px;font-size:12.5px;letter-spacing:.08em;font-weight:600}
+.brand svg{width:17px;height:17px;color:var(--primary)}
+.nav{display:flex;gap:20px;font-size:12.5px;color:var(--ink2)}
+.nav a{text-decoration:none;padding:3px 0;border-bottom:1px solid transparent;transition:border-color .2s,color .2s}
+.nav a:hover{color:var(--primary);border-color:var(--primary)}
+section{scroll-margin-top:64px}
+.hero{padding:46px 0 38px;display:grid;grid-template-columns:7fr 5fr;gap:46px;align-items:end;min-height:min(66dvh,560px)}
+.kicker{display:inline-flex;align-items:center;gap:10px;color:var(--primary);font-family:var(--mono);font-size:11.5px;letter-spacing:.16em;margin-bottom:18px}
+.kicker::before{content:"";width:26px;height:1px;background:var(--primary)}
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(34px,4.5vw,52px);line-height:1.14;letter-spacing:-.01em;margin:0 0 20px}
+h1 em{font-style:italic;color:var(--primary)}
+.lede{font-size:15px;color:var(--ink2);max-width:36em;margin:0 0 22px}
+.hero-meta{display:flex;flex-wrap:wrap;gap:8px 18px;color:var(--muted);font-size:12px}
+.hero-meta span{display:inline-flex;align-items:center;gap:7px}
+.hero-meta span::before{content:"";width:4px;height:4px;border-radius:50%;background:var(--accent)}
+.specimen{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:24px 24px 20px;box-shadow:0 8px 28px -18px rgba(20,23,30,.28);position:relative;overflow:hidden}
+.specimen::after{content:"";position:absolute;inset:0;background-image:linear-gradient(var(--line-soft) 1px,transparent 1px);background-size:100% 26px;opacity:.45;pointer-events:none}
+.specimen>*{position:relative;z-index:1}
+.spec-top{display:flex;justify-content:space-between;align-items:center;color:var(--muted);margin-bottom:12px}
+.spec-big{font-family:var(--serif);font-size:58px;line-height:1;color:var(--ink);letter-spacing:-.02em}
+.spec-big small{font-family:var(--sans);font-size:15px;letter-spacing:0;color:var(--muted);margin-left:6px}
+.spec-cap{font-size:12.5px;color:var(--muted);margin:6px 0 16px}
+.spec-rows{border-top:1px solid var(--line);display:grid;gap:0}
+.spec-row{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:baseline;padding:11px 0;border-bottom:1px dashed var(--line)}
+.spec-row:last-child{border-bottom:0;padding-bottom:0}
+.spec-row .k{font-size:12.5px;color:var(--ink2)}
+.spec-row .v{font-family:var(--mono);font-size:13px;font-weight:500;white-space:nowrap}
+.spec-row .v i{font-style:normal;color:var(--accent)}
+.section-head{display:flex;gap:22px;align-items:baseline;margin:0 0 8px}
+.sec-num{font-family:var(--mono);font-size:12px;color:var(--accent);letter-spacing:.1em;flex:none}
+h2{font-family:var(--serif);font-weight:400;font-size:clamp(25px,3vw,34px);line-height:1.22;margin:0;letter-spacing:-.005em}
+.section-sub{color:var(--ink2);max-width:44em;margin:10px 0 28px 45px;font-size:14.5px}
+.block{padding:44px 0 8px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:18px;box-shadow:0 4px 16px -12px rgba(20,23,30,.18)}
+/* 01 price bands */
+.ledger{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-bottom:22px}
+.ledger-cell{padding:18px 22px 16px;border-right:1px solid var(--line)}
+.ledger-cell:last-child{border-right:0}
+.ledger-cell .tag{font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;color:var(--muted);display:block;margin-bottom:8px}
+.ledger-cell .val{font-family:var(--serif);font-size:36px;line-height:1.05;letter-spacing:-.01em}
+.ledger-cell .val span{font-family:var(--sans);font-size:12px;color:var(--muted);margin-left:5px}
+.ledger-cell .note{font-size:12px;color:var(--muted);margin-top:6px}
+.band-chart{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:22px 24px 18px;box-shadow:0 4px 16px -12px rgba(20,23,30,.16)}
+.band-row{display:grid;grid-template-columns:158px 1fr;gap:16px;align-items:center;padding:9px 0}
+.band-row .rl{font-size:12.5px;color:var(--ink2);line-height:1.3}
+.band-row .rl b{display:block;font-weight:600;color:var(--ink);font-size:12.5px}
+.band-row .rl span{font-family:var(--mono);font-size:10.5px;color:var(--muted)}
+.stack{display:flex;height:34px;border-radius:8px;overflow:hidden;background:var(--line-soft);font-family:var(--mono);font-size:10px;color:#fff}
+.seg{height:100%;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:opacity .18s,filter .18s;min-width:2px;border-right:1px solid rgba(255,253,249,.55)}
+.seg:last-child{border-right:0}
+.seg:hover{filter:brightness(1.08)}
+.seg.dim{opacity:.28}
+.band-legend{display:flex;flex-wrap:wrap;gap:7px 16px;margin-top:16px;padding-top:14px;border-top:1px dashed var(--line)}
+.band-legend button{display:inline-flex;align-items:center;gap:7px;background:none;border:0;padding:0;font:inherit;font-size:12px;color:var(--ink2);cursor:pointer}
+.band-legend button:hover{color:var(--ink)}
+.band-legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.band-readout{margin-top:14px;background:var(--primary-soft);border-radius:10px;padding:10px 13px;font-size:12.5px;color:var(--ink2);min-height:40px;display:flex;align-items:center;gap:8px}
+.band-readout b{color:var(--primary);font-weight:600}
+.caption{font-size:12.5px;color:var(--muted);margin:12px 2px 0;line-height:1.6}
+.caption b{color:var(--ink2);font-weight:600}
+/* 02 form */
+.form-grid{display:grid;grid-template-columns:1.08fr .92fr;gap:22px}
+.form-card{padding:22px 24px 20px}
+.form-card h3{margin:0 0 4px;font-size:15px;font-weight:600}
+.form-card .fh{font-size:12px;color:var(--muted);margin:0 0 16px}
+.bench{display:grid;grid-template-columns:112px 1fr 74px;gap:12px;align-items:center;padding:8px 0}
+.bench .bl{font-size:12.5px;color:var(--ink2)}
+.bench .bt{height:15px;background:var(--line-soft);border-radius:4px;overflow:hidden}
+.bench .bf{height:100%;border-radius:4px;transition:width .8s cubic-bezier(.2,.8,.2,1)}
+.bench .bv{font-family:var(--mono);font-size:12.5px;text-align:right;font-weight:500}
+.bench .bv small{color:var(--muted);font-weight:400;font-size:10px;margin-left:3px}
+.form-card.price .bf{background:#b8c8bf}
+.form-card.cost .bf{background:var(--primary)}
+.form-card.cost .bench:nth-of-type(2) .bf{background:var(--primary)}
+.hyp{margin-top:16px;padding-top:13px;border-top:1px dashed var(--line);font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:5px}
+.hyp b{font-weight:600}
+.hyp .no{color:var(--muted)}
+.hyp .yes{color:var(--primary)}
+.form-verdict{display:flex;align-items:baseline;gap:12px;margin-top:18px;font-family:var(--serif);font-size:22px;line-height:1.3;color:var(--ink)}
+.form-verdict span{font-family:var(--sans);font-size:12.5px;color:var(--muted)}
+/* 03 time */
+.time-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:26px;align-items:stretch;margin-bottom:28px}
+.stage-card{background:linear-gradient(180deg,#fffdf9 0%,#fbf8f1 100%);border:1px solid var(--line);border-radius:18px;padding:18px 20px 14px;box-shadow:0 4px 16px -12px rgba(20,23,30,.18);overflow:hidden;display:flex;flex-direction:column;min-height:430px}
+.stage-top{display:flex;justify-content:space-between;align-items:center;gap:12px;position:relative;z-index:2}
+.metric-tabs{display:inline-flex;background:var(--line-soft);border-radius:9px;padding:3px;gap:2px}
+.metric-tabs button{border:0;background:transparent;font:inherit;font-size:11.5px;color:var(--ink2);padding:5px 11px;border-radius:7px;cursor:pointer;transition:all .18s}
+.metric-tabs button:hover{color:var(--ink)}
+.metric-tabs button.active{background:var(--paper);color:var(--primary);box-shadow:0 1px 4px rgba(20,23,30,.1);font-weight:600}
+.drag-hint{font-family:var(--mono);font-size:10.5px;color:var(--muted);letter-spacing:.06em;display:flex;align-items:center;gap:6px}
+.drag-hint svg{width:13px;height:13px}
+.stage{--sc:1;height:318px;position:relative;perspective:1100px;perspective-origin:50% 44%;cursor:grab;touch-action:none;user-select:none;margin-top:2px}
+.stage:active{cursor:grabbing}
+.stage::after{content:"";position:absolute;left:12%;right:12%;bottom:calc(38px + (1 - var(--sc,1)) * 118px);height:44px;border-radius:50%;background:radial-gradient(ellipse at center,rgba(47,111,94,.14),transparent 68%);filter:blur(2px);pointer-events:none}
+.scene{position:absolute;left:50%;top:46%;width:0;height:0;transform-style:preserve-3d;transform:scale3d(var(--sc,1),var(--sc,1),var(--sc,1)) rotateX(-17deg) rotateY(var(--ry,-27deg));will-change:transform}
+#bars{transform-style:preserve-3d}
+.bar{position:absolute;left:0;top:0;transform-style:preserve-3d;width:var(--w);height:var(--h)}
+.face{position:absolute}
+.face.front{inset:0;transform:translateZ(calc(var(--d)/2));transform-style:preserve-3d;display:flex;align-items:center;justify-content:center}
+.face.back{inset:0;transform:translateZ(calc(var(--d)/-2)) rotateY(180deg)}
+.face.right{width:var(--d);height:100%;left:calc((var(--w) - var(--d))/2);top:0;transform:rotateY(90deg) translateZ(calc(var(--w)/2))}
+.face.left{width:var(--d);height:100%;left:calc((var(--w) - var(--d))/2);top:0;transform:rotateY(-90deg) translateZ(calc(var(--w)/2))}
+.face.top{width:100%;height:var(--d);left:0;top:calc((var(--h) - var(--d))/2);transform:rotateX(90deg) translateZ(calc(var(--h)/2))}
+.bar .front{background:var(--c1)}
+.bar .back{background:var(--c2)}
+.bar .right{background:var(--c2)}
+.bar .left{background:var(--c3)}
+.bar .top{background:var(--c4)}
+.wave-labels{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:2px 8px 0;position:relative;z-index:2}
+.wave-labels div{text-align:center;font-size:11.5px;color:var(--muted);line-height:1.35}
+.wave-labels .wv{display:block;font-family:var(--mono);font-size:14px;font-weight:600;color:var(--ink);letter-spacing:-.01em;line-height:1.4;margin-bottom:1px}
+.wave-labels b{display:block;font-family:var(--mono);font-size:11px;color:var(--ink2);font-weight:500}
+.time-side{display:flex;flex-direction:column;gap:14px}
+.time-lead{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:20px 22px 18px;box-shadow:0 4px 16px -12px rgba(20,23,30,.16)}
+.time-lead .tl-label{font-family:var(--mono);font-size:10.5px;color:var(--accent);letter-spacing:.08em;margin-bottom:8px}
+.time-lead .tl-big{font-family:var(--serif);font-size:40px;line-height:1.05;letter-spacing:-.01em}
+.time-lead .tl-big small{font-family:var(--sans);font-size:13px;color:var(--muted);margin-left:5px}
+.time-lead p{margin:10px 0 0;font-size:13px;color:var(--ink2)}
+.time-lead p b{color:var(--ink);font-weight:600}
+.time-call{margin-top:14px;padding:11px 13px;border-radius:11px;background:var(--accent-soft);font-size:12.5px;color:#6d4020;line-height:1.55}
+.time-call b{font-weight:600}
+.time-mini{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:16px 20px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.time-mini div .mm{font-family:var(--serif);font-size:25px;line-height:1.1}
+.time-mini div .ml{font-size:11.5px;color:var(--muted);margin-top:3px}
+/* decay */
+.subhead{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin:6px 0 12px}
+.subhead h3{font-family:var(--serif);font-weight:400;font-size:22px;margin:0}
+.subhead .subnote{font-size:11.5px;color:var(--muted)}
+.decay-card{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:20px 24px 18px;box-shadow:0 4px 16px -12px rgba(20,23,30,.14)}
+.decay-row{display:grid;grid-template-columns:140px 1fr 164px;gap:16px;align-items:center;padding:10px 0;border-bottom:1px dashed var(--line-soft)}
+.decay-row:last-child{border-bottom:0}
+.decay-row .dl{font-size:12.5px;color:var(--ink2);line-height:1.3}
+.decay-row .dl b{display:block;font-family:var(--mono);font-size:10.5px;color:var(--muted);font-weight:500;margin-bottom:2px}
+.decay-track{height:26px;background:var(--line-soft);border-radius:6px;overflow:hidden;position:relative}
+.decay-fill{height:100%;border-radius:6px;background:var(--primary);transition:width .9s cubic-bezier(.2,.8,.2,1)}
+.decay-row:nth-child(2) .decay-fill{background:#4c8a77}
+.decay-row:nth-child(3) .decay-fill{background:#7fa896}
+.decay-row:nth-child(4) .decay-fill{background:#b98a52}
+.decay-val{text-align:right;font-family:var(--mono);font-size:12px;color:var(--ink2);white-space:nowrap}
+.decay-val small{color:var(--muted);font-size:10.5px;margin-left:4px}
+/* composition */
+.comp-grid{display:grid;grid-template-columns:1.12fr .88fr;gap:24px;align-items:center;margin-top:26px}
+.flow-card{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:18px 20px 10px;box-shadow:0 4px 16px -12px rgba(20,23,30,.14)}
+.flow-card svg{width:100%;height:auto;display:block}
+.comp-side .cs-kicker{font-family:var(--mono);font-size:10.5px;color:var(--accent);letter-spacing:.08em;margin-bottom:6px}
+.comp-side h3{font-family:var(--serif);font-weight:400;font-size:25px;line-height:1.25;margin:0 0 12px}
+.comp-side p{font-size:13.5px;color:var(--ink2);margin:0 0 14px}
+.comp-stats{border-top:1px solid var(--line);display:grid}
+.comp-stat{display:grid;grid-template-columns:1fr auto;gap:12px;padding:9px 0;border-bottom:1px dashed var(--line);font-size:12.5px;align-items:baseline}
+.comp-stat span{color:var(--ink2)}
+.comp-stat b{font-family:var(--mono);font-size:12.5px;font-weight:500}
+.comp-stat b.hot{color:var(--accent)}
+.traps{display:grid;grid-template-columns:1.1fr .9fr;gap:24px;margin-top:24px;padding-top:22px;border-top:1px solid var(--line)}
+.trap h4{margin:0 0 6px;font-size:13.5px;font-weight:600;display:flex;align-items:center;gap:8px}
+.trap h4 i{width:5px;height:5px;border-radius:50%;background:var(--accent);display:inline-block;flex:none}
+.trap p{margin:0;font-size:12.5px;color:var(--ink2);line-height:1.65}
+.trap p b{font-family:var(--mono);font-size:12px;color:var(--ink)}
+.trap-stack{display:grid;gap:18px}
+/* 04 audit */
+.audit-grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.audit-card{padding:22px 24px 20px}
+.audit-card h3{margin:0 0 2px;font-size:14.5px;font-weight:600}
+.audit-card .ah{font-size:12px;color:var(--muted);margin:0 0 16px}
+.folds{display:grid;grid-template-columns:repeat(12,1fr);gap:6px;margin:14px 0 8px}
+.fold{height:34px;border-radius:6px;background:var(--primary);display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:10px;color:#fff;position:relative}
+.fold.fail{background:transparent;border:1.5px dashed var(--accent);color:var(--accent)}
+.fold:hover::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);white-space:nowrap;background:var(--ink);color:#fff;font-family:var(--sans);font-size:11px;padding:5px 8px;border-radius:6px;z-index:5;pointer-events:none}
+.fold.fail:hover::after{color:#fff}
+.fold-legend{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:11.5px;color:var(--muted);margin-bottom:12px}
+.fold-legend span{display:inline-flex;align-items:center;gap:6px}
+.fold-legend i{width:10px;height:10px;border-radius:3px;background:var(--primary);display:inline-block}
+.fold-legend i.hollow{background:transparent;border:1.5px dashed var(--accent)}
+.audit-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;border-top:1px dashed var(--line);padding-top:12px;font-size:12px;color:var(--ink2)}
+.audit-stats b{font-family:var(--mono);color:var(--ink);font-weight:500}
+.audit-card .concl{font-size:12.5px;color:var(--ink2);margin:12px 0 0;padding-top:12px;border-top:1px dashed var(--line)}
+.audit-card .concl b{color:var(--clay)}
+.clf-row{display:grid;grid-template-columns:90px 1fr 56px;gap:11px;align-items:center;padding:8px 0}
+.clf-row .cl{font-size:12.5px;color:var(--ink2)}
+.clf-track{height:14px;border-radius:4px;background:var(--line-soft);overflow:hidden}
+.clf-fill{height:100%;border-radius:4px;background:var(--clay);opacity:.82}
+.clf-val{font-family:var(--mono);font-size:12px;text-align:right;font-weight:500}
+.boundaries{display:grid;grid-template-columns:1fr 1fr;gap:0 40px;margin-top:26px;border-top:1px solid var(--line)}
+.b-item{padding:18px 0 16px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:28px 1fr;gap:10px}
+.b-item .bn{font-family:var(--mono);font-size:10.5px;color:var(--accent);padding-top:3px}
+.b-item h4{margin:0 0 4px;font-size:13.5px;font-weight:600}
+.b-item p{margin:0;font-size:12.5px;color:var(--ink2);line-height:1.62}
+.redlines{margin-top:24px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.redlines .rl-label{font-family:var(--mono);font-size:10.5px;color:var(--muted);letter-spacing:.08em;margin-right:4px}
+.redlines span.pill{font-size:12px;color:#6d4020;background:var(--accent-soft);border:1px solid rgba(201,123,63,.22);padding:4px 10px;border-radius:999px}
+/* 05 reproduce */
+.repro-grid{display:grid;grid-template-columns:1.02fr .98fr;gap:24px;align-items:start}
+.cmd-card{background:#1c2a26;color:#e9efe9;border-radius:16px;padding:20px 22px;box-shadow:0 10px 30px -22px rgba(20,23,30,.6)}
+.cmd-card .ch{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;color:#9db8ab;margin-bottom:10px}
+.cmd-card code{display:block;font-family:var(--mono);font-size:12.5px;line-height:1.85;color:#dfe9e2;white-space:pre-wrap}
+.cmd-card code i{font-style:normal;color:#e2a36c}
+.repro-list{display:grid;border-top:1px solid var(--line)}
+.repro-list div{display:grid;grid-template-columns:118px 1fr;gap:14px;padding:11px 0;border-bottom:1px solid var(--line);font-size:12.5px}
+.repro-list dt,.repro-list .rk{color:var(--muted)}
+.repro-list .rv{color:var(--ink2)}
+.status-card{margin-top:20px;background:var(--primary-soft);border:1px solid rgba(47,111,94,.16);border-radius:16px;padding:18px 20px}
+.status-card .sk{font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;color:var(--primary);margin-bottom:6px}
+.status-card h3{margin:0 0 6px;font-family:var(--serif);font-weight:400;font-size:21px}
+.status-card p{margin:0;font-size:12.5px;color:var(--ink2)}
+footer{margin-top:54px;border-top:1px solid var(--line);padding:24px 0 40px;color:var(--muted);font-size:12px}
+.foot-in{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap;align-items:flex-start}
+.foot-in p{margin:0;max-width:64em;line-height:1.7}
+.foot-in a{color:var(--primary);text-decoration:none;border-bottom:1px solid rgba(47,111,94,.3)}
+.foot-brand{font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;color:var(--ink2);white-space:nowrap}
+.reveal{opacity:0;transform:translateY(14px);transition:opacity .7s ease,transform .7s cubic-bezier(.2,.7,.2,1)}
+.reveal.in{opacity:1;transform:none}
+@media (max-width:900px){
+  .hero{grid-template-columns:1fr;gap:28px;min-height:auto;padding-top:36px}
+  .time-grid,.comp-grid,.form-grid,.audit-grid,.repro-grid{grid-template-columns:1fr}
+  .ledger{grid-template-columns:1fr}
+  .ledger-cell{border-right:0;border-bottom:1px solid var(--line)}
+  .ledger-cell:last-child{border-bottom:0}
+  .traps{grid-template-columns:1fr}
+  .boundaries{grid-template-columns:1fr}
+  .nav{display:none}
+  .band-row{grid-template-columns:1fr;gap:6px}
+  .decay-row{grid-template-columns:104px 1fr 120px;gap:10px}
+  .time-mini{grid-template-columns:1fr 1fr}
+}
+@media (max-width:520px){
+  .wave-labels{gap:4px;padding-left:0;padding-right:0}
+  .wave-labels .wv{font-size:12.5px}
+  .wave-labels div{font-size:10.5px}
+  .wave-labels b{font-size:10px}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .reveal{opacity:1;transform:none;transition:none}
+  .decay-fill,.bench .bf{transition:none}
+}
+</style>
+</head>
+<body>
+<div class="progress" id="progress"></div>
+<header class="topbar">
+  <div class="topbar-in">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><path d="M6 2v2M10 2v2M14 2v2"/></svg>
+      <span>咖啡液品类研究 · DATA STORY</span>
+    </div>
+    <nav class="nav">
+      <a href="#structure">01 结构</a>
+      <a href="#form">02 形态</a>
+      <a href="#time">03 时间</a>
+      <a href="#audit">04 审计</a>
+      <a href="#reproduce">05 复现</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero" id="top">
+    <div>
+      <div class="kicker">淘宝搜索结果页 · 2026.12.14 — 12.17</div>
+      <h1>咖啡液的价格结构，<br>以及它<em>在时间上如何失效</em></h1>
+      <p class="lede">把「咖啡液」在淘宝搜索结果页暴露出来的供给结构，拆成可以重算的数字；并且对每个数字标注样本量、可信等级与失效条件。基线来自 2026-12-14 的 64 分钟截面，跨天面板随后跟到 12-17。</p>
+      <div class="hero-meta">
+        <span>4,367 条观测</span>
+        <span>1,340 个商品</span>
+        <span>914 个品类内商品</span>
+        <span>15 个批次 / 64 分钟</span>
+      </div>
+    </div>
+    <aside class="specimen" aria-label="核心数字">
+      <div class="spec-top"><span class="mono">HEADLINE / 供给侧</span><span class="mono">n = 893</span></div>
+      <div class="spec-big">19.98<small>元 · 价格中位</small></div>
+      <div class="spec-cap">一个混合分布的中位数，不代表任何典型商品，更不代表典型成交。</div>
+      <div class="spec-rows">
+        <div class="spec-row"><span class="k">形态单位成本 / 每 100ml</span><span class="v">10.76 <i>vs</i> 1.88</span></div>
+        <div class="spec-row"><span class="k">12-17 匹配商品 · 逐词中位漂移</span><span class="v">0.00% <i>vs</i> +55.37%</span></div>
+        <div class="spec-row"><span class="k">复现率 · 同日 41 分钟 → 跨 2 天</span><span class="v">91.4% <i>→</i> ~30%</span></div>
+        <div class="spec-row"><span class="k">广告位行占比 · 12-15 → 12-17</span><span class="v">47.3% <i>→</i> 66.9%</span></div>
+      </div>
+    </aside>
+  </section>
+
+  <section id="structure" class="block">
+    <div class="section-head"><span class="sec-num">01 / STRUCTURE</span><h2>同一批商品，三种重心</h2></div>
+    <p class="section-sub">商品数、付款件数、金额是三个不同的重心：供给侧中位 19.98 元，件数加权只有 16.80 元，金额加权却是 37.38 元。低价格带装下了大多数商品与件数，高价格带拿走了金额。</p>
+    <div class="ledger reveal">
+      <div class="ledger-cell"><span class="tag">商品数口径 · n=893</span><div class="val">19.98<span>元</span></div><div class="note">供给侧分布 · 95% CI 19.70–21.97</div></div>
+      <div class="ledger-cell"><span class="tag">付款件数加权 · n=718</span><div class="val">16.80<span>元</span></div><div class="note">下界口径 · 截断压缩权重，偏保守</div></div>
+      <div class="ledger-cell"><span class="tag">金额加权 · n=718</span><div class="val">37.38<span>元</span></div><div class="note">最接近「钱花在哪」· 区间宽 63.11 元</div></div>
+    </div>
+    <div class="band-chart reveal">
+      <div id="bandRows"></div>
+      <div class="band-legend" id="bandLegend"></div>
+      <div class="band-readout" id="bandReadout">悬停或点选任意价格带，查看它在三种口径里的占比。</div>
+      <p class="caption"><b>「金额重心高于商品数重心」方向稳健，但幅度依赖爆款</b>：金额口径 95% CI 宽 63.11 元，去掉金额下界前 5 个商品后从 37.38 降到 28.22 元，去掉前 20 个后为 23.60 元（仍高于 19.98）。这是事后敏感性分析，不是独立验证。</p>
+    </div>
+  </section>
+
+  <section id="form" class="block">
+    <div class="section-head"><span class="sec-num">02 / FORM</span><h2>同一个 20 元，装的不是同一种东西</h2></div>
+    <p class="section-sub">按商品形态拆开看，浓缩小包装 / 即饮瓶罐装 / 商用大包装的价格中位几乎相同；真正把它们分开的是单位成本与需求结构。</p>
+    <div class="form-grid reveal">
+      <div class="card form-card price">
+        <h3>价格中位 · 元</h3>
+        <p class="fh">三段几乎一样：19.90 / 19.85 / 19.80 元</p>
+        <div class="bench"><span class="bl">浓缩小包装</span><div class="bt"><div class="bf" style="width:79.6%"></div></div><span class="bv">19.90</span></div>
+        <div class="bench"><span class="bl">即饮瓶罐装</span><div class="bt"><div class="bf" style="width:79.4%"></div></div><span class="bv">19.85</span></div>
+        <div class="bench"><span class="bl">商用大包装</span><div class="bt"><div class="bf" style="width:79.2%"></div></div><span class="bv">19.80</span></div>
+        <div class="hyp"><span><b class="no">H1 未通过 FDR</b> · Kruskal-Wallis p=0.59，epsilon²≈-0.002（n=538）</span><span>在价格上，「咖啡液」不是三个市场。</span></div>
+      </div>
+      <div class="card form-card cost">
+        <h3>每 100ml 单位成本 · 元</h3>
+        <p class="fh">浓缩小包装是中位价，即饮只有它的 1/5.7</p>
+        <div class="bench"><span class="bl">浓缩小包装</span><div class="bt"><div class="bf" style="width:89.7%"></div></div><span class="bv">10.76</span></div>
+        <div class="bench"><span class="bl">即饮瓶罐装</span><div class="bt"><div class="bf" style="width:15.7%"></div></div><span class="bv">1.88</span></div>
+        <div class="bench"><span class="bl">商用大包装</span><div class="bt"><div class="bf" style="width:27.4%"></div></div><span class="bv">3.29</span></div>
+        <div class="hyp"><span><b class="yes">H2 通过 FDR</b> · epsilon²=0.301（n=196）</span><span>把两者混在一起算出的 4.50 元，只是加权结果，没有业务含义。</span></div>
+      </div>
+    </div>
+    <div class="form-verdict">价格上不是三个市场，成本上是。<span>形态分类器人工审计准确率 74.0%，各形态商品条数不作精确引用。</span></div>
+  </section>
+
+  <section id="time" class="block">
+    <div class="section-head"><span class="sec-num">03 / TIME</span><h2>结论在时间维度上怎么失效，<br>又怎么被拆开</h2></div>
+    <p class="section-sub">固定 12 个搜索词、相同页深与请求间隔，在 12-14 / 12-15 / 12-17 重采。中位价涨了不一定是商家在涨价——可能是搜索结果换了一批更贵的商品，同时广告位占比升高。</p>
+    <div class="time-grid reveal">
+      <div class="stage-card">
+        <div class="stage-top">
+          <div class="metric-tabs" id="metricTabs" role="tablist" aria-label="3D 柱阵指标">
+            <button class="active" data-metric="price" type="button">价格中位</button>
+            <button data-metric="ad" type="button">广告位占比</button>
+            <button data-metric="items" type="button">唯一商品数</button>
+          </div>
+          <span class="drag-hint">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4"/></svg>
+            拖动旋转
+          </span>
+        </div>
+        <div class="stage" id="stage" aria-label="四个采样波次的三维柱状图">
+          <div class="scene" id="scene"><div id="bars"></div></div>
+        </div>
+        <div class="wave-labels" id="waveLabels">
+          <div><span class="wv">17.60 元</span><b>12-14 16:33</b>基线末段</div>
+          <div><span class="wv">15.80 元</span><b>12-15 11:42</b>跨 1 天</div>
+          <div><span class="wv">15.70 元</span><b>12-15 12:23</b>同日 41 分钟</div>
+          <div><span class="wv">20.80 元</span><b>12-17 15:31</b>跨近 3 天</div>
+        </div>
+      </div>
+      <div class="time-side">
+        <div class="time-lead">
+          <div class="tl-label">12-17 15:31 · 淘宝 12 词 · 580 行 / 327 个唯一商品</div>
+          <div class="tl-big">20.80<small>元 · 价格中位</small></div>
+          <p>广告位行占比升到 <b>66.9%</b>（唯一商品口径 65.1%），品类内价格中位 20.90 元。看起来「贵了」。</p>
+          <div class="time-call"><b>但 103 个匹配商品自身价格中位变化 0.00%</b>：29.1% 变过价（30 个）、13 个跳变 &gt;30%。不是同一批商品在普遍调价。</div>
+        </div>
+        <div class="time-mini">
+          <div><div class="mm">0.00%</div><div class="ml">匹配商品 · 价格相对变化中位</div></div>
+          <div><div class="mm">+55.37%</div><div class="ml">逐词价格中位漂移中位（12-15→12-17）</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="subhead"><h3>复现率在缩水</h3><span class="subnote">12 个固定词 · 双向复现率（前侧 / 后侧）</span></div>
+    <div class="decay-card reveal">
+      <div class="decay-row">
+        <div class="dl"><b>同日 · 41 分钟</b>12-15 11:42 → 12:23</div>
+        <div class="decay-track"><div class="decay-fill" style="width:91.4%"></div></div>
+        <div class="decay-val">91.4% <small>/ 92.7%</small></div>
+      </div>
+      <div class="decay-row">
+        <div class="dl"><b>跨 1 天 · 19.2 小时</b>12-14 → 12-15 11:42</div>
+        <div class="decay-track"><div class="decay-fill" style="width:57.4%"></div></div>
+        <div class="decay-val">57.4% <small>/ 60.2%</small></div>
+      </div>
+      <div class="decay-row">
+        <div class="dl"><b>跨 2 天 · 51.8 小时</b>12-15 11:42 → 12-17</div>
+        <div class="decay-track"><div class="decay-fill" style="width:29.7%"></div></div>
+        <div class="decay-val">29.7% <small>/ 31.5%</small></div>
+      </div>
+      <div class="decay-row">
+        <div class="dl"><b>跨近 3 天 · 71.0 小时</b>12-14 → 12-17</div>
+        <div class="decay-track"><div class="decay-fill" style="width:28.6%"></div></div>
+        <div class="decay-val">28.6% <small>/ 31.8%</small></div>
+      </div>
+      <p class="caption"><b>只说明搜索结果集在重排，不等于价格或结论失效。</b> 同日 41 分钟的复现率 91.4%，跨 1 天降到 57.4%，跨 2 天掉到约 30%。</p>
+    </div>
+
+    <div class="subhead" style="margin-top:30px"><h3>换血 vs 调价：12-15 11:42 → 12-17 15:31</h3><span class="subnote">观测行口径 · 构成对照，不是正式贡献分解</span></div>
+    <div class="comp-grid reveal">
+      <div class="flow-card">
+        <svg viewBox="0 0 620 330" role="img" aria-label="12-15 到 12-17 商品集合换血示意：347 个中 103 个保留、244 个掉出；327 个中 103 个保留、224 个新换入">
+          <defs>
+            <linearGradient id="keepFlow" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#2f6f5e" stop-opacity=".16"/>
+              <stop offset="1" stop-color="#2f6f5e" stop-opacity=".08"/>
+            </linearGradient>
+          </defs>
+          <text x="107" y="25" text-anchor="middle" font-family="Outfit, Microsoft YaHei, sans-serif" font-size="12.5" fill="#14171e" font-weight="600">12-15 11:42 · 347 个</text>
+          <text x="513" y="25" text-anchor="middle" font-family="Outfit, Microsoft YaHei, sans-serif" font-size="12.5" fill="#14171e" font-weight="600">12-17 15:31 · 327 个</text>
+          <path d="M124,222 C270,222 340,216 496,216 L496,292 L124,292 Z" fill="url(#keepFlow)"/>
+          <rect x="90" y="48" width="34" height="168.8" rx="4" fill="#d8d2c4"/>
+          <rect x="90" y="216.8" width="34" height="71.2" rx="4" fill="#2f6f5e"/>
+          <rect x="496" y="48" width="34" height="164.4" rx="4" fill="#c97b3f"/>
+          <rect x="496" y="212.4" width="34" height="75.6" rx="4" fill="#2f6f5e"/>
+          <text x="82" y="126" text-anchor="end" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5" fill="#75736b">掉出 244</text>
+          <text x="82" y="128" dy="15" text-anchor="end" font-family="Outfit, Microsoft YaHei, sans-serif" font-size="10.5" fill="#9b988e">70.3%</text>
+          <text x="82" y="252" text-anchor="end" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5" fill="#2f6f5e">保留 103</text>
+          <text x="538" y="126" text-anchor="start" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5" fill="#c97b3f">新换入 224</text>
+          <text x="538" y="141" text-anchor="start" font-family="Outfit, Microsoft YaHei, sans-serif" font-size="10.5" fill="#9b988e">新面孔 68.5%</text>
+          <text x="538" y="250" text-anchor="start" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5" fill="#2f6f5e">保留 103</text>
+          <text x="538" y="265" text-anchor="start" font-family="Outfit, Microsoft YaHei, sans-serif" font-size="10.5" fill="#9b988e">31.5%</text>
+          <text x="310" y="260" text-anchor="middle" font-family="Outfit, Microsoft YaHei, sans-serif" font-size="12" fill="#2f6f5e" font-weight="600">103 个商品两批都出现</text>
+          <text x="310" y="278" text-anchor="middle" font-family="Outfit, Microsoft YaHei, sans-serif" font-size="10.5" fill="#75736b">复现率 29.7%（前侧基数）/ 31.5%（后侧基数）</text>
+          <line x1="90" y1="308" x2="530" y2="308" stroke="#e8e1d4" stroke-width="1"/>
+          <text x="310" y="324" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="10" fill="#9b988e">12-17 的 327 个唯一商品里，只有约 3 成在 12-15 出现过</text>
+        </svg>
+      </div>
+      <div class="comp-side">
+        <div class="cs-kicker">DECOMPOSITION · F 组</div>
+        <h3>涨的是「换进来的商品」，<br>不是同一批商品的价格</h3>
+        <p>12-17 观测行里，属于 12-15 已出现商品的 168 行价格中位 12.80 元；属于新换入 224 个商品的 412 行价格中位 25.90 元。同时广告位行占比从 47.3% 升到 66.9%。</p>
+        <div class="comp-stats">
+          <div class="comp-stat"><span>匹配商品行中位（168 行）</span><b>12.80 元</b></div>
+          <div class="comp-stat"><span>新换入商品行中位（412 行）</span><b class="hot">25.90 元</b></div>
+          <div class="comp-stat"><span>广告位行占比（12-15 → 12-17）</span><b>47.3% → 66.9%</b></div>
+          <div class="comp-stat"><span>把 12-17 广告位占比按 12-15 水平重加权</span><b>20.80 → 18.90 元</b></div>
+          <div class="comp-stat"><span>12-15 观测行价格中位</span><b>15.80 元</b></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="traps reveal">
+      <div class="trap">
+        <h4><i></i>时刻差解释不了 12-17 的漂移</h4>
+        <p>E 组（12-14 16:33 vs 12-17 15:31）时刻只差 <b>1.0 小时</b>，逐词中位漂移 <b>35.25%</b>；A 组（同日相隔 41 分钟，时刻差 0.7 小时）只有 <b>4.01%</b>。但 12-17 紧邻双 12 促销周期尾声，<b>「天数」与促销 / 结果集周期仍混在一起，不能写成天效应</b>。</p>
+      </div>
+      <div class="trap-stack">
+        <div class="trap">
+          <h4><i></i>京东同源 6 词没有同步巨变</h4>
+          <p>京东 12-15 11:44 → 12-17 15:33（同为 6 词、pages=2、间隔 12 秒）逐词中位漂移 <b>−12.47%</b>、复现率 <b>59.2% / 58.2%</b>，与淘宝方向、量级都不同。只有 6 个词，仍只作线索，不能泛化。</p>
+        </div>
+        <div class="trap">
+          <h4><i></i>12-17 的广告位占比升了多少</h4>
+          <p>观测行口径 <b>66.9%</b>（388/580 行）；按唯一商品口径 <b>65.1%</b>（213/327）。重加权只能把整体中位从 20.80 拉回 <b>18.90</b>，仍高于 12-15 的 15.80——换血是主要来源，广告位只解释一部分。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="audit" class="block">
+    <div class="section-head"><span class="sec-num">04 / AUDIT</span><h2>哪些结论不该活下来</h2></div>
+    <p class="section-sub">可信度不是口号：每个假设都报效应量与 FDR，分类器逐类审计，显著结论还要过留一法。过不了的就降级，不挑好看的折次。</p>
+    <div class="audit-grid reveal">
+      <div class="card audit-card">
+        <h3>H7 留一法：显著性判定本身不稳定</h3>
+        <p class="ah">15 折中 3 折是无效折（留出批次不影响 H7 样本），有效 12 折里 4 折不通过 FDR（4/12）</p>
+        <div class="folds" aria-label="有效 12 折示意：8 折通过，4 折未通过">
+          <div class="fold" data-tip="留出 cron01 · 通过 FDR">✓</div>
+          <div class="fold fail" data-tip="留出 d1 · 未通过 FDR">✕</div>
+          <div class="fold fail" data-tip="留出 s2_b01 · 未通过 FDR">✕</div>
+          <div class="fold" data-tip="留出 s2_b02 · 通过 FDR">✓</div>
+          <div class="fold fail" data-tip="留出 s2_b03 · 未通过 FDR">✕</div>
+          <div class="fold" data-tip="留出 s2_b04 · 通过 FDR">✓</div>
+          <div class="fold" data-tip="留出 s2_b05 · 通过 FDR">✓</div>
+          <div class="fold" data-tip="留出 s2_b06 · 通过 FDR">✓</div>
+          <div class="fold" data-tip="留出 s2_b07 · 通过 FDR">✓</div>
+          <div class="fold" data-tip="留出 s2_b08 · 通过 FDR">✓</div>
+          <div class="fold fail" data-tip="留出 s4_b12 · 未通过 FDR">✕</div>
+          <div class="fold" data-tip="留出 s4_b13 · 通过 FDR">✓</div>
+        </div>
+        <div class="fold-legend"><span><i></i>8 折通过 FDR</span><span><i class="hollow"></i>4 折未通过 FDR</span></div>
+        <div class="audit-stats">
+          <span>全样本 q = <b>0.0132</b></span><span>留一 q 跨度 <b>0.0001–0.1459</b></span>
+          <span>效应量 r <b>0.228–0.475</b></span><span>95% CI <b>−0.19 – 0.60</b></span>
+        </div>
+        <p class="concl"><b>区间跨零、4/12 折翻车 → 降级为探索性观察，不进结论层、不进简历。</b> 扩样让 q 从 0.067 翻到 0.013，也不顺势收编。</p>
+      </div>
+      <div class="card audit-card">
+        <h3>三个规则分类器的准确率都不高</h3>
+        <p class="ah">人工审计（单标注者）· 70 / 50 / 50 条样本</p>
+        <div class="clf-row"><span class="cl">品类边界</span><div class="clf-track"><div class="clf-fill" style="width:51.4%"></div></div><span class="clf-val">51.4%</span></div>
+        <div class="clf-row"><span class="cl">商品形态</span><div class="clf-track"><div class="clf-fill" style="width:74.0%"></div></div><span class="clf-val">74.0%</span></div>
+        <div class="clf-row"><span class="cl">店铺类型</span><div class="clf-track"><div class="clf-fill" style="width:54.0%"></div></div><span class="clf-val">54.0%</span></div>
+        <div class="audit-stats" style="margin-top:6px">
+          <span>「属品类」召回 <b>50.0%</b></span><span>「品牌」召回 <b>48.6%</b></span>
+          <span>边界漏检率 <b>65%</b></span><span>多算率 <b>6.7–13.3%</b></span>
+        </div>
+        <p class="concl">因此品牌层只读作「已知品牌之间的集中度」，形态条数不作精确引用。<b>标注只有一个人，kappa 只度量同一标注者两个读数，不构成人际标注一致性证据。</b> 第二位人类标注者还没做。</p>
+      </div>
+    </div>
+
+    <div class="boundaries reveal">
+      <div class="b-item"><span class="bn">01</span><div><h4>这不是市场份额，也不是销量排名</h4><p>所有比例只代表「这些搜索词下、这些时间点里、平台展示出来的那部分商品」。价格中枢是供给侧分布，不是成交分布。</p></div></div>
+      <div class="b-item"><span class="bn">02</span><div><h4>计算可复现，采集不可复现</h4><p>代码与原始数据都在仓库里，任何人能重跑得到同样的数字；但搜索结果是平台个性化返回的，他人复采很可能拿到不同的商品集合与价格。</p></div></div>
+      <div class="b-item"><span class="bn">03</span><div><h4>基线只覆盖一个 64 分钟窗口</h4><p>2026-12-14 15:31–16:35，15 个批次。12-15 与 12-17 的批次是正式观测，但落在 DATA_CUTOFF 之外，不参与基线数字。</p></div></div>
+      <div class="b-item"><span class="bn">04</span><div><h4>跨天只覆盖 3 个采样日</h4><p>12-15 15:30（cron03）与 12-16 缺批次，B/C 对照组保持「缺批次，尚未采集」。3 天 × 12 词不足以回答「选词 vs 选时」，也不足以宣称「跨天稳定性已验证」。</p></div></div>
+    </div>
+    <div class="redlines reveal">
+      <span class="rl-label">CANNOT CLAIM</span>
+      <span class="pill">品牌间高低比较</span>
+      <span class="pill">销量 / 成交额真值</span>
+      <span class="pill">「选词比选时重要」</span>
+      <span class="pill">跨天长期稳定性已验证</span>
+      <span class="pill">京东 2.63× 当结论</span>
+    </div>
+  </section>
+
+  <section id="reproduce" class="block">
+    <div class="section-head"><span class="sec-num">05 / REPRODUCE</span><h2>每个数字都能被追问到源头</h2></div>
+    <p class="section-sub">一条命令重跑 19 步分析流水线与全部测试：从原始 CSV 重建 processed 与 output，再校验 README / SUMMARY 的 475 项关键数字与自动表格是否最新。</p>
+    <div class="repro-grid reveal">
+      <div class="cmd-card">
+        <div class="ch">TERMINAL · FROM REPO ROOT</div>
+        <code><i>$</i> python run_pipeline.py
+<i>$</i> python src/verify_readme.py
+<i>$</i> python -m pytest tests/ -q</code>
+        <p style="margin:14px 0 0;font-size:12px;color:#a9c2b6;line-height:1.65">verify_readme：475 项 · 0 不一致　｜　pytest：101 passed · 0 skipped　｜　数据截止 2026-12-14 16:35:14</p>
+      </div>
+      <div>
+        <div class="repro-list">
+          <div><span class="rk">原始数据</span><span class="rv">data/raw_mc/ 下批次 CSV 一行不改；_batches.csv 是唯一事实来源，未登记文件直接报错</span></div>
+          <div><span class="rk">关键产表</span><span class="rv">output/tables/mc_multiday_waves.csv · mc_multiday_pairs.csv · mc_multiday_shift_support.csv · mc_drift_caliber.csv</span></div>
+          <div><span class="rk">完整文档</span><span class="rv">README.md（方法、结论分级、局限）· docs/INTERVIEW_QA.md（27 条追问）· docs/RESUME_BULLETS.md</span></div>
+          <div><span class="rk">采集纪律</span><span class="rv">只读公开搜索列表页；不进详情页、不采评论、不采个人信息；间隔 ≥4 秒、逐词、不并发</span></div>
+        </div>
+        <div class="status-card">
+          <div class="sk">IN PROGRESS · 延长采集窗口</div>
+          <h3>12-19 → 01-08，每天 15:00</h3>
+          <p>固定 12 词面板延长采集 21 个自然日（京东 6 词同步尝试），用来补「逐词价格中位」的日间序列与漂移-间隔衰减曲线；每天只有一个时点，分离不了时刻效应，「选词 vs 选时」仍然答不了。缺批次如实留档，不补造。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap foot-in">
+    <p><b>一句话定位</b>：这是一个方法闭环、业务上尚未闭环的数据分析 demo——它证明的是数据治理、口径意识与统计素养，不是选品、定价或增长业绩。所有「结论」仅描述该搜索词下被搜索结果暴露的供给结构。<br>数据：2026-12-14 基线 4,367 条观测 / 914 个品类内商品；跨天固定 12 词面板至 2026-12-17；采集窗口延长中。仓库：<a href="https://github.com/3501207855-rgb/coffee-category-analysis" target="_blank" rel="noopener">3501207855-rgb/coffee-category-analysis</a>　·　<a href="../README.md">README</a></p>
+    <div class="foot-brand">COFFEE LIQUID<br>CATEGORY STUDY<br>2026.12</div>
+  </div>
+</footer>
+
+<script>
+(function(){
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // scroll progress
+  var bar = document.getElementById('progress');
+  function onScroll(){
+    var h = document.documentElement;
+    var max = h.scrollHeight - h.clientHeight;
+    bar.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + '%';
+  }
+  window.addEventListener('scroll', onScroll, {passive:true});
+  onScroll();
+
+  // reveal
+  var els = document.querySelectorAll('.reveal');
+  if (reduce || !('IntersectionObserver' in window)) {
+    els.forEach(function(e){ e.classList.add('in'); });
+  } else {
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(en){
+        if(en.isIntersecting){ en.target.classList.add('in'); io.unobserve(en.target); }
+      });
+    }, {threshold:0.12});
+    els.forEach(function(e){ io.observe(e); });
+  }
+
+  // price band chart
+  var bands = [
+    {name:'0–10 元', color:'#e3e9df', ink:'#3a4256', items:21.95, units:30.59, amount:9.69},
+    {name:'10–20 元', color:'#c8dbcf', ink:'#14171e', items:27.66, units:31.61, amount:18.97},
+    {name:'20–30 元', color:'#a6c5b4', ink:'#14171e', items:18.92, units:15.23, amount:14.58},
+    {name:'30–50 元', color:'#7ea795', ink:'#ffffff', items:18.37, units:13.03, amount:18.13},
+    {name:'50–100 元', color:'#558672', ink:'#ffffff', items:7.84, units:5.94, amount:14.86},
+    {name:'100 元以上', color:'#2f6f5e', ink:'#ffffff', items:5.26, units:3.60, amount:23.77}
+  ];
+  var rows = [
+    {id:'items', label:'商品数口径', sub:'19.98 元 · n=893', key:'items'},
+    {id:'units', label:'付款件数加权', sub:'16.80 元 · n=718 · 下界', key:'units'},
+    {id:'amount', label:'金额加权', sub:'37.38 元 · n=718 · 下界', key:'amount'}
+  ];
+  var rowsEl = document.getElementById('bandRows');
+  var legendEl = document.getElementById('bandLegend');
+  var readout = document.getElementById('bandReadout');
+  var html = '';
+  rows.forEach(function(r){
+    html += '<div class="band-row"><div class="rl"><b>' + r.label + '</b><span>' + r.sub + '</span></div><div class="stack">';
+    bands.forEach(function(b, i){
+      var w = b[r.key];
+      var txt = w >= 8 ? w.toFixed(1) + '%' : '';
+      html += '<div class="seg" data-band="' + i + '" style="width:' + w + '%;background:' + b.color + ';color:' + b.ink + '" title="' + b.name + ' · ' + r.label + ' ' + w + '%">' + txt + '</div>';
+    });
+    html += '</div></div>';
+  });
+  rowsEl.innerHTML = html;
+  var lhtml = '';
+  bands.forEach(function(b, i){
+    lhtml += '<button type="button" data-band="' + i + '"><i style="background:' + b.color + '"></i>' + b.name + '</button>';
+  });
+  legendEl.innerHTML = lhtml;
+  function showBand(idx){
+    var b = bands[idx];
+    if(!b) return;
+    document.querySelectorAll('.seg').forEach(function(s){
+      s.classList.toggle('dim', String(idx) !== s.getAttribute('data-band') && idx !== -1);
+    });
+    readout.innerHTML = '<b>' + b.name + '</b><span>占商品数 ' + b.items.toFixed(2) + '%　·　占付款件数下界 ' + b.units.toFixed(2) + '%　·　占金额下界 ' + b.amount.toFixed(2) + '%</span>';
+  }
+  function clearBand(){
+    document.querySelectorAll('.seg').forEach(function(s){ s.classList.remove('dim'); });
+    readout.textContent = '悬停或点选任意价格带，查看它在三种口径里的占比。';
+  }
+  document.querySelectorAll('.seg, .band-legend button').forEach(function(el){
+    var idx = Number(el.getAttribute('data-band'));
+    el.addEventListener('mouseenter', function(){ showBand(idx); });
+    el.addEventListener('mouseleave', clearBand);
+    el.addEventListener('click', function(){ showBand(idx); });
+  });
+
+  // 3D wave chart
+  var waves = [
+    {label:'12-14', price:17.60, ad:38.9, items:364, c:['#2f6f5e','#275d50','#1f4c41','#79a99a']},
+    {label:'12-15 11:42', price:15.80, ad:47.3, items:347, c:['#4c8a77','#3f7564','#346155','#9ac0b2']},
+    {label:'12-15 12:23', price:15.70, ad:50.3, items:342, c:['#6f9f8d','#5d8878','#4d7365','#b1cdc1']},
+    {label:'12-17 15:31', price:20.80, ad:66.9, items:327, c:['#c97b3f','#ae6833','#92572b','#e3b48c']}
+  ];
+  var metrics = {
+    price: {max:21, fmt:function(v){ return v.toFixed(2); }, unit:'元'},
+    ad: {max:70, fmt:function(v){ return v.toFixed(1) + '%'; }, unit:''},
+    items: {max:380, fmt:function(v){ return String(v); }, unit:'个'}
+  };
+  var currentMetric = 'price';
+  var barsEl = document.getElementById('bars');
+  var scene = document.getElementById('scene');
+  var stage = document.getElementById('stage');
+  function fitScene(){
+    var s = Math.min(1, Math.max(0.5, (stage.clientWidth - 16) / 500));
+    stage.style.setProperty('--sc', s.toFixed(3));
+  }
+  function renderBars(){
+    var m = metrics[currentMetric];
+    var html = '';
+    var xs = [-215, -72, 72, 215];
+    waves.forEach(function(w, i){
+      var val = w[currentMetric];
+      var h = Math.max(34, Math.round(val / m.max * 228));
+      var wd = 80, dp = 56;
+      var x = xs[i] - wd / 2;
+      var y = 118 - h;
+      html += '<div class="bar" style="--w:' + wd + 'px;--h:' + h + 'px;--d:' + dp + 'px;--c1:' + w.c[0] + ';--c2:' + w.c[1] + ';--c3:' + w.c[2] + ';--c4:' + w.c[3] + ';transform:translate3d(' + x + 'px,' + y + 'px,0)">'
+        + '<div class="face front"></div>'
+        + '<div class="face back"></div>'
+        + '<div class="face right"></div>'
+        + '<div class="face left"></div>'
+        + '<div class="face top"></div>'
+        + '</div>';
+    });
+    barsEl.innerHTML = html;
+    var wvs = document.querySelectorAll('#waveLabels .wv');
+    waves.forEach(function(w, i){ if (wvs[i]) { wvs[i].textContent = m.fmt(w[currentMetric]) + (m.unit ? ' ' + m.unit : ''); } });
+  }
+  fitScene();
+  renderBars();
+  window.addEventListener('resize', fitScene);
+  document.querySelectorAll('#metricTabs button').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      document.querySelectorAll('#metricTabs button').forEach(function(b){ b.classList.remove('active'); });
+      btn.classList.add('active');
+      currentMetric = btn.getAttribute('data-metric');
+      renderBars();
+    });
+  });
+  var ry = -27, dragging = false, sx = 0, sy = 0;
+  function setRy(v){ ry = v; scene.style.setProperty('--ry', ry.toFixed(1) + 'deg'); }
+  setRy(ry);
+  stage.addEventListener('pointerdown', function(e){
+    dragging = true; sx = e.clientX; sy = e.clientY;
+    if(stage.setPointerCapture){ try{ stage.setPointerCapture(e.pointerId); }catch(err){} }
+    e.preventDefault();
+  });
+  window.addEventListener('pointermove', function(e){
+    if(!dragging) return;
+    var dx = e.clientX - sx;
+    setRy(ry + dx * 0.45);
+    sx = e.clientX; sy = e.clientY;
+  });
+  window.addEventListener('pointerup', function(){ dragging = false; });
+  window.addEventListener('pointercancel', function(){ dragging = false; });
+})();
+</script>
+</body>
+</html>
