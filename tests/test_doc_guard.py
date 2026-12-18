@@ -32,7 +32,7 @@ def test_repo_docs_have_no_count_list_mismatch():
 
 
 def test_readme_2_7_scope_sentence_matches_table():
-    """评审发现 2.7 结尾写 20.61 / 4.39，与表里的 20.10 / 4.34 矛盾。"""
+    """回归：2.7 结尾曾写 20.61 / 4.39，与表里的 20.10 / 4.34 矛盾。"""
     readme = open(os.path.join(ROOT, "README.md"), encoding="utf-8").read()
     assert "价格中枢从 19.98 变到 20.10，每 100ml 中位从 4.50 变到 4.34" in readme
     for bad in ["20.61", "4.39"]:
