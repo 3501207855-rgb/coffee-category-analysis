@@ -536,14 +536,14 @@ footer{margin-top:54px;border-top:1px solid var(--line);padding:24px 0 40px;colo
 
   <section id="reproduce" class="block">
     <div class="section-head"><span class="sec-num">05 / REPRODUCE</span><h2>每个数字都能被追问到源头</h2></div>
-    <p class="section-sub">一条命令重跑 19 步分析流水线与全部测试：从原始 CSV 重建 processed 与 output，再校验 README / SUMMARY 的 475 项关键数字与自动表格是否最新。</p>
+    <p class="section-sub">一条命令重跑 19 步分析流水线与全部测试：从原始 CSV 重建 processed 与 output，再校验 README / SUMMARY 的 481 项关键数字与自动表格是否最新。</p>
     <div class="repro-grid reveal">
       <div class="cmd-card">
         <div class="ch">TERMINAL · FROM REPO ROOT</div>
         <code><i>$</i> python run_pipeline.py
 <i>$</i> python src/verify_readme.py
 <i>$</i> python -m pytest tests/ -q</code>
-        <p style="margin:14px 0 0;font-size:12px;color:#a9c2b6;line-height:1.65">verify_readme：475 项 · 0 不一致　｜　pytest：101 passed · 0 skipped　｜　数据截止 2026-12-14 16:35:14</p>
+        <p style="margin:14px 0 0;font-size:12px;color:#a9c2b6;line-height:1.65">verify_readme：481 项 · 0 不一致　｜　pytest：101 passed · 0 skipped　｜　数据截止 2026-12-14 16:35:14</p>
       </div>
       <div>
         <div class="repro-list">
