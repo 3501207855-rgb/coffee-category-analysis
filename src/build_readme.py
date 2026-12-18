@@ -351,9 +351,16 @@ def block_multiday_pairs():
     return md_table(d[cols])
 
 
+def block_multiday_shift_support():
+    """F 组构成对照：匹配 / 新换入商品价格中位、广告位口径与重加权结果。"""
+    d = _read("mc_multiday_shift_support.csv")
+    return md_table(d[["对照", "指标", "数值", "单位", "口径"]])
+
+
 BLOCKS = {
     "multiday_waves": block_multiday_waves,
     "multiday_pairs": block_multiday_pairs,
+    "multiday_shift_support": block_multiday_shift_support,
     "scale": block_scale,
     "core": block_core,
     "priceband": block_priceband,

@@ -127,7 +127,7 @@ def test_h7_rebuild_function_is_reusable():
 def test_drift_caliber_uses_one_metric_for_all_comparable_rows():
     """可比的行必须用同一个度量公式，否则比大小没有意义。"""
     d = _read_tab("mc_drift_caliber.csv")
-    comparable = d[d["口径"].str.startswith(("S1", "S2", "C "))]
+    comparable = d[d["口径"].str.startswith(("S1", "S2", "D "))]
     metrics = set(comparable["度量口径"])
     assert len(metrics) == 1, "可比的行用了不同度量：%s" % metrics
     assert "两点相对变化" in list(metrics)[0]
@@ -146,15 +146,23 @@ def test_drift_caliber_old_caliber_row_is_marked_incomparable():
 def test_drift_caliber_uses_the_same_twelve_words():
     """跨天与同日的行必须用同一批 12 个词，否则量级不可比。"""
     d = _read_tab("mc_drift_caliber.csv")
-    rows = d[d["口径"].str.startswith(("S1b", "S2", "C "))]
+    rows = d[d["口径"].str.startswith(("S1b", "S2", "D "))]
     assert set(rows["词数"]) == {12}
+
+
+def test_drift_caliber_crossday_row_is_named_d():
+    """跨天行必须叫 D（与 3.8 / 3.9 的 D 组同名），不能占用缺批次的 C。"""
+    d = _read_tab("mc_drift_caliber.csv")
+    names = [str(x) for x in d["口径"]]
+    assert any(x.startswith("D 跨天") for x in names)
+    assert not any(x.startswith("C 跨天") for x in names)
 
 
 def test_crossday_drift_is_larger_than_same_day_drift():
     """本轮的核心发现：同口径下跨天漂移约为同日的 2-3 倍。"""
     d = _read_tab("mc_drift_caliber.csv").set_index("口径")
     s1b = float(d.loc[[i for i in d.index if i.startswith("S1b")][0], "漂移绝对值中位%"])
-    cross = float(d.loc[[i for i in d.index if i.startswith("C ")][0], "漂移绝对值中位%"])
+    cross = float(d.loc[[i for i in d.index if i.startswith("D ")][0], "漂移绝对值中位%"])
     assert cross > s1b, "跨天漂移应大于同日漂移"
     ratio = cross / s1b
     assert 1.5 < ratio < 5.0, "比值 %.2f 与文档写的 2-3 倍不符" % ratio

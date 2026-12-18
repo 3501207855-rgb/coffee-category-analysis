@@ -21,7 +21,11 @@
    - F = 12-15 11:42 vs 12-17 15:31（跨天约 52 小时）
    - G = 12-15 12:23 vs 12-17 15:31（跨天约 51 小时）
    - H = 12-14 16:33 vs 12-15 12:23（跨天近 20 小时）
-3) 逐词价格中位与复现率直接复用 analyze_effect_separation.compare()，
+3) F 组构成对照 mc_multiday_shift_support.csv：匹配 / 新换入商品各自的观测行
+   价格中位、广告位占比的行口径与唯一商品口径、把 12-17 广告行占比按
+   12-15 水平重加权后的整体加权中位。只用来看「换血 vs 广告位」的量级方向，
+   不是正式的贡献分解模型。
+4) 逐词价格中位与复现率直接复用 analyze_effect_separation.compare()，
    保证与 3.8 的 A/D 组数字一字不差；匹配商品价格变化复用
    analyze_crossday.item_price() 的商品层中位数口径。
 
@@ -160,6 +164,72 @@ def pair_rows(obs, platform, pairs, platform_name):
     return pd.DataFrame(rows)
 
 
+def weighted_median(values, weights):
+    """加权中位：按值升序排列后，累计权重首次达到总权重 50% 的那个值。"""
+    d = pd.DataFrame({"v": values, "w": weights}).sort_values("v")
+    cw = d["w"].cumsum() / d["w"].sum()
+    return float(d.loc[cw >= 0.5, "v"].iloc[0])
+
+
+def shift_support_rows(obs):
+    """F 组（12-15 11:42 → 12-17 15:31）的构成对照：换入商品与广告位占比。
+
+    用来回答「12-17 的中位价抬升是不是同一批商品在普遍调价」：
+    - 匹配商品与新换入商品各自的观测行价格中位；
+    - 广告位占比的观测行口径与唯一商品口径；
+    - 把 12-17 的广告行占比按 12-15 的水平重加权后，整体加权中位还能降多少。
+    这是观测行口径的构成对照，不是正式的贡献分解模型。
+    """
+    f15 = "mc_taobao_20261215_cron01.csv"
+    f17 = "mc_taobao_20261217_cron01.csv"
+    a = obs[(obs["platform"] == "taobao") & (obs["wave"] == f15)].copy()
+    b = obs[(obs["platform"] == "taobao") & (obs["wave"] == f17)].copy()
+    if not len(a) or not len(b):
+        return pd.DataFrame(columns=["对照", "指标", "数值", "单位", "口径"])
+    matched = set(b["item_id"]) & set(a["item_id"])
+    new = set(b["item_id"]) - set(a["item_id"])
+    rb = b[b["item_id"].isin(matched)]
+    rn = b[b["item_id"].isin(new)]
+    ad_a = pd.to_numeric(a["is_ad"], errors="coerce").fillna(0)
+    ad_b = pd.to_numeric(b["is_ad"], errors="coerce").fillna(0)
+    share_a = float(ad_a.mean())
+    share_b = float(ad_b.mean())
+    # 把 12-17 的广告行占比调整到 12-15 的水平，组内价格分布不变
+    w = pd.Series(1.0, index=b.index)
+    if share_b > 0 and share_b < 1:
+        w[ad_b == 1] = share_a / share_b
+        w[ad_b == 0] = (1 - share_a) / (1 - share_b)
+    reweighted = weighted_median(b["price"].to_numpy(), w.to_numpy())
+    ad_item = b.groupby("item_id")["is_ad"].apply(
+        lambda s: (pd.to_numeric(s, errors="coerce").fillna(0) > 0).any())
+    rows = [
+        ("12-17 匹配商品观测行数", len(rb), "行",
+         "12-17 观测行里 item_id 出现在 12-15 11:42 批次的"),
+        ("12-17 匹配商品行价格中位", round(float(rb["price"].median()), 2), "元",
+         "上一行这些观测行的 price 中位"),
+        ("12-17 新换入商品数", len(new), "个",
+         "12-17 唯一商品 − 12-15 11:42 唯一商品"),
+        ("12-17 新换入商品观测行数", len(rn), "行",
+         "12-17 观测行里 item_id 未出现在 12-15 11:42 批次的"),
+        ("12-17 新换入商品行价格中位", round(float(rn["price"].median()), 2), "元",
+         "上一行这些观测行的 price 中位"),
+        ("12-17 广告位行占比", round(share_b * 100, 1), "%",
+         "%d/%d 行" % (int((ad_b == 1).sum()), len(b))),
+        ("12-17 广告位唯一商品占比", round(float(ad_item.mean()) * 100, 1), "%",
+         "%d/%d 个商品（任一行为广告即算）" % (int(ad_item.sum()), len(ad_item))),
+        ("12-15 广告位行占比", round(share_a * 100, 1), "%",
+         "%d/%d 行" % (int((ad_a == 1).sum()), len(a))),
+        ("12-17 观测行价格中位", round(float(b["price"].median()), 2), "元",
+         "%d 行" % len(b)),
+        ("12-17 重加权后价格加权中位", round(reweighted, 2), "元",
+         "把 12-17 的广告行占比按 12-15 的水平重加权（组内分布不变；加权中位=累计权重≥50% 的首个价格）"),
+        ("12-15 观测行价格中位", round(float(a["price"].median()), 2), "元",
+         "%d 行" % len(a)),
+    ]
+    return pd.DataFrame([{"对照": "F", "指标": k, "数值": v, "单位": u, "口径": note}
+                         for k, v, u, note in rows])
+
+
 def main():
     os.makedirs(TAB, exist_ok=True)
     obs = ac.load_days()
@@ -169,10 +239,14 @@ def main():
         pair_rows(obs, "jd", JD_PAIRS, "京东"),
     ], ignore_index=True)
 
+    support = shift_support_rows(obs)
+
     waves.to_csv(os.path.join(TAB, "mc_multiday_waves.csv"), index=False,
                  encoding="utf-8-sig", lineterminator="\n")
     pairs.to_csv(os.path.join(TAB, "mc_multiday_pairs.csv"), index=False,
                  encoding="utf-8-sig", lineterminator="\n")
+    support.to_csv(os.path.join(TAB, "mc_multiday_shift_support.csv"), index=False,
+                   encoding="utf-8-sig", lineterminator="\n")
 
     print("== 固定面板波次概览 ==")
     print(waves.to_string(index=False))
@@ -183,6 +257,9 @@ def main():
             "复现率（前侧为基数）", "复现率（后侧为基数）",
             "匹配商品相对变化绝对值中位%"]
     print(pairs[show].to_string(index=False))
+    print()
+    print("== F 组构成对照（12-15 11:42 → 12-17 15:31，观测行口径）==")
+    print(support[["指标", "数值", "单位"]].to_string(index=False))
     return 0
 
 
