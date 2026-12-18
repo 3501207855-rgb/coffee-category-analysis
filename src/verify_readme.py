@@ -93,11 +93,14 @@ def main():
 
     pre_b = [s for s in starts if s[1] <= cutoff_ts]
     post_b = [s for s in starts if s[1] > cutoff_ts]
+    post_dates = sorted(set(s[1].date() for s in post_b))
     post_slot_n = _count_slots(post_b)
     chk("批次联动", "截止前批次数", len(pre_b), 15, 0)
-    chk("批次联动", "截止后批次数", len(post_b), 3, 0)
-    chk("批次联动", "截止后时段数", post_slot_n, 2, 0)
-    chk("批次联动", "截止后日期数", len(set(s[1].date() for s in post_b)), 1, 0)
+    chk("批次联动", "截止后批次数", len(post_b), 5, 0)
+    chk("批次联动", "截止后时段数", post_slot_n, 3, 0)
+    chk("批次联动", "截止后日期数", len(post_dates), 2, 0)
+    chk("批次联动", "覆盖采样天数（含基线）",
+        len(set(s[1].date() for s in starts)), 3, 0)
     chk("批次联动", "基线批次集合与 _batches.csv 前段一致",
         1 if set(obs["wave"].unique()) == set(s[0] for s in pre_b) else 0, 1, 0)
 
@@ -458,6 +461,41 @@ def main():
         chk("分离对照", "%s 组无数字（不臆造）" % gid,
             1 if pd.isna(sep.loc[gid, "逐词价格中位漂移绝对值中位%"]) else 0, 1)
 
+    # ---------------- 三天固定 12 词面板（12-17 新批次，见 3.9） ----------------
+    mp = read(os.path.join(tab, "mc_multiday_pairs.csv")).set_index("组别")
+    mw = read(os.path.join(tab, "mc_multiday_waves.csv"))
+    chk("跨天面板", "两两对照组数", len(mp), 7, 0)
+    chk("跨天面板", "淘宝对照组数", int((mp["平台"] == "淘宝").sum()), 6, 0)
+    for gid in ["A", "D", "E", "F", "G", "H", "JD"]:
+        chk("跨天面板", "存在组 %s" % gid, 1 if gid in mp.index else 0, 1)
+    for gid in ["A", "D"]:
+        chk("跨天面板", "%s 组漂移与分离表一致" % gid,
+            1 if abs(float(mp.loc[gid, "逐词价格中位漂移绝对值中位%"]) -
+                     float(sep.loc[gid, "逐词价格中位漂移绝对值中位%"])) < 1e-9 else 0, 1)
+    for gid, want in [("H", 8.14), ("E", 35.25), ("F", 55.37), ("G", 53.82), ("JD", 12.47)]:
+        chk("跨天面板", "%s 组逐词中位漂移绝对值中位%%" % gid,
+            float(mp.loc[gid, "逐词价格中位漂移绝对值中位%"]), want, 0.01)
+    for gid, v1, v2 in [("E", 28.6, 31.8), ("F", 29.7, 31.5), ("G", 30.4, 31.8),
+                        ("JD", 59.2, 58.2)]:
+        chk("跨天面板", "%s 组复现率前侧" % gid, float(mp.loc[gid, "复现率（前侧为基数）"]), v1, TOL)
+        chk("跨天面板", "%s 组复现率后侧" % gid, float(mp.loc[gid, "复现率（后侧为基数）"]), v2, TOL)
+    chk("跨天面板", "F 组词数", int(mp.loc["F", "词数"]), 12, 0)
+    chk("跨天面板", "E 组时刻差小时", float(mp.loc["E", "时刻差小时"]), 1.0, 0.05)
+    chk("跨天面板", "F 组匹配商品数", int(mp.loc["F", "两批都出现的商品数"]), 103, 0)
+    chk("跨天面板", "F 组匹配商品相对变化绝对值中位%",
+        float(mp.loc["F", "匹配商品相对变化绝对值中位%"]), 0.0, 0.001)
+    chk("跨天面板", "E 组逐词中位漂移中位%",
+        float(mp.loc["E", "逐词价格中位漂移中位%"]), 34.55, 0.01)
+    chk("跨天面板", "G 组逐词中位漂移中位%",
+        float(mp.loc["G", "逐词价格中位漂移中位%"]), 53.82, 0.01)
+    chk("跨天面板", "JD 组词数", int(mp.loc["JD", "词数"]), 6, 0)
+    chk("跨天面板", "京东组漂移中位%",
+        float(mp.loc["JD", "逐词价格中位漂移中位%"]), -12.47, 0.01)
+    tw17 = mw[(mw["平台"] == "淘宝") & (mw["标签"] == "12-17 15:31")]
+    chk("跨天面板", "12-17 淘宝唯一商品数", int(tw17["唯一商品数"].iloc[0]), 327, 0)
+    chk("跨天面板", "12-17 淘宝广告位占比%", float(tw17["广告位占比%"].iloc[0]), 66.9, TOL)
+    chk("跨天面板", "12-17 淘宝品类内价格中位", float(tw17["品类内价格中位"].iloc[0]), 20.9, 0.02)
+
     # ---------------- 规格归一（评审 P7） ----------------
     sp = read(os.path.join(tab, "mc_crossday_spec_normalized.csv"))
     spec_rows = sp[sp["口径"].astype(str).str.contains("规格归一")]
@@ -484,12 +522,12 @@ def main():
                    "0.1197", "99.22", "2.63", "2026-12-14 15:31",
                    "10.76", "1.88", "81.25", "97.09", "65%", "6.7%", "20.10",
                    "16.80", "37.38", "28.22", "未通过FDR", "57.4%", "60.2%",
-                   "已完成 1 次复检", "不构成独立预注册",
+                   "已覆盖 3 个采样日", "不构成独立预注册",
                    "计算可复现，采集不可复现", "供给侧"]:
         CHECKS.append(("文档引用", "README 含 [%s]" % needle, 1 if needle in text else 0, 1,
                        needle in text))
     for needle in ["4367", "914", "19.98", "4.50", "99.22", "10.76", "1.88", "81.25",
-                   "16.80", "37.38", "已完成 1 次跨天复检"]:
+                   "16.80", "37.38", "跨天复检已覆盖 3 个采样日"]:
         CHECKS.append(("文档引用", "SUMMARY 含 [%s]" % needle, 1 if needle in summary_text else 0, 1,
                        needle in summary_text))
     qa_path = os.path.join(ROOT, "docs", "INTERVIEW_QA.md")
@@ -497,7 +535,7 @@ def main():
     for needle in ["10.76", "1.88", "81.25", "97.09", "65%", "13.3%", "20.10",
                    "4 项基本一致 / 5 项小幅变化 / 5 项中等变化 / 4 项明显变化",
                    "供给分布不是需求分布", "方法闭环、没有业务闭环",
-                   "已完成 1 次复检", "不构成独立预注册"]:
+                   "已覆盖 3 个采样日", "不构成独立预注册"]:
         CHECKS.append(("文档引用", "面试问答含 [%s]" % needle, 1 if needle in qa_text else 0, 1,
                        needle in qa_text))
     rp_path = os.path.join(ROOT, "docs", "RESUME_BULLETS.md")
@@ -519,14 +557,21 @@ def main():
 
     # ---------------- 批次数 / 时段数说法必须与 _batches.csv 一致（评审 Q2） ----------------
     cn = {1: "一", 2: "两", 3: "三", 4: "四", 5: "五"}
-    post_phrase = "2026-12-15 %s个批次" % cn[len(post_b)]
-    slot_phrase = "12-15 %s个时段" % cn[post_slot_n]
+    date_phrases, slot_phrases = [], []
+    for dd in post_dates:
+        seq_d = [s for s in post_b if s[1].date() == dd]
+        ymd = dd.strftime("%Y-%m-%d")
+        md = dd.strftime("%m-%d")
+        date_phrases.append((ymd, "%s %s个批次" % (ymd, cn[len(seq_d)])))
+        slot_phrases.append((md, "%s %s个时段" % (md, cn[_count_slots(seq_d)])))
     for label__, body__ in [("README", text), ("SUMMARY", summary_text)]:
-        CHECKS.append(("批次联动", "%s 截止后批次数与数据一致 [%s]" % (label__, post_phrase),
-                       1 if post_phrase in body__ else 0, 1, post_phrase in body__))
+        for ymd, ph in date_phrases:
+            CHECKS.append(("批次联动", "%s 批次数与数据一致 [%s]" % (label__, ph),
+                           1 if ph in body__ else 0, 1, ph in body__))
     for label__, body__ in [("README", text), ("SUMMARY", summary_text), ("面试问答", qa_text)]:
-        CHECKS.append(("批次联动", "%s 时段数与数据一致 [%s]" % (label__, slot_phrase),
-                       1 if slot_phrase in body__ else 0, 1, slot_phrase in body__))
+        for md, ph in slot_phrases:
+            CHECKS.append(("批次联动", "%s 时段数与数据一致 [%s]" % (label__, ph),
+                           1 if ph in body__ else 0, 1, ph in body__))
     missing_in_readme = [s[0] for s in starts if ("`%s`" % s[0]) not in text]
     CHECKS.append(("批次联动", "README 2.1 清单覆盖 _batches.csv 全部批次",
                    1 if not missing_in_readme else 0, 1, not missing_in_readme))
@@ -589,6 +634,14 @@ def main():
                        1 if needle in text else 0, 1, needle in text))
     for needle in ["91.4%", "92.7%", "不等于价格或结论失效"]:
         CHECKS.append(("跨天文档", "SUMMARY 含复现率衰减 [%s]" % needle,
+                       1 if needle in summary_text else 0, 1, needle in summary_text))
+    for needle in ["3.9 三天固定 12 词面板", "35.25", "55.37", "53.82", "66.9%",
+                   "0.00%", "1.0 小时", "−12.47%", "京东同源", "12-17 一个时段"]:
+        CHECKS.append(("跨天文档", "README 含三天面板 [%s]" % needle,
+                       1 if needle in text else 0, 1, needle in text))
+    for needle in ["三天固定 12 词面板", "35.25", "55.37", "29.7%–31.8%", "66.9%",
+                   "0.00%", "−12.47%", "12-17 一个时段"]:
+        CHECKS.append(("跨天文档", "SUMMARY 含三天面板 [%s]" % needle,
                        1 if needle in summary_text else 0, 1, needle in summary_text))
 
     # ---------------- 小节编号必须与文档顺序一致（避免「见 3.5」指错） ----------------
@@ -653,6 +706,10 @@ def main():
         (r"1332\s*个商品", "1332 个商品（当前为 %d 个）" % len(sku)),
         (r"每天\s*1\s*个时段", "每天 1 个时段（12-15 已不止一个时段）"),
         (r"两个\s*12-15\s*批次", "两个 12-15 批次（12-15 已有三个批次）"),
+        (r"已完成\s*1\s*次复检", "已完成 1 次复检（已覆盖 3 个采样日）"),
+        (r"已完成\s*1\s*次跨天复检", "已完成 1 次跨天复检（已覆盖 3 个采样日）"),
+        (r"2\s*天\s*×\s*12\s*词", "2 天 × 12 词（现为 3 天 × 12 词）"),
+        (r"待 15:30 批次采集", "待 15:30 批次采集（12-15 15:30 缺批次）"),
         (r"预注册", "预注册（应改为「事先写在脚本里的假设 / 事后假设检验」）"),
     ]
     # 「正当提及」白名单：这些行里的旧数字不是陈旧口径，不该拦。

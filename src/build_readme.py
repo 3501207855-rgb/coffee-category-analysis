@@ -330,7 +330,30 @@ def block_h7_robustness():
     return md_table(d[cols])
 
 
+def block_multiday_waves():
+    """三天固定 12 词面板：各波次的行数、商品数、价格中位与广告位占比。"""
+    d = _read("mc_multiday_waves.csv")
+    cols = ["平台", "标签", "首条时间", "末条时间", "观测行数", "唯一商品数",
+            "品类内商品数", "价格中位", "品类内价格中位", "广告位占比%", "批次文件"]
+    return md_table(d[cols])
+
+
+def block_multiday_pairs():
+    """三天固定 12 词面板：淘宝 6 对 + 京东 1 对的两两对照。"""
+    d = _read("mc_multiday_pairs.csv")
+    cols = ["组别", "平台", "前侧", "后侧", "相隔小时", "时刻差小时", "同天", "词数",
+            "逐词价格中位漂移绝对值中位%", "逐词价格中位漂移中位%",
+            "逐词价格中位漂移绝对值最大%", "漂移>5%的词数",
+            "前侧唯一商品数", "后侧唯一商品数", "两批都出现的商品数",
+            "复现率（前侧为基数）", "复现率（后侧为基数）",
+            "匹配商品价格变过占比%", "匹配商品相对变化绝对值中位%",
+            "匹配商品变化>30%的数量"]
+    return md_table(d[cols])
+
+
 BLOCKS = {
+    "multiday_waves": block_multiday_waves,
+    "multiday_pairs": block_multiday_pairs,
     "scale": block_scale,
     "core": block_core,
     "priceband": block_priceband,

@@ -40,6 +40,7 @@ STEPS = [
     ("指标", "analyze_segments.py", "子市场分段、关键词分层、假设族 + BH-FDR"),
     ("跨天", "analyze_crossday.py", "跨天复检（独立模块，不受 DATA_CUTOFF 约束）"),
     ("跨天", "analyze_effect_separation.py", "天效应 / 时刻效应四组分离对照"),
+    ("跨天", "analyze_multiday.py", "三天固定 12 词面板两两对照（12-14/12-15/12-17）"),
     ("跨天", "analyze_h7_robustness.py", "H7 留一法稳健性（逐折重建整条口径）"),
     ("跨天", "analyze_drift_caliber.py", "同日与跨天的同口径漂移对照"),
     ("准确率", "sample_parse_accuracy.py", "解析准确率抽样（固定面板）"),
