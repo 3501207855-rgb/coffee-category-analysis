@@ -159,14 +159,14 @@ def main():
     post_b = [s for s in starts if s[1] > cutoff_ts]
     post_dates = sorted(set(s[1].date() for s in post_b))
     post_slot_n = _count_slots(post_b)
-    # 2026-12-18 16:08 延长窗口开始前手动补采了两个批次（淘宝 12 词 + 京东 6 词）：
-    # 截止后批次 5 → 7、时段 3 → 4、日期 2 → 3、覆盖采样天数 3 → 4
+    # 2026-12-18 16:08（延长窗口前）与 2026-12-19 15:39（窗口第 1 天，15:00 定时任务未触发后人工补跑）
+    # 各补采两个批次（淘宝 12 词 + 京东 6 词）：截止后批次 5 → 9、时段 3 → 5、日期 2 → 4、覆盖采样天数 3 → 5
     chk("批次联动", "截止前批次数", len(pre_b), 15, 0)
-    chk("批次联动", "截止后批次数", len(post_b), 7, 0)
-    chk("批次联动", "截止后时段数", post_slot_n, 4, 0)
-    chk("批次联动", "截止后日期数", len(post_dates), 3, 0)
+    chk("批次联动", "截止后批次数", len(post_b), 9, 0)
+    chk("批次联动", "截止后时段数", post_slot_n, 5, 0)
+    chk("批次联动", "截止后日期数", len(post_dates), 4, 0)
     chk("批次联动", "覆盖采样天数（含基线）",
-        len(set(s[1].date() for s in starts)), 4, 0)
+        len(set(s[1].date() for s in starts)), 5, 0)
     chk("批次联动", "基线批次集合与 _batches.csv 前段一致",
         1 if set(obs["wave"].unique()) == set(s[0] for s in pre_b) else 0, 1, 0)
 
