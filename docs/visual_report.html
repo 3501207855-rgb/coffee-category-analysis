@@ -134,7 +134,7 @@ h2{font-family:var(--serif);font-weight:400;font-size:clamp(25px,3vw,34px);line-
 .bar .right{background:var(--c2)}
 .bar .left{background:var(--c3)}
 .bar .top{background:var(--c4)}
-.wave-labels{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:2px 8px 0;position:relative;z-index:2}
+.wave-labels{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;padding:2px 8px 0;position:relative;z-index:2}
 .wave-labels div{text-align:center;font-size:11.5px;color:var(--muted);line-height:1.35}
 .wave-labels .wv{display:block;font-family:var(--mono);font-size:14px;font-weight:600;color:var(--ink);letter-spacing:-.01em;line-height:1.4;margin-bottom:1px}
 .wave-labels b{display:block;font-family:var(--mono);font-size:11px;color:var(--ink2);font-weight:500}
@@ -288,7 +288,7 @@ footer{margin-top:54px;border-top:1px solid var(--line);padding:24px 0 40px;colo
     <div>
       <div class="kicker">淘宝搜索结果页 · 2026.12.14 — 12.17</div>
       <h1>咖啡液的价格结构，<br>以及它<em>在时间上如何失效</em></h1>
-      <p class="lede">把「咖啡液」在淘宝搜索结果页暴露出来的供给结构，拆成可以重算的数字；并且对每个数字标注样本量、可信等级与失效条件。基线来自 2026-12-14 的 64 分钟截面，跨天面板随后跟到 12-17。</p>
+      <p class="lede">把「咖啡液」在淘宝搜索结果页暴露出来的供给结构，拆成可以重算的数字；并且对每个数字标注样本量、可信等级与失效条件。基线来自 2026-12-14 的 64 分钟截面，跨天面板随后跟到 12-22（6 个采样日）。</p>
       <div class="hero-meta">
         <span>4,367 条观测</span>
         <span>1,340 个商品</span>
@@ -303,7 +303,7 @@ footer{margin-top:54px;border-top:1px solid var(--line);padding:24px 0 40px;colo
       <div class="spec-rows">
         <div class="spec-row"><span class="k">形态单位成本 / 每 100ml</span><span class="v">10.76 <i>vs</i> 1.88</span></div>
         <div class="spec-row"><span class="k">12-17 匹配商品 · 逐词中位漂移</span><span class="v">0.00% <i>vs</i> +55.37%</span></div>
-        <div class="spec-row"><span class="k">复现率 · 同日 41 分钟 → 跨 2 天</span><span class="v">91.4% <i>→</i> ~30%</span></div>
+        <div class="spec-row"><span class="k">复现率 · 同日 41 分钟 → 12-17 → 12-18</span><span class="v">91.4% <i>→</i> ~30% <i>→</i> 68.2%</span></div>
         <div class="spec-row"><span class="k">广告位行占比 · 12-15 → 12-17</span><span class="v">47.3% <i>→</i> 66.9%</span></div>
       </div>
     </aside>
@@ -351,7 +351,7 @@ footer{margin-top:54px;border-top:1px solid var(--line);padding:24px 0 40px;colo
 
   <section id="time" class="block">
     <div class="section-head"><span class="sec-num">03 / TIME</span><h2>结论在时间维度上怎么失效，<br>又怎么被拆开</h2></div>
-    <p class="section-sub">固定 12 个搜索词、相同页深与请求间隔，在 12-14 / 12-15 / 12-17 重采。中位价涨了不一定是商家在涨价——可能是搜索结果换了一批更贵的商品，同时广告位占比升高。</p>
+    <p class="section-sub">固定 12 个搜索词、相同页深与请求间隔，在 12-14 / 12-15 / 12-17 / 12-18 / 12-19 / 12-22 重采。中位价涨了不一定是商家在涨价——可能是搜索结果换了一批更贵的商品，同时广告位占比升高。</p>
     <div class="time-grid reveal">
       <div class="stage-card">
         <div class="stage-top">
@@ -372,14 +372,16 @@ footer{margin-top:54px;border-top:1px solid var(--line);padding:24px 0 40px;colo
           <div><span class="wv">17.60 元</span><b>12-14 16:33</b>基线末段</div>
           <div><span class="wv">15.80 元</span><b>12-15 11:42</b>跨 1 天</div>
           <div><span class="wv">15.70 元</span><b>12-15 12:23</b>同日 41 分钟</div>
-          <div><span class="wv">20.80 元</span><b>12-17 15:31</b>跨近 3 天</div>
+          <div><span class="wv">20.80 元</span><b>12-17 15:31</b>促销周期高点</div>
+          <div><span class="wv">16.33 元</span><b>12-18 16:08</b>回落到基线量级</div>
+          <div><span class="wv">16.74 元</span><b>12-19 15:39</b>第 5 个淘宝日</div>
         </div>
       </div>
       <div class="time-side">
         <div class="time-lead">
           <div class="tl-label">12-17 15:31 · 淘宝 12 词 · 580 行 / 327 个唯一商品</div>
           <div class="tl-big">20.80<small>元 · 价格中位</small></div>
-          <p>广告位行占比升到 <b>66.9%</b>（唯一商品口径 65.1%），品类内价格中位 20.90 元。看起来「贵了」。</p>
+          <p>广告位行占比升到 <b>66.9%</b>（唯一商品口径 65.1%），品类内价格中位 20.90 元。看起来「贵了」。<b>而 12-18 / 12-19 又回落到 16.33 / 16.74 元</b>——12-17 是双 12 促销周期尾端的单日高点。</p>
           <div class="time-call"><b>但 103 个匹配商品自身价格中位变化 0.00%</b>：29.1% 变过价（30 个）、13 个跳变 &gt;30%。不是同一批商品在普遍调价。</div>
         </div>
         <div class="time-mini">
@@ -389,7 +391,7 @@ footer{margin-top:54px;border-top:1px solid var(--line);padding:24px 0 40px;colo
       </div>
     </div>
 
-    <div class="subhead"><h3>复现率在缩水</h3><span class="subnote">12 个固定词 · 双向复现率（前侧 / 后侧）</span></div>
+    <div class="subhead"><h3>复现率不是单调缩水：12-17 是个低点</h3><span class="subnote">12 个固定词 · 双向复现率（前侧 / 后侧）</span></div>
     <div class="decay-card reveal">
       <div class="decay-row">
         <div class="dl"><b>同日 · 41 分钟</b>12-15 11:42 → 12:23</div>
@@ -411,7 +413,17 @@ footer{margin-top:54px;border-top:1px solid var(--line);padding:24px 0 40px;colo
         <div class="decay-track"><div class="decay-fill" style="width:28.6%"></div></div>
         <div class="decay-val">28.6% <small>/ 31.8%</small></div>
       </div>
-      <p class="caption"><b>只说明搜索结果集在重排，不等于价格或结论失效。</b> 同日 41 分钟的复现率 91.4%，跨 1 天降到 57.4%，跨 2 天掉到约 30%。</p>
+      <div class="decay-row">
+        <div class="dl"><b>跨 1 天 · 24.6 小时</b>12-17 → 12-18</div>
+        <div class="decay-track"><div class="decay-fill" style="width:68.2%"></div></div>
+        <div class="decay-val">68.2% <small>/ 72.6%</small></div>
+      </div>
+      <div class="decay-row">
+        <div class="dl"><b>跨 1 天 · 23.5 小时</b>12-18 → 12-19</div>
+        <div class="decay-track"><div class="decay-fill" style="width:65.5%"></div></div>
+        <div class="decay-val">65.5% <small>/ 62.2%</small></div>
+      </div>
+      <p class="caption"><b>只说明搜索结果集在重排，不等于价格或结论失效。</b> 同日 41 分钟的复现率 91.4%，跨 1 天 57.4%，12-15 对 12-17 掉到约 30%；但 12-17 往后回到 68.2% / 57.5% / 65.5%——<b>12-17 是双 12 促销周期尾声的一次性换血低点，不是随天数单调衰减</b>。</p>
     </div>
 
     <div class="subhead" style="margin-top:30px"><h3>换血 vs 调价：12-15 11:42 → 12-17 15:31</h3><span class="subnote">观测行口径 · 构成对照，不是正式贡献分解</span></div>
@@ -466,11 +478,15 @@ footer{margin-top:54px;border-top:1px solid var(--line);padding:24px 0 40px;colo
       <div class="trap-stack">
         <div class="trap">
           <h4><i></i>京东同源 6 词没有同步巨变</h4>
-          <p>京东 12-15 11:44 → 12-17 15:33（同为 6 词、pages=2、间隔 12 秒）逐词中位漂移 <b>−12.47%</b>、复现率 <b>59.2% / 58.2%</b>，与淘宝方向、量级都不同。只有 6 个词，仍只作线索，不能泛化。</p>
+          <p>京东 12-15 11:44 → 12-17 15:33（同为 6 词、pages=2、间隔 12 秒）逐词中位漂移 <b>−12.47%</b>、复现率 <b>59.2% / 58.2%</b>；拉长到 12-15 → 12-22（跨 166.3 小时）也只有 <b>19.10%</b>、复现率 <b>61.7% / 63.8%</b>——京东侧全程稳定在 57%–69%，与淘宝 12-17 的 30% 不是一个量级。只有 6 个词，仍只作线索，不能泛化。</p>
         </div>
         <div class="trap">
           <h4><i></i>12-17 的广告位占比升了多少</h4>
           <p>观测行口径 <b>66.9%</b>（388/580 行）；按唯一商品口径 <b>65.1%</b>（213/327）。重加权只能把整体中位从 20.80 拉回 <b>18.90</b>，仍高于 12-15 的 15.80——换血是主要来源，广告位只解释一部分。</p>
+        </div>
+        <div class="trap">
+          <h4><i></i>12-17 是异常点，不是趋势</h4>
+          <p>12-17 → 12-18 的逐词中位漂移是 <b>−26.74%</b>、12-18 → 12-19 只有 <b>−3.46%</b>，价格回到 16.33 / 16.74 元；重合率也从约 30% 回升到 <b>68.2% / 65.5%</b>。所以「跨天涨价 55%」是错误读法，正确读法是「12-17 单日冲高，随后两天回落到基线同量级」。</p>
         </div>
       </div>
     </div>
@@ -521,8 +537,8 @@ footer{margin-top:54px;border-top:1px solid var(--line);padding:24px 0 40px;colo
     <div class="boundaries reveal">
       <div class="b-item"><span class="bn">01</span><div><h4>这不是市场份额，也不是销量排名</h4><p>所有比例只代表「这些搜索词下、这些时间点里、平台展示出来的那部分商品」。价格中枢是供给侧分布，不是成交分布。</p></div></div>
       <div class="b-item"><span class="bn">02</span><div><h4>计算可复现，采集不可复现</h4><p>代码与原始数据都在仓库里，任何人能重跑得到同样的数字；但搜索结果是平台个性化返回的，他人复采很可能拿到不同的商品集合与价格。</p></div></div>
-      <div class="b-item"><span class="bn">03</span><div><h4>基线只覆盖一个 64 分钟窗口</h4><p>2026-12-14 15:31–16:35，15 个批次。12-15 与 12-17 的批次是正式观测，但落在 DATA_CUTOFF 之外，不参与基线数字。</p></div></div>
-      <div class="b-item"><span class="bn">04</span><div><h4>跨天只覆盖 3 个采样日</h4><p>12-15 15:30（cron03）与 12-16 缺批次，B/C 对照组保持「缺批次，尚未采集」。3 天 × 12 词不足以回答「选词 vs 选时」，也不足以宣称「跨天稳定性已验证」。</p></div></div>
+      <div class="b-item"><span class="bn">03</span><div><h4>基线只覆盖一个 64 分钟窗口</h4><p>2026-12-14 15:31–16:35，15 个批次。12-15 起的 10 个批次是正式观测，但落在 DATA_CUTOFF 之外，不参与基线数字。</p></div></div>
+      <div class="b-item"><span class="bn">04</span><div><h4>跨天只覆盖 6 个采样日</h4><p>12-15 15:30（cron03）与 12-16 缺批次，B/C 对照组保持「缺批次，尚未采集」；12-22 淘宝命中登录墙被整平台跳过，当天只有京东 6 词。6 个采样日、5 天 × 12 词仍不足以回答「选词 vs 选时」，也不足以宣称「跨天稳定性已验证」。</p></div></div>
     </div>
     <div class="redlines reveal">
       <span class="rl-label">CANNOT CLAIM</span>
@@ -564,7 +580,7 @@ footer{margin-top:54px;border-top:1px solid var(--line);padding:24px 0 40px;colo
 
 <footer>
   <div class="wrap foot-in">
-    <p><b>一句话定位</b>：这是一个方法闭环、业务上尚未闭环的数据分析 demo——它证明的是数据治理、口径意识与统计素养，不是选品、定价或增长业绩。所有「结论」仅描述该搜索词下被搜索结果暴露的供给结构。<br>数据：2026-12-14 基线 4,367 条观测 / 914 个品类内商品；跨天固定 12 词面板至 2026-12-17；采集窗口延长中。仓库：<a href="https://github.com/3501207855-rgb/coffee-category-analysis" target="_blank" rel="noopener">3501207855-rgb/coffee-category-analysis</a>　·　<a href="../README.md">README</a></p>
+    <p><b>一句话定位</b>：这是一个方法闭环、业务上尚未闭环的数据分析 demo——它证明的是数据治理、口径意识与统计素养，不是选品、定价或增长业绩。所有「结论」仅描述该搜索词下被搜索结果暴露的供给结构。<br>数据：2026-12-14 基线 4,367 条观测 / 914 个品类内商品；跨天固定 12 词面板覆盖 6 个采样日（至 2026-12-22）；采集窗口延长中。仓库：<a href="https://github.com/3501207855-rgb/coffee-category-analysis" target="_blank" rel="noopener">3501207855-rgb/coffee-category-analysis</a>　·　<a href="../README.md">README</a></p>
     <div class="foot-brand">COFFEE LIQUID<br>CATEGORY STUDY<br>2026.12</div>
   </div>
 </footer>
@@ -653,7 +669,9 @@ footer{margin-top:54px;border-top:1px solid var(--line);padding:24px 0 40px;colo
     {label:'12-14', price:17.60, ad:38.9, items:364, c:['#2f6f5e','#275d50','#1f4c41','#79a99a']},
     {label:'12-15 11:42', price:15.80, ad:47.3, items:347, c:['#4c8a77','#3f7564','#346155','#9ac0b2']},
     {label:'12-15 12:23', price:15.70, ad:50.3, items:342, c:['#6f9f8d','#5d8878','#4d7365','#b1cdc1']},
-    {label:'12-17 15:31', price:20.80, ad:66.9, items:327, c:['#c97b3f','#ae6833','#92572b','#e3b48c']}
+    {label:'12-17 15:31', price:20.80, ad:66.9, items:327, c:['#c97b3f','#ae6833','#92572b','#e3b48c']},
+    {label:'12-18 16:08', price:16.33, ad:65.9, items:307, c:['#5f7fa8','#516d92','#445c7c','#a3b8d2']},
+    {label:'12-19 15:39', price:16.74, ad:61.0, items:323, c:['#7a6aa8','#695990','#594c79','#b9aed6']}
   ];
   var metrics = {
     price: {max:21, fmt:function(v){ return v.toFixed(2); }, unit:'元'},
@@ -671,11 +689,11 @@ footer{margin-top:54px;border-top:1px solid var(--line);padding:24px 0 40px;colo
   function renderBars(){
     var m = metrics[currentMetric];
     var html = '';
-    var xs = [-215, -72, 72, 215];
+    var xs = [-229, -138, -46, 46, 138, 229];
     waves.forEach(function(w, i){
       var val = w[currentMetric];
       var h = Math.max(34, Math.round(val / m.max * 228));
-      var wd = 80, dp = 56;
+      var wd = 64, dp = 44;
       var x = xs[i] - wd / 2;
       var y = 118 - h;
       html += '<div class="bar" style="--w:' + wd + 'px;--h:' + h + 'px;--d:' + dp + 'px;--c1:' + w.c[0] + ';--c2:' + w.c[1] + ';--c3:' + w.c[2] + ';--c4:' + w.c[3] + ';transform:translate3d(' + x + 'px,' + y + 'px,0)">'

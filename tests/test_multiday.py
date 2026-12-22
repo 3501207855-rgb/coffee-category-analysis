@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
-"""三天固定 12 词面板（12-14 / 12-15 / 12-17）的单元测试。
+"""多天固定 12 词面板（12-14 / 12-15 / 12-17 / 12-18 / 12-19 / 12-22）的单元测试。
 
-守两类风险：
-  1) 新批次 12-17 没有真正进入分析（数字仍停在 12-15，或者缺批次被静默跳过）；
-  2) 把「逐词中位漂移」读成「同一批商品在涨价」——匹配商品口径必须一起报。
+守三类风险：
+  1) 新批次没有真正进入分析（数字仍停在旧面板，或者缺批次被静默跳过）；
+  2) 面板漏掉某一天 / 某一对（两两对照必须覆盖同平台内全部波次组合）；
+  3) 把「逐词中位漂移」读成「同一批商品在涨价」——匹配商品口径必须一起报。
 """
 import os
 import sys
@@ -17,6 +18,7 @@ import analyze_effect_separation as aes  # noqa: E402
 import analyze_multiday as am  # noqa: E402
 
 TAB = os.path.join(ROOT, "output", "tables")
+RAW = os.path.join(ROOT, "data", "raw_mc")
 
 
 def _read(name):
@@ -25,25 +27,65 @@ def _read(name):
     return pd.read_csv(p, encoding="utf-8-sig")
 
 
-def test_waves_include_1217_batches():
+def test_waves_cover_six_sampling_days():
     w = _read("mc_multiday_waves.csv")
     tb = w[w["平台"] == "淘宝"]
-    assert list(tb["标签"]) == ["12-14 16:33", "12-15 11:42", "12-15 12:23", "12-17 15:31"]
-    row = tb[tb["标签"] == "12-17 15:31"].iloc[0]
+    jd = w[w["平台"] == "京东"]
+    assert list(tb["标签"]) == ["12-14 16:33", "12-15 11:42", "12-15 12:23",
+                                "12-17 15:31", "12-18 16:08", "12-19 15:39"]
+    assert list(jd["标签"]) == ["12-15 11:44", "12-17 15:33", "12-18 16:10",
+                                "12-19 15:41", "12-22 10:03"]
+    assert len(w) == 11
+    assert int(w["采样日"].nunique()) == 6
+
+
+def test_wave_numbers_for_later_days():
+    w = _read("mc_multiday_waves.csv")
+    row = w[(w["平台"] == "淘宝") & (w["标签"] == "12-17 15:31")].iloc[0]
     assert int(row["观测行数"]) == 580
     assert int(row["唯一商品数"]) == 327
     assert abs(float(row["广告位占比%"]) - 66.9) < 0.05
     assert abs(float(row["品类内价格中位"]) - 20.9) < 0.02
-    assert len(w[w["平台"] == "京东"]) == 2
+    row = w[(w["平台"] == "淘宝") & (w["标签"] == "12-18 16:08")].iloc[0]
+    assert int(row["观测行数"]) == 580
+    assert int(row["唯一商品数"]) == 307
+    assert abs(float(row["广告位占比%"]) - 65.9) < 0.05
+    assert abs(float(row["品类内价格中位"]) - 16.33) < 0.02
+    row = w[(w["平台"] == "淘宝") & (w["标签"] == "12-19 15:39")].iloc[0]
+    assert int(row["唯一商品数"]) == 323
+    assert abs(float(row["广告位占比%"]) - 61.0) < 0.05
+    assert abs(float(row["品类内价格中位"]) - 17.74) < 0.02
+    row = w[(w["平台"] == "京东") & (w["标签"] == "12-22 10:03")].iloc[0]
+    assert int(row["观测行数"]) == 360
+    assert int(row["唯一商品数"]) == 116
+    assert abs(float(row["广告位占比%"]) - 21.9) < 0.05
+    assert abs(float(row["品类内价格中位"]) - 39.0) < 0.02
 
 
-def test_pairs_cover_all_six_taobao_pairs_plus_jd():
+def test_pairs_cover_all_combinations():
     p = _read("mc_multiday_pairs.csv").set_index("组别")
-    assert len(p) == 7
-    assert set(p.index) == {"A", "D", "E", "F", "G", "H", "JD"}
-    assert int((p["平台"] == "淘宝").sum()) == 6
-    assert list(p.loc[[i for i in p.index if i != "JD"], "词数"]) == [12] * 6
-    assert int(p.loc["JD", "词数"]) == 6
+    assert len(p) == 25
+    assert int((p["平台"] == "淘宝").sum()) == 15
+    assert int((p["平台"] == "京东").sum()) == 10
+    for gid in ["A", "D", "E", "F", "G", "H", "JD"]:
+        assert gid in p.index, gid
+    # 对照号覆盖同平台内全部波次组合；组别列对锚定组保留字母，其余填对照号
+    ids = set(p["对照号"])
+    for gid in ["TB-%02d" % i for i in range(1, 16)]:
+        assert gid in ids, gid
+    for gid in ["JD-%02d" % i for i in range(1, 11)]:
+        assert gid in ids, gid
+    anchored = {"D": "TB-01", "H": "TB-02", "E": "TB-03", "A": "TB-06",
+                "F": "TB-07", "G": "TB-10", "JD": "JD-01"}
+    for gid, pid in anchored.items():
+        assert p.loc[gid, "对照号"] == pid, gid
+    for gid in ["TB-04", "TB-05", "TB-08", "TB-09", "TB-11", "TB-12",
+                "TB-13", "TB-14", "TB-15"] + ["JD-%02d" % i for i in range(2, 11)]:
+        assert gid in p.index, gid
+    tb_rows = p[p["平台"] == "淘宝"]
+    jd_rows = p[p["平台"] == "京东"]
+    assert list(tb_rows["词数"]) == [12] * 15
+    assert list(jd_rows["词数"]) == [6] * 10
 
 
 def test_anchors_match_effect_separation():
@@ -90,6 +132,48 @@ def test_jd_same_source_panel_moves_much_less():
     assert float(jd["复现率（前侧为基数）"]) > float(p.loc["F", "复现率（前侧为基数）"]) * 1.5
 
 
+def test_reproduction_rate_recovers_after_1217():
+    """12-17 是异常点：之后的重合率回升，且逐词中位漂移转负（价格回落）。"""
+    p = _read("mc_multiday_pairs.csv").set_index("组别")
+    assert abs(float(p.loc["TB-13", "复现率（前侧为基数）"]) - 68.2) < 0.05
+    assert abs(float(p.loc["TB-13", "复现率（后侧为基数）"]) - 72.6) < 0.05
+    assert abs(float(p.loc["TB-14", "复现率（前侧为基数）"]) - 57.5) < 0.05
+    assert abs(float(p.loc["TB-15", "复现率（前侧为基数）"]) - 65.5) < 0.05
+    assert float(p.loc["TB-13", "逐词价格中位漂移中位%"]) < 0
+    assert float(p.loc["TB-14", "逐词价格中位漂移中位%"]) < 0
+    # 与 12-15 的低重合相比，12-17→12-18/12-19 明显回升
+    assert float(p.loc["TB-13", "复现率（前侧为基数）"]) > float(p.loc["F", "复现率（前侧为基数）"]) * 2
+    # 但与 12-14/12-15 的跨天对照相比仍然低
+    assert float(p.loc["TB-05", "复现率（前侧为基数）"]) < 30.0
+
+
+def test_long_gap_pairs_are_calmer_than_1217():
+    p = _read("mc_multiday_pairs.csv").set_index("组别")
+    assert abs(float(p.loc["TB-05", "逐词价格中位漂移绝对值中位%"]) - 21.90) < 0.01
+    assert abs(float(p.loc["TB-04", "逐词价格中位漂移绝对值中位%"]) - 17.05) < 0.01
+    assert abs(float(p.loc["JD-04", "逐词价格中位漂移绝对值中位%"]) - 19.10) < 0.01
+    assert abs(float(p.loc["JD-10", "逐词价格中位漂移绝对值中位%"]) - 9.49) < 0.01
+    # 不涉及 12-17 的淘宝对照，漂移都明显小于 F/G
+    for gid in ["TB-04", "TB-05", "TB-08", "TB-09", "TB-11", "TB-12", "TB-15"]:
+        assert float(p.loc[gid, "逐词价格中位漂移绝对值中位%"]) < 25.0
+
+
+def test_shift_support_blocks_f_n_j():
+    s = _read("mc_multiday_shift_support.csv").set_index("指标")
+    # F 组（12-15 → 12-17）数字不变
+    assert abs(float(s.loc["12-17 匹配商品行价格中位", "数值"]) - 12.80) < 0.02
+    assert abs(float(s.loc["12-17 新换入商品行价格中位", "数值"]) - 25.90) < 0.02
+    assert abs(float(s.loc["12-17 重加权后价格加权中位", "数值"]) - 18.90) < 0.02
+    # N 组（12-14 → 12-19）：整体中位反而略低，结构上仍是换入更贵商品
+    assert abs(float(s.loc["12-19 观测行价格中位", "数值"]) - 16.74) < 0.02
+    assert abs(float(s.loc["12-14 观测行价格中位", "数值"]) - 17.60) < 0.02
+    assert float(s.loc["12-19 观测行价格中位", "数值"]) < float(s.loc["12-14 观测行价格中位", "数值"])
+    assert float(s.loc["12-19 新换入商品行价格中位", "数值"]) > float(s.loc["12-19 匹配商品行价格中位", "数值"])
+    # J 组（京东 12-15 → 12-22）：抬升不是广告位结构造成的
+    assert abs(float(s.loc["JD 12-22 观测行价格中位", "数值"]) - 40.00) < 0.02
+    assert abs(float(s.loc["JD 12-22 重加权后价格加权中位", "数值"]) - 39.90) < 0.02
+
+
 def test_compare_reuses_effect_separation_word_drift():
     obs = am.ac.load_days()
     r = aes.compare(obs, "mc_taobao_20261215_cron01.csv", "mc_taobao_20261217_cron01.csv")
@@ -98,11 +182,28 @@ def test_compare_reuses_effect_separation_word_drift():
     assert abs(float(r["逐词价格中位漂移绝对值中位%"]) - 55.37) < 0.01
 
 
-def test_1217_batches_are_registered_include_1():
-    bt = pd.read_csv(os.path.join(ROOT, "data", "raw_mc", "_batches.csv"), encoding="utf-8-sig")
+def test_new_batches_are_registered_include_1():
+    bt = pd.read_csv(os.path.join(RAW, "_batches.csv"), encoding="utf-8-sig")
     bt = bt.set_index("file")
-    for fn in ["mc_taobao_20261217_cron01.csv", "mc_jd_20261217_cron01.csv"]:
+    kinds = {
+        "mc_taobao_20261217_cron01.csv": "正式批次（定时采集）",
+        "mc_jd_20261217_cron01.csv": "正式批次（定时采集）",
+        "mc_taobao_20261218_cron01.csv": "正式批次",
+        "mc_jd_20261218_cron01.csv": "正式批次",
+        "mc_taobao_20261219_cron01.csv": "正式批次",
+        "mc_jd_20261219_cron01.csv": "正式批次",
+        "mc_jd_20261222_cron01.csv": "正式批次（定时采集）",
+    }
+    for fn, kind in kinds.items():
         assert fn in bt.index, fn
         assert int(bt.loc[fn, "include"]) == 1, fn
-    assert bt.loc["mc_taobao_20261217_cron01.csv", "kind"] == "正式批次（定时采集）"
-    assert bt.loc["mc_jd_20261217_cron01.csv", "kind"] == "正式批次（定时采集）"
+        assert bt.loc[fn, "kind"] == kind, fn
+
+
+def test_1222_taobao_batch_absent_because_login_wall():
+    """12-22 淘宝命中登录墙，按采集纪律整平台跳过：不生成文件、不登记。"""
+    assert not os.path.exists(os.path.join(RAW, "mc_taobao_20261222_cron01.csv"))
+    bt = pd.read_csv(os.path.join(RAW, "_batches.csv"), encoding="utf-8-sig")
+    assert "mc_taobao_20261222_cron01.csv" not in set(bt["file"])
+    # 京东侧照常产出并登记
+    assert os.path.exists(os.path.join(RAW, "mc_jd_20261222_cron01.csv"))
