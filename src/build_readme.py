@@ -339,7 +339,7 @@ def block_multiday_waves():
 
 
 def block_multiday_pairs():
-    """多天固定 12 词面板：同平台内全部波次两两对照（淘宝 15 对 + 京东 10 对）。"""
+    """多天固定 12 词面板：同平台内全部波次两两对照（淘宝 21 对 + 京东 15 对）。"""
     d = _read("mc_multiday_pairs.csv")
     cols = ["对照号", "组别", "平台", "前侧", "后侧", "相隔小时", "时刻差小时", "同天", "词数",
             "逐词价格中位漂移绝对值中位%", "逐词价格中位漂移中位%",
@@ -352,7 +352,7 @@ def block_multiday_pairs():
 
 
 def block_multiday_shift_support():
-    """构成对照（F / N / J 三块）：匹配 / 新换入商品价格中位、广告位口径与重加权结果。"""
+    """构成对照（F / N / J / T / K 五块）：匹配 / 新换入商品价格中位、广告位口径与重加权结果。"""
     d = _read("mc_multiday_shift_support.csv")
     return md_table(d[["对照", "指标", "数值", "单位", "口径"]])
 
