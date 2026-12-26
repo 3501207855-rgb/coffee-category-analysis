@@ -100,3 +100,23 @@ def test_visual_report_extended_window_matches_readme():
     assert "2026-12-19 至 2027-01-08" in readme
     assert "每天 15:00 一个时点" in readme
     assert "单时点无法区分日期与时刻" in html
+
+
+def test_replay_switches_and_source_records_match_the_rebuilt_tables():
+    data = _data()
+    with (ROOT / "output/tables/mc_review_trace.csv").open(encoding="utf-8-sig", newline="") as f:
+        assert data["records"] == list(csv.DictReader(f))
+    assert len(data["replay"]) == 66
+    assert sum(pair["top"] for pair in data["replay"]) == 2
+    with (ROOT / "output/tables/mc_review_replay.csv").open(encoding="utf-8-sig", newline="") as f:
+        expected = {(r["搜索词甲"]+" ＋ "+r["搜索词乙"], r["波次开始"][5:16]): r for r in csv.DictReader(f)}
+    for pair in data["replay"]:
+        assert len(pair["waves"]) == 7
+        for wave in pair["waves"]:
+            row = expected.pop((pair["name"], wave["date"]))
+            assert pair["top"] == (row["基线并列最优"] == "是")
+            assert wave["all"] == int(row["全部词命中"])
+            assert wave["hits"] == int(row["两词命中"])
+            assert wave["repeat"] == int(row["其中基线两词也命中"])
+            assert wave["limit"] == int(row["当次两词上限"])
+    assert not expected

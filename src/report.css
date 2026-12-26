@@ -333,3 +333,26 @@ footer{padding:25px 0 40px;border-top:1px solid var(--line);font-size:13px;color
  .planCard{grid-template-columns:1fr}
  #margin{break-inside:avoid}
 }
+
+.replay{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,6fr);gap:clamp(24px,4vw,68px);margin-top:24px}
+.replay h3{font-size:clamp(19px,2vw,24px);margin:5px 0 12px}
+.replayIntro label{margin-top:20px}
+#replayPair{width:100%;margin:6px 0 13px;min-width:0;font-size:14px}
+.replay .micro{font-size:13px}
+.replayLine{display:grid;grid-template-columns:108px minmax(30px,1fr) repeat(3,47px);gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}
+.replayLine.heading{color:var(--muted);font-size:13px}
+.replayLine>:nth-child(n+3){text-align:right}
+.replayLine b{color:var(--green)}
+.replayLine em{color:var(--orange);font-style:normal;font-weight:650}
+.replayTrack{height:13px;display:block}
+.replayTrack i{display:block;height:100%;background:#bcd8c9;border-radius:0 3px 3px 0}
+.replayTrack i i{background:var(--green)}
+#replayRead{font-size:14px;color:var(--green);margin:14px 0 0}
+@media(max-width:900px){.replay{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:540px){
+ .replay{padding:16px 13px}
+ .replayLine{font-size:12px;grid-template-columns:77px minmax(20px,1fr) 26px 28px 34px;gap:5px}
+ .replayLine.heading{font-size:11px}
+ #replayPair{font-size:13px}
+}
+@media print{.replay{break-inside:avoid}}

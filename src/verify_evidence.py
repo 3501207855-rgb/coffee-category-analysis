@@ -37,6 +37,12 @@ def check_data(chk, tb, obs, root):
         exact("价格对账", key + "分母", row["链接数"], size)
         exact("价格对账", key + "分子", row["低于20元"], count)
         exact("价格对账", key + "占比", row["低于20元占比%"], round(100 * count / size, 2))
+    exposure = read("mc_price_bounds").set_index("阈值元")
+    exact("选价范围", "低于 20 元", exposure.loc[20, ["每次均低于", "两侧都出现", "没有低于",
+          "至少一次低于", "首次与中位分处两侧"]].astype(int).tolist(), [426, 27, 440, 453, 9])
+    varying = read("mc_price_variation")
+    exact("选价范围", "出现多个展示价", len(varying), 50)
+    exact("选价范围", "中位展示价未出现过", varying["中位数曾展示"].eq(0).sum(), 6)
     band_table = read("mc_priceband_supply_vs_demand").set_index("价格带")
     for band in labels:
         group = tb[bands == band]
@@ -111,6 +117,15 @@ def check_data(chk, tb, obs, root):
     chk("复检多价", "中位数", double.price.median(), 28.15, 1e-8)
     exact("复检多价", "未出现的中位数", double.price.eq(28.15).sum(), 0)
 
+    replay = read("mc_review_replay")
+    top = replay[replay["基线并列最优"].eq("是")]
+    exact("固定词回放", "完整的组合与波次", len(replay.drop_duplicates(["批次文件", "搜索词甲", "搜索词乙"])), 462)
+    exact("固定词回放", "并列最优两组", len(top.drop_duplicates(["搜索词甲", "搜索词乙"])), 2)
+    exact("固定词回放", "全词序列", top.drop_duplicates("批次文件")["全部词命中"].tolist(), [14, 9, 10, 2, 1, 1, 0])
+    exact("固定词回放", "两词逐波次", top["两词命中"].tolist(), [12, 12, 6, 6, 7, 7, 0, 0, 0, 1, 1, 0, 0, 0])
+    exact("固定词回放", "两词逐波次再见", top["其中基线两词也命中"].tolist(),
+          [12, 12, 4, 5, 5, 5, 0, 0, 0, 1, 1, 0, 0, 0])
+
     pairs = read("mc_multiday_pairs")
     waves = read("mc_multiday_waves")
     linked = read("mc_multiday_composition")
@@ -163,9 +178,9 @@ def check_data(chk, tb, obs, root):
 TEXT_RULES = {
     "README.md": [
         ("## 7.48 元", "先不跟价", "核价清单", "结算价"),
-        ("## 只能再搜", "120 种", "24/40", "22/38", "同一批次", "无法预测"),
+        ("## 只能再搜", "120 种", "24/40", "22/38", "同一批次", "无法预测", "66 种组合", "4 个、5 个", "不含上面建议补搜"),
         ("## 为什么不能", "983368036129", "19 秒", "47.80", "8.50", "28.15", "不能填进到手价栏"),
-        ("## 20 元", "7 个移入", "2 个移出", "6 个在其他档位间变化"),
+        ("## 20 元", "47.70%", "50.73%", "426 个", "27 个", "440 个", "7 个移入", "2 个移出", "6 个在其他档位间变化"),
         ("## 数据边界", "4,367 条展示", "1,340 个链接", "淘宝 893 个、京东 21 个",
          "统计周期未知", "718 个为正", "19.90 元", "16.80 元", "7 个采样日、13 个波次、36 对",
          "1,046 条", "无法分开日期和时刻", "37/50", "27/50", "36/70", "仅一列标注"),

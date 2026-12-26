@@ -22,6 +22,40 @@ def band_changes(tb):
     return frame.loc[frame.first_band.ne(frame.price_band), cols].sort_values(["cross_20", "item_id"])
 
 
+def exposure_tables(tb, observations):
+    """同一批链接分别取最小/最大展示价，给出单次选价的样本内计数范围。"""
+    keys = tb.set_index("item_id")
+    if not keys.index.is_unique or keys.empty:
+        raise ValueError("每个基线 ID 应仅出现一次，且总体不能为空")
+    data = observations[observations.platform.eq("taobao") & observations.item_id.isin(keys.index)]
+    grouped = data.groupby("item_id").price
+    frame = grouped.agg(["size", "count", "nunique", "min", "max", "median"])
+    if (set(frame.index) != set(keys.index) or frame["count"].ne(frame["size"]).any()
+            or frame["size"].ne(keys.observations.reindex(frame.index)).any()
+            or frame["median"].sub(keys.price.reindex(frame.index)).abs().gt(1e-8).any()):
+        raise ValueError("展示记录和候选链接的分母或中位价不符")
+    frame["first"] = keys.first_price
+    represented = data.loc[data.price.eq(data.item_id.map(frame["median"])), "item_id"]
+    frame["中位数曾展示"] = frame.index.isin(represented).astype(int)
+    summary = []
+    for value in [10, 20, 30, 50, 100]:
+        always = frame["max"] < value
+        ever = frame["min"] < value
+        crosses = ever & ~always
+        median_below = frame["median"] < value
+        difference = frame["first"].lt(value) != median_below
+        summary.append({"阈值元": value, "链接数": len(frame), "每次均低于": always.sum(),
+                        "两侧都出现": crosses.sum(), "没有低于": (~ever).sum(), "至少一次低于": ever.sum(),
+                        "中位价低于": median_below.sum(), "首次与中位分处两侧": difference.sum(),
+                        "下限%": round(always.mean()*100, 2), "上限%": round(ever.mean()*100, 2)})
+        frame[f"跨{value}元"] = crosses.astype(int)
+    frame["title"] = keys.title
+    varying = frame.loc[frame["nunique"].gt(1)].drop(columns="count").reset_index()
+    varying = varying.rename(columns={"size": "展示行数", "nunique": "展示价种数", "min": "最低展示价",
+                                      "max": "最高展示价", "first": "首次展示价", "median": "展示价中位"})
+    return pd.DataFrame(summary), varying
+
+
 def sensitivity(tb):
     """逐项说明分母、价格定义和严格小于的阈值，保留等于 20 的链接。"""
     clean = tb.loc[~tb.suspect_any]
@@ -132,11 +166,16 @@ def pack_audit(tb):
 def main():
     tb = load_scope()
     TABLES.mkdir(exist_ok=True, parents=True)
-    for name, build in [("mc_priceband_reconciliation", band_changes),
+    obs = pd.read_csv(TABLES.parents[1] / "data/processed/mc_obs.csv",
+                      encoding="utf-8-sig", dtype={"item_id": str})
+    limits, varying = exposure_tables(tb, obs)
+    outputs = [("mc_price_bounds", limits), ("mc_price_variation", varying)]
+    builders = [("mc_priceband_reconciliation", band_changes),
                         ("mc_price_threshold", sensitivity), ("mc_price_review", review_queue),
                         ("mc_form_sensitivity", form_sensitivity), ("mc_review_filter", review_filter),
-                        ("mc_pack_audit", pack_audit)]:
-        result = build(tb)
+                        ("mc_pack_audit", pack_audit)]
+    outputs.extend((name, build(tb)) for name, build in builders)
+    for name, result in outputs:
         result.to_csv(TABLES / f"{name}.csv", index=False, encoding="utf-8-sig", lineterminator="\n")
         print(name, len(result))
 

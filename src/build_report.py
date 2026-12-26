@@ -25,6 +25,20 @@ def read(table, cols=None):
     return rows
 
 
+def replay_panel():
+    # 保留未命中的组合，选项按基线排序，后续命中不能影响推荐顺序。
+    choices = {}
+    for r in read("mc_review_replay"):
+        key = r["搜索词甲"] + " ＋ " + r["搜索词乙"]
+        pair = choices.setdefault(key, {"name": key, "top": r["基线并列最优"] == "是", "waves": []})
+        pair["waves"].append({
+            "date": r["波次开始"][5:16], "all": int(r["全部词命中"]),
+            "hits": int(r["两词命中"]), "repeat": int(r["其中基线两词也命中"]),
+            "limit": int(r["当次两词上限"]),
+        })
+    return sorted(choices.values(), key=lambda v: (-v["waves"][0]["hits"], v["name"]))
+
+
 def payload():
     shortlist = read("mc_price_review")
     case = [r for r in shortlist if r["brand"] == "瑞幸" and float(r["spec_value"]) == 18
@@ -47,6 +61,7 @@ def payload():
     records = read("mc_review_trace")
     return {
         "snapshot": shortlist_id, "follow": follow, "visits": visits, "records": records,
+        "replay": replay_panel(), "bounds": read("mc_price_bounds"),
         "plans": read("mc_review_query_plan"), "funnel": read("mc_review_filter"),
         "caseIds": [r["item_id"] for r in case], "items": shortlist,
         "threshold": read("mc_price_threshold"), "forms": read("mc_form_sensitivity"),

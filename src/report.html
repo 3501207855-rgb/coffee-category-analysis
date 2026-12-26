@@ -148,6 +148,22 @@
   </div>
  </div>
  <p class="subtle">只用基线第一页的记录，按所选词命中过的对象取并集。同店同标题合并时，店名缺失的链接仍分开计。结果反映历史样本，无法预估未来命中率。实际复检时还要记录同词页深、登录状态、采集时间和所选规格。</p>
+ <article class="panel replay" id="replay">
+  <div class="replayIntro">
+   <span class="label">用固定词表做一次对照</span>
+   <h3>第一天覆盖多，下一次还找得到吗？</h3>
+   <p>上方备选词没有复采记录。这里换用实际搜过的 12 个固定词，目标也换成全部 56 个候选。只看首轮选词，此后六轮沿用同一组合。</p>
+   <label for="replayPair">切换两词组合，按首轮命中数排序</label>
+   <select id="replayPair"></select>
+   <p class="micro">浅色条为 12 词合计，深色条为所选两词。均按链接去重。“再见”只算首轮这两个词已命中的 ID。</p>
+  </div>
+  <div class="replayPlot">
+   <div class="replayLine heading"><span>淘宝波次</span><span>命中链接数</span><span>两词</span><span>再见</span><span>12 词</span></div>
+   <div id="replayRows"></div>
+   <p id="replayRead" aria-live="polite"></p>
+  </div>
+ </article>
+ <p class="subtle">这是历史回放，无法验证上方补搜方案。需要持续跟踪同一商品时，先保留商品 ID 和原链接，再用搜索补充新发现。未命中不能证明下架。</p>
 </section>
 
 <section id="margin" class="block">
@@ -188,6 +204,11 @@
    <p id="thresholdNote"></p><p class="note">价格带能帮助挑选核查对象。要判断活动机会，还需要流量、支付转化、退款、毛利和库存。</p>
   </div>
  </div>
+ <details class="more" id="rangeCheck"><summary>如果每条链接只选一个实际出现过的价格，占比能差多少？</summary>
+  <p id="boundNote"></p>
+  <div class="scroll"><table id="boundTable"></table></div>
+  <p class="micro">固定全部淘宝标题命中链接，不随上方筛选变化。阈值本身算在高价侧。对每条链接分别取已见最高价、最低价，得到样本内范围。两端可能不在同一时刻出现。这个范围不表示置信区间，也不代表结算价。</p>
+ </details>
  <details class="more"><summary>看付款文案如何改变加权结果</summary>
  <p class="micro" id="weightNote"></p><div class="scroll"><table id="weightTable"></table></div>
  <p class="micro">N 是最早一行的“人付款”文案数值，P 是链接中位展示价。加号表示文案截断。统计周期未知，无法推算成交额。P×N 会额外增加高价链接权重，结果只作敏感性检查。</p>

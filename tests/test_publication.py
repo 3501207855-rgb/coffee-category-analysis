@@ -147,3 +147,73 @@ def test_slot_comparisons_use_the_same_platform_and_scope():
     drift = mc.compute_slot_stability(rows)
     assert drift["相对漂移"].tolist() == [0.2]
     assert "n=2" in drift["各时段中位及展示行数"].iloc[0]
+
+
+def test_exposure_bounds_recover_raw_counts_and_price_extremes():
+    from collections import defaultdict
+    import csv
+    from decimal import Decimal
+    from statistics import median
+
+    def read(path):
+        with (ROOT / path).open(encoding="utf-8-sig", newline="") as src:
+            return list(csv.DictReader(src))
+
+    links = {r["item_id"]: r for r in read("data/processed/mc_inscope.csv") if r["platform"] == "taobao"}
+    history = defaultdict(list)
+    for row in read("data/processed/mc_obs.csv"):
+        if row["platform"] == "taobao" and row["item_id"] in links:
+            history[row["item_id"]].append(Decimal(row["price"]))
+    assert set(history) == set(links)
+    multi = {r["item_id"]: r for r in read("output/tables/mc_price_variation.csv")}
+    assert set(multi) == {i for i, values in history.items() if len(set(values)) > 1}
+    for i, row in multi.items():
+        assert Decimal(row["最低展示价"]) == min(history[i])
+        assert Decimal(row["最高展示价"]) == max(history[i])
+        assert int(row["中位数曾展示"]) == int(median(history[i]) in history[i])
+    summary = read("output/tables/mc_price_bounds.csv")
+    assert [int(r["阈值元"]) for r in summary] == [10, 20, 30, 50, 100]
+    for row in summary:
+        level = int(row["阈值元"])
+        low = {i for i, v in history.items() if any(p < level for p in v)}
+        high = {i for i, v in history.items() if any(p >= level for p in v)}
+        assert int(row["每次均低于"]) == len(low - high)
+        assert int(row["至少一次低于"]) == len(low)
+        assert int(row["没有低于"]) == len(high - low)
+        assert int(row["两侧都出现"]) == len(low & high)
+        assert float(row["下限%"]) == round(100*len(low - high)/len(history), 2)
+        assert float(row["上限%"]) == round(100*len(low)/len(history), 2)
+        assert {i for i in multi if int(multi[i][f"跨{level}元"])} == low & high
+
+
+def test_exposure_preserves_id_and_exact_threshold_and_fails_on_incomplete_observations():
+    import analyze_pricing
+    base = pd.DataFrame({"item_id": ["01", "1"], "price": [15, 20], "first_price": [10, 20],
+                         "observations": [2, 1], "title": ["茶", "咖啡液"]})
+    obs = pd.DataFrame({"item_id": ["01", "01", "1", "01"], "price": [10, 20, 20, 99],
+                        "platform": ["taobao", "taobao", "taobao", "jd"]})
+    bounds, varying = analyze_pricing.exposure_tables(base, obs)
+    assert varying.item_id.tolist() == ["01"]
+    assert varying["中位数曾展示"].tolist() == [0]
+    row = bounds.set_index("阈值元").loc[20]
+    assert [row["每次均低于"], row["两侧都出现"], row["没有低于"]] == [0, 1, 1]
+    with pytest.raises(ValueError):
+        analyze_pricing.exposure_tables(base, obs.iloc[1:])
+    with pytest.raises(ValueError):
+        analyze_pricing.exposure_tables(pd.concat([base, base.iloc[:1]]), obs)
+
+
+def test_release_fingerprint_rejects_swapped_missing_and_extra_artifacts():
+    import verify_release as release
+    expected = {"a.pdf": "one", "b.csv": "two"}
+    release.check_fingerprints(expected, expected)
+    for changed in ({"a.pdf": "x", "b.csv": "two"}, {"a.pdf": "one"}, dict(expected, new="three")):
+        with pytest.raises(ValueError, match="指纹"):
+            release.check_fingerprints(changed, expected)
+
+
+def test_artifact_checks_never_seed_a_clean_build(tmp_path):
+    import verify_release as release
+    pipeline.copy_inputs(ROOT, tmp_path)
+    for name in [release.PDF, release.BOOK, release.PRINT, release.MANIFEST]:
+        assert not (tmp_path / name).exists()

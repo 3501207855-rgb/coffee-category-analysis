@@ -166,12 +166,65 @@ def search_plan(queue, summary, history):
     return pd.DataFrame(rows, columns=columns)
 
 
+def replay(queue, base, pre_files, post_waves):
+    """回放固定词而非未复采的增补词。选词、基准 ID 均只看截止前最后一个完整波次。"""
+    candidates = set(queue.item_id)
+    if not candidates or len(candidates) != len(queue) or not pre_files or not post_waves:
+        raise ValueError("回放需要唯一候选清单、基线词表和后续波次")
+    source = base[base.source_file.isin(pre_files)]
+    if not set(source.source_file) == set(pre_files):
+        raise ValueError("基线固定批次不完整")
+    # 不依赖输入文件或行的顺序，时间相同以文件名打破平局。
+    reference = max((g.collected_at.max(), name) for name, g in source.groupby("source_file"))[1]
+    first = source[source.source_file.eq(reference)]
+    cutoff = pd.Timestamp(config.DATA_CUTOFF)
+    if config.observation_times(first.collected_at).max() > cutoff:
+        raise ValueError("选词波次越过截止线")
+    design = sorted(panel.TB_WORDS)
+    pairs = list(combinations(design, 2))
+
+    def hits(frame, name):
+        if (frame.empty or not frame.platform.eq("taobao").all() or
+                not frame.source_file.eq(name).all() or panel.cells(frame) != panel.DESIGN["taobao"]):
+            raise ValueError(f"固定词回放只能使用齐全的淘宝词页 {name}")
+        ids = {word: set(s.item_id) & candidates for word, s in frame.groupby("keyword")}
+        return {pair: ids[pair[0]] | ids[pair[1]] for pair in pairs}
+
+    before = hits(first, reference)
+    largest = max(map(len, before.values()))
+    frozen = {pair for pair in pairs if len(before[pair]) == largest}
+    rows, seen = [], set()
+    for name, wave in [(reference, first), *post_waves]:
+        if name in seen or (name != reference and config.observation_times(wave.collected_at).min() <= cutoff):
+            raise ValueError(f"重复或早于截止线的回放波次 {name}")
+        seen.add(name)
+        current = hits(wave, name)
+        full = set().union(*current.values())
+        # 「当次上限」仅用于比较。后续任何波次的最佳词都不能反过来更新 frozen。
+        upper = max(map(len, current.values()))
+        for pair in pairs:
+            ids = current[pair]
+            found = ids & before[pair]
+            rows.append({
+                "基线固定批次": reference, "阶段": "选词" if name == reference else "复检",
+                "搜索词甲": pair[0], "搜索词乙": pair[1], "基线并列最优": "是" if pair in frozen else "否",
+                "基线两词命中": len(before[pair]), "批次文件": name, "波次开始": wave.collected_at.min(),
+                "候选总数": len(candidates), "全部词命中": len(full), "当次两词上限": upper,
+                "两词命中": len(ids), "其中基线两词也命中": len(found),
+                "两词命中ID": "、".join(sorted(ids)), "其中基线两词也命中ID": "、".join(sorted(found)),
+            })
+    return pd.DataFrame(rows).sort_values(["波次开始", "批次文件", "搜索词甲", "搜索词乙"], ignore_index=True)
+
+
 def main():
     queue = pd.read_csv(TABLES / "mc_price_review.csv", dtype={"item_id": str}, keep_default_na=False)
-    summary, waves, history = follow(queue, *prepare(bm.load_mc_raw()))
+    inputs = prepare(bm.load_mc_raw())
+    summary, waves, history = follow(queue, *inputs)
+    fixed = replay(queue, *inputs)
     plan = search_plan(queue, summary, history)
     for name, data in [("mc_review_followup", summary), ("mc_review_waves", waves),
-                       ("mc_review_trace", history), ("mc_review_query_plan", plan)]:
+                       ("mc_review_trace", history), ("mc_review_query_plan", plan),
+                       ("mc_review_replay", fixed)]:
         data.to_csv(TABLES / f"{name}.csv", encoding="utf-8-sig", index=False, lineterminator="\n")
         print(name, len(data))
 

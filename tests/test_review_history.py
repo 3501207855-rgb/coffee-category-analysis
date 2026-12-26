@@ -156,3 +156,58 @@ def test_complete_search_budget_and_duplicate_sensitivity():
         assert r["涉及文件"] == "mc_taobao_s2_b03.csv"
     three = [r for r in plans if r["可增补词数"] == "3" and r["计数口径"] == "商品ID"]
     assert len(three) == 2 and all(r["基线覆盖"] == "29" for r in three)
+
+
+def test_replay_rebuilds_all_pairs_from_raw_including_zero_and_tied_choices():
+    ids = {r["item_id"] for r in records(TABLES / "mc_price_review.csv")}
+    waves = [w["批次文件"] for w in records(TABLES / "mc_multiday_waves.csv") if w["平台"] == "淘宝"]
+    rows = table("replay")
+    values = {(r["批次文件"], r["搜索词甲"], r["搜索词乙"]): r for r in rows}
+    assert len(values) == len(rows) == 462
+    for i, name in enumerate(waves):
+        raw = records(RAW / name)
+        observed = defaultdict(set)
+        for row in raw:
+            assert row["page"] == "1"
+            observed[row["keyword"]].add(row["item_id"])
+        assert len(observed) == 12
+        combos = {(a, b): (observed[a] | observed[b]) & ids for a, b in combinations(sorted(observed), 2)}
+        best = max(map(len, combos.values()))
+        if i == 0:
+            training = combos
+            choices = {pair for pair, hit in training.items() if len(hit) == best}
+            assert choices == {("冷萃咖啡液", "咖啡液"), ("冷萃咖啡液", "浓缩咖啡液")}
+        for pair, hits in combos.items():
+            data = values[(name, *pair)]
+            assert data["基线固定批次"] == waves[0]
+            assert data["阶段"] == ("选词" if i == 0 else "复检")
+            assert data["基线并列最优"] == ("是" if pair in choices else "否")
+            assert int(data["基线两词命中"]) == len(training[pair])
+            assert int(data["当次两词上限"]) == best
+            assert int(data["全部词命中"]) == len(ids & set.union(*observed.values()))
+            assert int(data["两词命中"]) == len(hits)
+            assert int(data["其中基线两词也命中"]) == len(hits & training[pair])
+            assert data["两词命中ID"] == "、".join(sorted(hits))
+            assert data["其中基线两词也命中ID"] == "、".join(sorted(hits & training[pair]))
+
+
+def test_replay_never_uses_later_hits_to_break_a_training_tie():
+    q = pd.DataFrame({"item_id": ["A", "B"]})
+    words = sorted(review.panel.TB_WORDS)
+    base = pd.DataFrame({"keyword": words, "item_id": ["A", "B"]+["other"]*10,
+                         "source_file": "first", "platform": "taobao", "page": "1",
+                         "collected_at": config.DATA_CUTOFF})
+    post = base.assign(collected_at="2026-12-16 15:30:00", source_file="post")
+    changed = post.assign(item_id=["other"]*10 + ["A", "B"])
+    def compute(sample):
+        return review.replay(q, base, ["first"], [("post", sample)])
+    original, new = compute(post), compute(changed)
+    assert original["基线并列最优"].equals(new["基线并列最优"])
+    result = new[(new["阶段"] == "复检") & (new["基线并列最优"] == "是")].iloc[0]
+    assert result["两词命中"] == 0 and result["当次两词上限"] == 2
+    with pytest.raises(ValueError, match="齐全"):
+        compute(changed.iloc[:-1])
+    with pytest.raises(ValueError, match="截止线"):
+        compute(post.assign(collected_at=config.DATA_CUTOFF))
+    with pytest.raises(ValueError, match="重复"):
+        review.replay(q, base, ["first"], [("post", post), ("post", changed)])

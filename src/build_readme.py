@@ -438,6 +438,19 @@ def followup_lines():
     )
 
 
+def replay_table():
+    frame = _read("mc_review_replay.csv")
+    chosen = frame[frame["基线并列最优"] == "是"]
+    out = chosen[["波次开始", "全部词命中", "当次两词上限"]].drop_duplicates().set_index("波次开始")
+    for pair, g in chosen.groupby(["搜索词甲", "搜索词乙"], sort=True):
+        grouped = g.set_index("波次开始")
+        out[" ＋ ".join(pair)] = (grouped["两词命中"].astype(str) + "（" +
+                                 grouped["其中基线两词也命中"].astype(str) + "）")
+        out.loc[grouped["阶段"].eq("选词"), " ＋ ".join(pair)] = str(int(g["基线两词命中"].iloc[0])) + "（—）"
+    out.index = out.index.str[5:16]
+    return md_table(out.reset_index())
+
+
 def quote_lines():
     trace = _read("mc_review_trace.csv")
     example = trace[(trace["item_id"].astype(str) == "983368036129") &
@@ -546,6 +559,7 @@ def pair_table():
 
 
 BLOCKS.update({
+    "fixed_replay": replay_table,
     "coverage": lambda: md_table(_read("mc_sales_coverage.csv")),
     "form_sensitivity": lambda: md_table(_read("mc_form_sensitivity.csv"), floatfmt=3),
     "eligibility": lambda: md_table(_read("mc_multiday_eligibility.csv")[[

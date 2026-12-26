@@ -25,6 +25,9 @@ async function check(browser) {
   assert.match(await text("matched"), /103 个链接/);
   assert.match(await text("components"), /−1.59.*\+3.10/);
   assert.equal(await text("share"), "50.17%");
+  await locator("rangeCheck").locator("summary").click();
+  assert.match(await text("boundNote"),/448.*426.*27/);
+  assert.match(await text("boundTable"),/47\.70%.*50\.73%/);
 
   // 所有规格组都能切换，56 个 ID 均可被选中。
   const ids = new Set();
@@ -128,6 +131,23 @@ async function check(browser) {
   assert.match(await text("historyRows"),/28.15/);
   assert.match(await text("traceRows"),/47.80/);
   assert.match(await text("traceRows"),/记录 379/);
+  assert.match(await text("traceRows"),/百亿补贴品牌优选/);
+  const replayOptions = await values("replayPair");
+  assert.equal(replayOptions.length,66);
+  assert.deepEqual(await page.locator("#replayRows b").allTextContents(),["12","6","7","0","0","1","0"]);
+  assert.deepEqual(await page.locator("#replayRows em").allTextContents(),["—","4","5","0","0","1","0"]);
+  for (const key of replayOptions) {
+    await choose("replayPair",key);
+    const replay = await page.locator("#replayRows b").allTextContents();
+    assert.equal(replay.length,7);
+    assert.ok(replay.every(x => Number.isInteger(+x)));
+    assert.equal(replay.at(-1),"0");
+  }
+  assert.match(await text("replayRead"),/没有可追踪的首轮 ID/);
+  await choose("replayPair","1");
+  assert.match(await text("replayRead"),/并列第一/);
+  assert.deepEqual(await page.locator("#replayRows b").allTextContents(),["12","6","7","0","1","0","0"]);
+
   assert.equal(await text("wordCount"),"24 / 40");
   await choose("keyMode","同店同标题合并");
   assert.equal(await text("wordCount"),"22 / 38");
@@ -221,7 +241,7 @@ async function check(browser) {
     assert.ok(overflow <= 1, width + "px 页面溢出 " + overflow + "px");
   }
   assert.deepEqual(errors, []);
-  console.log("核价交互通过：56 个链接、CSV、备份恢复、补词组合、活动价、5 种价格口径、4 种换算条件、72 个范围对照、8 种窗口宽度。");
+  console.log("核价交互通过：56 个链接、CSV、备份恢复、补词组合、66 组固定词回放、活动价、5 种价格口径、4 种换算条件、72 个范围对照、8 种窗口宽度。");
 }
 
 (async () => {

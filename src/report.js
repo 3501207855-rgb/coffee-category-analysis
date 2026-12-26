@@ -208,6 +208,11 @@ function distribution() {
   $("formFilter").onchange = showForms;
   showThreshold();
   showForms();
+  const edge = DATA.bounds.find(x => x.阈值元 === "20");
+  text("boundNote",`按中位价算，${edge.中位价低于} 个链接低于 20 元。换成每次展示都低于 20 元，只剩 ${edge.每次均低于} 个。另有 ${edge.两侧都出现} 个在门槛两侧都出现过，值得优先查选项和优惠。`);
+  table("boundTable",["阈值","每次都低于","两侧都出现","从未低于","至少一次低于","占比范围"],
+    DATA.bounds.map(r=>[r.阈值元+" 元",r.每次均低于,r.两侧都出现,r.没有低于,r.至少一次低于,
+      pct(r["下限%"],2)+" – "+pct(r["上限%"],2)]));
   const n = (key) => DATA.weights.find(row => row.口径 === key).商品数;
   text("weightNote",`${n("有付款文案")} 个链接显示付款文案，${n("按 N 加权")} 个为正。下表对正权重链接给出同样本等权对照。区间仅描述样本内重采样波动。`);
   table("weightTable",["口径","链接数","中位价（元）","链接重采样 95%","首次批次重采样 95%"],

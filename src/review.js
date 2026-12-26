@@ -228,6 +228,35 @@ function drawWords() {
     $("wordHits").append(btn);
   }
 }
+function startReplay() {
+  options("replayPair",DATA.replay.map((p,i) => [String(i), `${p.name}（${p.waves[0].hits}）`]),"0");
+  const render = () => {
+    const choice = DATA.replay[+$("replayPair").value];
+    const [initial,...later] = choice.waves;
+    const scale = Math.max(1,...choice.waves.map(x=>x.all));
+    $("replayRows").replaceChildren();
+    choice.waves.forEach((r,i) => {
+      const row = el("div",undefined,"replayLine");
+      const track = el("span",undefined,"replayTrack");
+      track.setAttribute("aria-hidden","true");
+      const all = el("i"), selected = el("i");
+      all.style.width = (100*r.all/scale)+"%";
+      selected.style.width = (r.all ? 100*r.hits/r.all : 0)+"%";
+      all.append(selected);
+      track.append(all);
+      row.append(el("span",r.date),track,el("b",r.hits),el("em",i ? r.repeat : "—"),el("span",r.all));
+      row.setAttribute("aria-label",`${r.date}，两词命中 ${r.hits}，${i ? "再见 "+r.repeat : "选词基准"}，全部词命中 ${r.all}`);
+      $("replayRows").append(row);
+    });
+    const top = DATA.replay.filter(p=>p.top).length;
+    const intro = choice.top ? `首轮并列第一的 ${top} 组之一。` : "";
+    const back = initial.hits ? `复检单轮最多再见其中 ${Math.max(...later.map(x=>x.repeat))} 个。` : "没有可追踪的首轮 ID。";
+    text("replayRead",`${intro}首轮两词命中 ${initial.hits} 个，${back}另有 ${later.filter(x=>!x.hits && x.all).length} 轮只有其他词找到了候选。`);
+  };
+  $("replayPair").onchange=render;
+  render();
+}
+
 function startPlan() {
   for (const row of DATA.funnel) {
     const box = el("div");
@@ -309,4 +338,5 @@ distribution();
 waveControls();
 audit();
 startPlan();
+startReplay();
 showCalc();
