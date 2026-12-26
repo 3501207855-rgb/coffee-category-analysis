@@ -22,7 +22,7 @@ STEPS = [
     "build_readme.py --check", "build_report.py --check",
 ]
 DOCS = ["README.md", "SUMMARY.md", "docs/INTERVIEW_QA.md", "docs/RESUME_BULLETS.md",
-        "docs/METHODS.md", "docs/visual_report.html", "docs/price-check.svg"]
+        "docs/METHODS.md", "docs/visual_report.html", "docs/price-check.svg", "docs/portfolio.html"]
 INPUT_DIRS = ("data/raw", "data/raw_mc", "data/manual")
 # 这是早期标注的来源快照，保留在历史路径，不属于流水线输出。
 ARCHIVE = "data/processed/parse_accuracy_labels.csv"
@@ -137,6 +137,8 @@ def main(argv=None):
                 copy_inputs(ROOT, temp)
                 run(temp, tests=not options.skip_tests)
                 compare(ROOT, temp)
+            # 附件只与已复现的数据交叉核对，从不作为上游输入。
+            print(command(['src/verify_release.py'], ROOT).strip())
         else:
             run(ROOT, tests=not options.skip_tests)
     except (OSError, RuntimeError) as exc:

@@ -404,13 +404,58 @@ def case_lines():
     q = _read("mc_price_review.csv")
     example = q[q.brand.eq("瑞幸") & q.unit_count.eq(32) & q.spec_value.eq(18) & q.spec_unit.eq("ml")]
     prices = "、".join(f"{p:.2f}" for p in sorted(example.price))
-    n_groups = q.groupby(["brand", "spec_value", "spec_unit", "unit_count"]).ngroups
+    n_groups = q.groupby(["brand", "spec_value", "spec_unit", "unit_count", "boxes"]).ngroups
     return (f"淘宝搜索页上，{len(example)} 个链接的标题都能解析出“瑞幸 · 18 ml × 32”，"
             f"展示价分别为 **{prices} 元**。"
             f"两条最低价记录的店铺名和标题相同，商品 ID 不同。"
             f"把它们当作两家独立竞品，会高估低价供给。\n\n"
             f"我把相同品牌、单件容量和件数的多件装整理成 **{n_groups} 组、{len(q)} 个待核价链接**。"
             "先核对默认规格和优惠门槛，再决定哪些链接可以放进同一张比价表。")
+
+
+def followup_lines():
+    review = _read("mc_review_followup.csv")
+    plans = _read("mc_review_query_plan.csv")
+    two = plans[plans["可增补词数"].eq(2)].set_index("计数口径")
+    if not two.index.is_unique:
+        raise ValueError("两个词的最优组合已不唯一，需复核首页")
+    best, merged = two.loc["商品ID"], two.loc["同店同标题合并"]
+    if best["词组"] != merged["词组"]:
+        raise ValueError("合并疑似重复后选词发生变化，需复核首页")
+    words = "」和「".join(best["词组"].split("、"))
+    count = review["观察状态"].value_counts()
+    return (
+        f"先试 **「{words}」**。后续 {review['后续完整波次'].min()} 次淘宝复检中，"
+        f"{len(review)} 个候选里有 {count['原词未复采']} 个的原搜索词一次都没复采，"
+        f"包括两条 7.48 元链接。其余 {review['复采原词数'].gt(0).sum()} 个中，"
+        f"{count['原词再次命中']} 个在原词下再次出现，{count['仅其他词命中']} 个只在其他词下出现，"
+        f"{count['原词复采未命中']} 个没再见到。\n\n"
+        f"只看这 {best['目标数']} 个缺少原词复采的候选，我回查基线第一页，比较了 "
+        f"{best['备选词数']} 个词的 {best['遍历组合数']} 种两词组合。两词合计命中过 "
+        f"**{best['基线覆盖']}/{best['目标数']}** 个不同 ID，合并同店同标题后为 "
+        f"**{merged['基线覆盖']}/{merged['目标数']}**，仍排第一。"
+        f"两词的记录来自同一批次，只能据此安排下次搜索顺序，无法预测下次能找到多少。"
+    )
+
+
+def quote_lines():
+    trace = _read("mc_review_trace.csv")
+    example = trace[(trace["item_id"].astype(str) == "983368036129") &
+                    trace["source_file"].eq("mc_taobao_20261218_cron01.csv")].sort_values("collected_at")
+    if len(example) != 2 or len(example[["title", "is_ad"]].drop_duplicates()) != 1:
+        raise ValueError("同一链接多价案例发生变化，需重新选取")
+    a, b = example.to_dict("records")
+    elapsed = int(pd.to_datetime(example.collected_at).diff().iloc[1].total_seconds())
+    return (
+        f"另一条标称 18 ml × 4 的瑞幸链接（ID {a['item_id']}）在 "
+        f"{a['collected_at'][5:10]} 的两次展示只隔 **{elapsed} 秒**，标题和广告标记相同。\n\n"
+        "| 搜索词 | 采集时间 | 展示价 | CSV 记录号 |\n|---|---|---:|---:|\n" +
+        "\n".join(f"| {r['keyword']} | {r['collected_at'][11:]} | {r['price']:.2f} 元 | "
+                  f"{r['csv_record']} |" for r in (a, b)) +
+        f"\n\n两次展示的中位数为 **{example.price.median():.2f} 元**，两次都没显示过这个价。"
+        "它可以用于描述分布，不能填进到手价栏。搜索词也变了，无法据此认定店铺改了价。"
+        f"[回查原始批次](data/raw_mc/{a['source_file']})（表头计第 1 条）"
+    )
 
 
 def threshold_table():
@@ -510,7 +555,8 @@ BLOCKS.update({
         "item_id", "first_price", "price", "first_band", "price_band", "observations", "cross_20"]], 3),
 })
 METHOD_BLOCKS = tuple(BLOCKS)
-HOME = {"case": case_lines, "threshold": threshold_table, "unit_coverage": form_table,
+HOME = {"case": case_lines, "followup": followup_lines, "quote": quote_lines,
+        "threshold": threshold_table, "unit_coverage": form_table,
         "bridge": movement_lines, "scope_sentence": scope_sentence}
 BLOCKS.update(HOME)
 BLOCKS["summary_rows"] = summary_rows

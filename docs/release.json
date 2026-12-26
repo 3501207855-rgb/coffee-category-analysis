@@ -1,0 +1,9 @@
+{
+  "output/pdf/coffee-brief.pdf": "5b18357e7b52ce66856e6ac722de767719e4b2fa71d5a052208123cb41ca83a2",
+  "outputs/coffee-20261226/coffee-review.xlsx": "2ab05bcbd1863fced917f82517cce02caae5c9c8d82d61178e658721e95d4a92",
+  "docs/portfolio.html": "6321e92ab65112ec4dbd6fe3f48e39393590eb5f3fec5875f703b783b45eaefd",
+  "output/tables/mc_price_review.csv": "23f34e321d6452153069121cd9a71dc80d7caee0d97147e48941e2b0b2ea61dc",
+  "output/tables/mc_review_followup.csv": "9e59e458c6d40dd12978522c195638986a06fdef8ae300b98123cd930023dc86",
+  "output/tables/mc_review_trace.csv": "46e85da563f6b83809f19ff55acdc31c0d3ec5cf9b0c5600f469ce9da3ff5695",
+  "output/tables/mc_review_query_plan.csv": "e53926237b5b84de00a3ca6a35b9407143b16e5e9548831dd51cdd1ea6cb934b"
+}

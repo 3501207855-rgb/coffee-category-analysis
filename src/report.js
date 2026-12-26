@@ -27,7 +27,7 @@ function options(id, entries, selected) {
   if (selected !== undefined) target.value = selected;
 }
 const groups = new Map();
-const groupOf = r => `${r.brand} · ${+r.spec_value} ml × ${+r.unit_count}`;
+const groupOf = r => `${r.brand} · ${+r.spec_value} ml × ${+r.unit_count}${Number(r.boxes)>1 ? " · " + r.boxes + " 盒" : ""}`;
 for (const r of DATA.items) {
   const group = groupOf(r);
   if (!groups.has(group)) groups.set(group, []);
@@ -96,36 +96,10 @@ function selectItem(item) {
   text("itemTitle", item.title);
   text("detail", `ID ${item.item_id}　·　展示价 ${price(item.price)} 元　·　标称 ${+item.total_ml} ml　·　按标题换算 ${price(item.price_per_100ml)} 元 / 100 ml`);
   text("source", `${item.source_file}　${item.collected_at}　关键词“${item.keyword}”　首次展示 ${price(item.first_price)} 元`);
+  showHistory(item);
   const entry = notes.get(item.item_id);
   for (const field of fields) field.value = entry?.[field.id] ?? (field.id === "state" ? "待核" : "");
   showEntry();
-}
-
-function evaluate(item, record={}) {
-  const paid = Number(record.paid);
-  const count = Number(record.count);
-  const validPrice = Number.isFinite(paid) && paid > 0 && paid <= 10000000 &&
-      Math.abs(paid * 100 - Math.round(paid * 100)) < 1e-6;
-  const validCount = Number.isInteger(count) && count > 0 && count <= 100000;
-  const unit = validPrice && validCount ? price(paid / count) : "";
-  let state = record.state || "待核";
-  let hint = unit ? `按填写的到手价折算　${unit} 元 / 件` : "填写有效到手总价和实际件数后计算每件价。";
-  if (state === "同规格同条件") {
-    if (!unit) {
-      state = "待补价格或件数";
-    } else if (count !== Number(item.unit_count)) {
-      state = "件数不符";
-      hint = `实际件数与标称 ${+item.unit_count} 件不符，请复核后再比较。`;
-    } else if (!record.memo?.trim()) {
-      state = "待补复核依据";
-      hint += "，请补充时间、地区和证据。";
-    } else {
-      state = "人工标为可比";
-    }
-  } else if (state === "待核" && (record.paid || record.count || record.memo)) {
-    state = "待确认";
-  }
-  return {state,hint,unit,comparable:state === "人工标为可比"};
 }
 
 function showEntry() {
@@ -136,11 +110,14 @@ function showEntry() {
   for (const btn of $("list").children) {
     btn.querySelector("small").textContent = btn.dataset.id.slice(-6) + (notes.has(btn.dataset.id) ? " · 已填" : "");
   }
-  text("saved",`本页已填写 ${notes.size} / ${DATA.items.length} 条　·　导出前请复核记录`);
+  text("saved","选择同规格同条件后，仍需完整填写到手价、件数、容量、口味和核价依据。");
+  const ok = DATA.items.filter(r => evaluate(r,notes.get(r.item_id)).comparable);
+  text("savedCount",`已填 ${notes.size} / ${DATA.items.length} 条　·　其中人工标为可比 ${ok.length} 条`);
 }
 for (const field of fields) field.addEventListener("input", () => {
   const record = Object.fromEntries(fields.map(x => [x.id, x.value]));
-  if (record.state === "待核" && !record.paid && !record.count && !record.memo) notes.delete(active.item_id);
+  text("feedback","");
+  if (isEmptyEntry(record)) notes.delete(active.item_id);
   else notes.set(active.item_id, record);
   showEntry();
 });
@@ -155,19 +132,24 @@ function csvCell(value) {
 }
 function exportCsv() {
   const rows = [["标称规格","商品ID","店名线索","列表标题","展示价中位_元","展示次数","首次文件","首次时间",
-    "手填判断","手填到手总价_元","手填实际件数","按填写值折算每件_元","时间地区优惠及依据","核对状态","可比每件价_元"]];
+    "核查提示","手填判断","手填到手总价_元","手填实际件数","单件毫升","口味款式","核实时间_北京时间",
+    "城市","优惠和运费条件","按填写值折算每件_元","证据位置及备注","核对状态","可比每件价_元"]];
   for (const item of DATA.items) {
     const entry = notes.get(item.item_id) || {};
     const status = evaluate(item,entry);
     rows.push([groupOf(item), item.item_id, item.shop_clean, item.title, price(item.price), item.observations,
-      item.source_file, item.collected_at, entry.state || "待核", entry.paid, entry.count, status.unit,
+      item.source_file, item.collected_at, item.watch, entry.state || "待核", entry.paid, entry.count,
+      entry.capacity, entry.variant, entry.checkedAt, entry.city, entry.terms, status.unit,
       entry.memo, status.state, status.comparable ? status.unit : ""]);
   }
   const csv = "\ufeff" + rows.map(row => row.map(csvCell).join(",")).join("\r\n");
-  const blob = new Blob([csv], {type:"text/csv;charset=utf-8"});
+  saveBlob("咖啡液_竞品核价记录.csv", csv, "text/csv;charset=utf-8");
+}
+function saveBlob(name, data, type) {
+  const blob = new Blob([data], {type});
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
-  link.download = "咖啡液_竞品核价记录.csv";
+  link.download = name;
   document.body.append(link);
   link.click();
   link.remove();
@@ -359,10 +341,7 @@ function audit() {
   text("calendar",`${days} 个采样日，${DATA.waves.length} 个波次，组合出 ${DATA.pairs.length} 对。同一波次被重复使用，对照之间不独立。`);
   text("robust",`入口词组价格差异属探索性结果。全样本 q = ${f(all.H7_FDR_q值,4)}，效应量 r 的批次重采样区间为 ${f(all.H7_效应量r_CI95下,4)} 至 ${f(all.H7_效应量r_CI95上,4)}。留一批次的 ${folds.length} 次复算中，${changed.length} 次改变了检验输入，其中 ${failed.length} 次未通过多重比较校正。`);
 }
-intro();
-distribution();
-waveControls();
-audit();
+
 const links = Array.from(document.querySelectorAll("nav a"));
 function markSection() {
   const current = links.filter(link => $(link.hash.slice(1)).getBoundingClientRect().top < 165).pop();

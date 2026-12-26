@@ -26,9 +26,9 @@ jobs:
           cache: pip
       - name: 安装发布版本的依赖
         run: python -m pip install -r requirements.txt
-      - name: 在空目录重建，运行测试并对比已发布产物
+      - name: 空目录重建、运行测试并核对 PDF 与工作簿
         run: python run_pipeline.py --check
-      - name: 在浏览器检查核价记录、CSV、筛选和移动端布局
+      - name: 浏览器复核进度恢复、选词、活动试算与移动端布局
         run: |
           npm install --prefix "$RUNNER_TEMP/coffee-browser" --ignore-scripts --no-audit --no-fund --no-package-lock playwright-core@1.62.1
           export NODE_PATH="$RUNNER_TEMP/coffee-browser/node_modules"

@@ -1,6 +1,6 @@
 # 咖啡液竞品核价与价格带分析
 
-**淘宝、京东搜索结果页研究** · [一页结论](SUMMARY.md) · [下载交互报告](https://github.com/3501207855-rgb/coffee-category-analysis/raw/refs/heads/master/docs/visual_report.html) · [核价清单](output/tables/mc_price_review.csv) · [方法与全表](docs/METHODS.md)
+[看两页简报](output/pdf/coffee-brief.pdf) · [下载交互报告](https://github.com/3501207855-rgb/coffee-category-analysis/raw/refs/heads/master/docs/visual_report.html) · [下载 Excel 核价表](https://github.com/3501207855-rgb/coffee-category-analysis/raw/refs/heads/master/outputs/coffee-20261226/coffee-review.xlsx) · [一页结论](SUMMARY.md) · [方法与全表](docs/METHODS.md)
 
 ## 7.48 元的“32 杯”，值得跟价吗？
 
@@ -16,13 +16,38 @@
 
 ### 拿到核价清单，运营怎么用
 
+从淘宝 893 个标题命中的链接起步，609 个识别出品牌，87 个满足毫升多件装换算条件，保留同组至少两个链接的组合。[筛选明细](output/tables/mc_review_filter.csv) · [核价清单](output/tables/mc_price_review.csv) · [多盒与多规格排查](output/tables/mc_pack_audit.csv)
+
 | 环节 | 要核对什么 | 如何处理 |
 |---|---|---|
 | 排除重复 | 店铺、标题、商品 ID、口味、赠品、保质期 | 同店同标题先并排核查，保留原 ID 便于回查 |
 | 复核到手价 | 选择目标件数，记录地区、时间、会员或新人资格、满减、运费 | 默认小规格、限人群优惠单列，缺证据的保留“待核” |
 | 评估活动价 | 用相同口味、件数和优惠条件的结算价换算每杯价 | 结合自家成本、活动费用、可售库存和毛利底线决定是否报名 |
 
-[交互报告](docs/visual_report.html)下载后用浏览器打开，可切换规格、填写核价记录、导出 CSV，也能查看每一对跨天比较。原始数据只有列表字段，清单中没有预填结算价。本项目未执行改价、投放或活动报名。
+交互报告下载后用浏览器打开，可查原始记录、导出 CSV、用 JSON 备份和恢复进度。Excel 可独立填写，两者不自动同步。核价栏初始为空，活动试算用的是**虚构成本和库存**。本项目未执行改价、投放或活动报名。
+
+## 只能再搜两个词，先搜什么？
+
+<!-- AUTO:followup -->
+先试 **「咖啡液 18ml」和「咖啡液 200ml」**。后续 6 次淘宝复检中，56 个候选里有 40 个的原搜索词一次都没复采，包括两条 7.48 元链接。其余 16 个中，7 个在原词下再次出现，3 个只在其他词下出现，6 个没再见到。
+
+只看这 40 个缺少原词复采的候选，我回查基线第一页，比较了 16 个词的 120 种两词组合。两词合计命中过 **24/40** 个不同 ID，合并同店同标题后为 **22/38**，仍排第一。两词的记录来自同一批次，只能据此安排下次搜索顺序，无法预测下次能找到多少。
+<!-- END AUTO:followup -->
+
+[逐个链接复检](output/tables/mc_review_followup.csv) · [增补 1 至 3 个词的比较](output/tables/mc_review_query_plan.csv) · [原始记录索引](output/tables/mc_review_trace.csv)
+
+## 为什么不能直接把中位数填成竞品报价？
+
+<!-- AUTO:quote -->
+另一条标称 18 ml × 4 的瑞幸链接（ID 983368036129）在 12-18 的两次展示只隔 **19 秒**，标题和广告标记相同。
+
+| 搜索词 | 采集时间 | 展示价 | CSV 记录号 |
+|---|---|---:|---:|
+| 咖啡液 家用 | 16:09:13 | 47.80 元 | 268 |
+| 浓缩咖啡液 | 16:09:32 | 8.50 元 | 379 |
+
+两次展示的中位数为 **28.15 元**，两次都没显示过这个价。它可以用于描述分布，不能填进到手价栏。搜索词也变了，无法据此认定店铺改了价。[回查原始批次](data/raw_mc/mc_taobao_20261218_cron01.csv)（表头计第 1 条）
+<!-- END AUTO:quote -->
 
 ## 20 元以下的链接占多少？
 
@@ -94,6 +119,6 @@ python -m pip install -r requirements.txt
 python run_pipeline.py --check
 ```
 
-`--check` 在临时空目录从原始 CSV 和冻结标注重算，校验发布表、文档、交互报告并运行测试。要在当前工作区更新派生文件，运行 `python run_pipeline.py`。原始记录和标注不参与写回。
+`--check` 在临时空目录从原始 CSV 和冻结标注重算，校验结果表、文档、交互报告并运行测试。另行核对已发布的 PDF 与 Excel，两份附件不参与数据重算。要在当前工作区更新派生文件，运行 `python run_pipeline.py`。原始记录和标注不参与写回。
 
 [数据登记规则](data/raw_mc/_batches.md) · [完整方法与结果表](docs/METHODS.md) · [面试问答](docs/INTERVIEW_QA.md) · [项目表述](docs/RESUME_BULLETS.md)

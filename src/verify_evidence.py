@@ -54,11 +54,62 @@ def check_data(chk, tb, obs, root):
     exact("权重对账", "裸计数当作人数", obs.loc[obs.sales_kind.ne("付款"), "pay_min"].notna().sum(), 0)
     queue = read("mc_price_review")
     exact("核价清单", "链接数", queue.item_id.nunique(), 56)
-    exact("核价清单", "候选组", queue.groupby(["brand", "spec_value", "spec_unit", "unit_count"]).ngroups, 15)
+    exact("核价清单", "候选组", queue.groupby(["brand", "spec_value", "spec_unit", "unit_count", "total_ml", "boxes"]).ngroups, 15)
     case = queue[queue.brand.eq("瑞幸") & queue.spec_value.eq(18) & queue.unit_count.eq(32)]
     exact("核价清单", "案例五价", sorted(case.price), [7.48, 7.48, 8.5, 52.8, 54.22])
     exact("核价清单", "标称毫升量", set(case.total_ml.astype(int)), {576})
     exact("核价清单", "未填真实核价结果", queue.review_status.str.startswith("待核").sum(), len(queue))
+
+    exact("核价清单", "筛选过程", read("mc_review_filter")["保留链接数"].tolist(), [893, 609, 87, 56])
+    packs = read("mc_pack_audit").set_index("item_id")
+    exact("核价清单", "双盒件数", packs.loc[1073901645166, "unit_count"], 60)
+    exact("核价清单", "双盒毫升", packs.loc[1073901645166, "total_ml"], 1080)
+    exact("核价清单", "同店低价标题", len(case.loc[case.price.eq(7.48), ["shop_clean", "title"]].drop_duplicates()), 1)
+    follow = read("mc_review_followup").set_index("item_id")
+    visits = read("mc_review_waves")
+    history = read("mc_review_trace")
+    exact("候选复检", "链接集合", sorted(follow.index), sorted(queue.item_id))
+    exact("候选复检", "后续波次", visits["批次文件"].nunique(), 6)
+    exact("候选复检", "后续采样日", visits["波次开始"].str[:10].nunique(), 5)
+    exact("候选复检", "链接与波次组合", len(visits.drop_duplicates(["item_id", "批次文件"])), 336)
+    covered = set(follow.index[follow["复采原词数"].gt(0)])
+    target = set(follow.index) - covered
+    exact("候选复检", "复采过原词的链接", len(covered), 16)
+    exact("候选复检", "低价两条均缺原词", len(set(case.loc[case.price.eq(7.48), "item_id"]) & target), 2)
+    old = history.loc[history["阶段"].eq("基线")]
+    later = history.loc[history["阶段"].eq("复检")]
+    exact("候选复检", "基线记录", len(old), 210)
+    exact("候选复检", "后续记录", len(later), 43)
+    same = set(zip(old.item_id, old.keyword)) & set(zip(later.item_id, later.keyword))
+    recaptured, repeated = set(later.item_id), {i for i, _ in same}
+    exact("候选复检", "原词再见", len(repeated), 7)
+    exact("候选复检", "仅其他词且原词有复采", len((recaptured - repeated) & covered), 3)
+    exact("候选复检", "未命中但复采过原词", len(covered - recaptured), 6)
+    exact("候选复检", "原词未采而仅其他词命中", len(recaptured & target), 0)
+    p = old[old.item_id.isin(target) & old.page.eq(1)]
+    words = {word: set(g.item_id) for word, g in p.groupby("keyword")}
+    a, b = "咖啡液 18ml", "咖啡液 200ml"
+    exact("补搜", "逐词与重复", [len(words[a]), len(words[b]), len(words[a] & words[b])], [12, 13, 1])
+    exact("补搜", "来自同一批", sorted(p.loc[p.keyword.isin([a, b]), "source_file"].unique().tolist()),
+          ["mc_taobao_s2_b03.csv"])
+    for n, expected_count, best, ties in [(1, 16, 13, 1), (2, 120, 24, 1), (3, 560, 29, 2)]:
+        sizes = [len(set().union(*(words[k] for k in keys))) for keys in combinations(words, n)]
+        exact("补搜", f"{n} 词组合数与并列解", [len(sizes), max(sizes), sizes.count(max(sizes))],
+              [expected_count, best, ties])
+
+    def unique_count(ids):
+        rows = queue[queue.item_id.isin(ids)]
+        return len(rows.dropna(subset=["shop_clean"]).drop_duplicates(["shop_clean", "title"])) + int(
+            rows.shop_clean.isna().sum())
+
+    exact("补搜", "同店同标题合并", [unique_count(words[a] | words[b]), unique_count(target)], [22, 38])
+    double = later[later.item_id.eq(983368036129) & later.source_file.eq("mc_taobao_20261218_cron01.csv")]
+    exact("复检多价", "记录号", double.csv_record.tolist(), [268, 379])
+    exact("复检多价", "两次搜索", double.keyword.tolist(), ["咖啡液 家用", "浓缩咖啡液"])
+    exact("复检多价", "秒差", pd.to_datetime(double.collected_at).diff().iloc[1].total_seconds(), 19)
+    exact("复检多价", "逐次报价", double.price.tolist(), [47.8, 8.5])
+    chk("复检多价", "中位数", double.price.median(), 28.15, 1e-8)
+    exact("复检多价", "未出现的中位数", double.price.eq(28.15).sum(), 0)
 
     pairs = read("mc_multiday_pairs")
     waves = read("mc_multiday_waves")
@@ -112,6 +163,8 @@ def check_data(chk, tb, obs, root):
 TEXT_RULES = {
     "README.md": [
         ("## 7.48 元", "先不跟价", "核价清单", "结算价"),
+        ("## 只能再搜", "120 种", "24/40", "22/38", "同一批次", "无法预测"),
+        ("## 为什么不能", "983368036129", "19 秒", "47.80", "8.50", "28.15", "不能填进到手价栏"),
         ("## 20 元", "7 个移入", "2 个移出", "6 个在其他档位间变化"),
         ("## 数据边界", "4,367 条展示", "1,340 个链接", "淘宝 893 个、京东 21 个",
          "统计周期未知", "718 个为正", "19.90 元", "16.80 元", "7 个采样日、13 个波次、36 对",
@@ -120,17 +173,22 @@ TEXT_RULES = {
     ],
     "SUMMARY.md": [
         ("## 先查", "7.48 元到 54.22 元", "待核"),
+        ("## 复检没找到", "40 个", "24 个 ID", "同一批次"),
         ("## 读数边界", "淘宝 893", "京东仅 21", "103 个共同链接中有 30 个",
          "只有 28 个", "周期未知"),
     ],
     "docs/INTERVIEW_QA.md": [
+        ("### 4.", "609 个", "87 个", "60 颗", "56 个"),
+        ("### 8.", "虚构示例", "49.48 元", "90 组"),
+        ("### 9.", "120 种", "24/40", "同一批"),
+        ("### 11.", "19 秒", "28.15 元"),
         ("### 5.", "448/893", "396/815"),
         ("### 14.", "718", "16.80", "37.38", "敏感性"),
         ("### 22.", "51 个", "22 个", "4 个"),
         ("### 26.", "12 个", "4 个", "不把这条写进选品建议"),
     ],
     "docs/RESUME_BULLETS.md": [
-        ("## 店铺", "15 组、56 个待核价链接", "15 个跨档链接"),
+        ("## 店铺", "15 组、56 个待核价链接", "15 个跨档链接", "模拟数据", "120 种双词组合", "24 个 ID"),
         ("## 数据", "4,367", "7 个采样日", "13 个波次", "36 对"),
     ],
     "docs/METHODS.md": [
@@ -139,6 +197,8 @@ TEXT_RULES = {
         ("### 3.6", "探索数据后确定", "0.0109", "−0.3308 至 0.6362", "12 折", "4 折"),
         ("### 3.7", "41 个相邻对", "19 对", "8 个不同词"),
         ("### 3.8", "51 个", "158 个"),
+        ("### 3.10", "210 行", "43 行", "24/40", "22/38", "29/40", "同一批次"),
+        ("### 3.11", "虚构示例", "49.48", "4.99", "10 组"),
         ("### 3.9", "−2.28、−1.59、+6.97", "未固定相同广告位"),
     ],
 }

@@ -54,6 +54,15 @@ async function check(browser) {
   await locator("count").fill("32");
   assert.equal(await text("status"), "待补复核依据");
   await locator("memo").fill('=1+1,测试"引号"\n测试换行');
+  assert.equal(await text("status"), "待补复核依据");
+  await locator("capacity").fill("25");
+  assert.equal(await text("status"), "容量不符");
+  await locator("capacity").fill("18");
+  await locator("variant").fill("模拟款式");
+  await locator("checkedAt").fill("2026-12-18T11:30");
+  await locator("city").fill("杭州");
+  assert.equal(await text("status"), "待补复核依据");
+  await locator("terms").fill("测试免邮条件");
   assert.equal(await text("status"), "人工标为可比");
   assert.match(await text("unit"), /2\.00 元/);
   await choose("group",groups.find(x => !x.includes("瑞幸")));
@@ -77,10 +86,92 @@ async function check(browser) {
   assert.equal(csv.split('"人工标为可比","2.00"').length, 2);
   assert.ok(csv.includes('"件数不符",""'));
   for (const key of ids) assert.equal(csv.split('"' + key + '"').length, 2);
+  const backup = page.waitForEvent("download");
+  await locator("saveFile").click();
+  const filePath = await (await backup).path();
+  const json = JSON.parse(fs.readFileSync(filePath,"utf8"));
+  assert.equal(json.records.length, 2);
+  assert.ok(!JSON.stringify(json).includes("人工标为可比"));
   await page.reload();
   assert.equal(await locator("paid").inputValue(), "");
   assert.equal(await text("status"), "待核");
 
+  async function load(payload) {
+    await page.evaluate(() => {document.getElementById("feedback").textContent = "";});
+    await locator("importFile").setInputFiles({name:"sample.json", mimeType:"application/json",
+      buffer:Buffer.from(JSON.stringify(payload))});
+    await page.waitForFunction(() => document.getElementById("feedback").textContent !== "");
+    return text("feedback");
+  }
+  for (const invalid of [
+    {...json, snapshot:"old"},
+    {...json, records:[...json.records,json.records[0]]},
+    {...json, records:[json.records[0],{...json.records[1], id:"nonexistent"}]},
+    {...json, records:[{id,entry:{...json.records[0].entry,paid:"-1"}}]},
+    {...json, records:[{id,entry:{...json.records[0].entry,state:"人工标为可比"}}]},
+    {...json, records:[{id,entry:{...json.records[0].entry,checkedAt:"2026-02-31"}}]}
+  ]) {
+    assert.match(await load(invalid), /未导入/);
+    assert.equal(await locator("paid").inputValue(),"");
+  }
+  assert.match(await load(json),/已恢复 2/);
+  assert.equal(await locator("paid").inputValue(),"64");
+  assert.equal(await text("status"),"人工标为可比");
+  assert.match(await load(json),/已恢复 0/);
+  await locator("paid").fill("65");
+  assert.match(await load(json),/冲突/);
+  assert.equal(await locator("paid").inputValue(),"65");
+  await locator("example").click();
+  assert.equal(await text("seen"),"原词未复采");
+  assert.match(await text("historyNote"),/不能据此判断/);
+  await locator("showDouble").click();
+  assert.match(await text("historyRows"),/28.15/);
+  assert.match(await text("traceRows"),/47.80/);
+  assert.match(await text("traceRows"),/记录 379/);
+  assert.equal(await text("wordCount"),"24 / 40");
+  await choose("keyMode","同店同标题合并");
+  assert.equal(await text("wordCount"),"22 / 38");
+  await choose("budget","3");
+  assert.equal(await text("wordCount"),"27 / 38");
+  await choose("keyMode","商品ID");
+  assert.equal(await text("wordCount"),"29 / 40");
+  await choose("budget","1");
+  assert.equal(await text("wordCount"),"13 / 40");
+  await page.locator('#wordOptions [aria-pressed=true]').first().click();
+  assert.equal(await text("wordCount"),"0 / 40");
+  await page.locator('[data-word="咖啡液 18ml"]').click();
+  assert.equal(await text("wordCount"),"12 / 40");
+  await locator("wordHits").locator("..").locator("summary").click();
+  await locator("wordHits").locator("button").first().click();
+  assert.match(await text("historyNote"), /咖啡液 18ml/);
+  assert.equal(await text("minNet"),"—");
+  await locator("demo").click();
+  assert.match(await text("scenarioTag"), /虚构/);
+  assert.equal(await text("minNet"),"¥49.48");
+  assert.match(await text("calculated"), /5.40 元/);
+  assert.match(await text("decision"),/需补 10/);
+  await locator("stock").fill("100");
+  await locator("net").fill("49.47");
+  assert.match(await text("decision"),/贡献未达标/);
+  await locator("net").fill("49.48");
+  assert.match(await text("decision"),/两项条件满足/);
+  await locator("fee").fill("100");
+  assert.equal(await text("minNet"),"—");
+  await locator("fee").fill("0");
+  assert.equal(await text("minNet"),"¥47.00");
+  await locator("clearScenario").click();
+  assert.equal(await text("minNet"),"—");
+  // 以整数分验证任一非零解：该价格刚好可行，少一分不可行。
+  assert.equal(await page.evaluate(() => {
+    for (const cents of ["0","0.01","2.19","10","590.37"]) {
+      for (const fee of ["0","0.01","1","7.99","20","99.99"]) {
+        const r=contribution({net:"1",goods:cents,fee,delivery:"0",extra:"0",goal:"0",stock:"1",orders:"2"});
+        const valid=n => n > 0 && n - Math.ceil(n*Math.round(+fee*100)/10000) >= Math.round(+cents*100);
+        if (!valid(r.min) || valid(r.min-1)) return false;
+      }
+    }
+    return true;
+  }), true);
   for (const option of await values("scenario")) {
     await choose("scenario", option);
     assert.equal(await page.locator(".band").count(), 6);
@@ -130,7 +221,7 @@ async function check(browser) {
     assert.ok(overflow <= 1, width + "px 页面溢出 " + overflow + "px");
   }
   assert.deepEqual(errors, []);
-  console.log("核价交互通过：56 个链接、CSV、5 种价格口径、4 种换算条件、72 个范围对照、8 种窗口宽度。");
+  console.log("核价交互通过：56 个链接、CSV、备份恢复、补词组合、活动价、5 种价格口径、4 种换算条件、72 个范围对照、8 种窗口宽度。");
 }
 
 (async () => {

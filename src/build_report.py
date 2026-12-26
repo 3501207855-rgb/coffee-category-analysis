@@ -1,9 +1,12 @@
 """从发布表生成不依赖网络的交互报告和 GitHub 可直接显示的主图。"""
 import argparse
 import csv
+from hashlib import sha256
 from html import escape
 import json
 from pathlib import Path
+from datetime import datetime
+from string import Template
 import sys
 
 SRC = Path(__file__).resolve().parent
@@ -38,7 +41,13 @@ def payload():
         if row["H7_FDR_q值"]:
             row["H7_FDR_q值"] = f'{float(row["H7_FDR_q值"]):.4f}'
     page = [r for r in read("mc_page_overlap") if "_cron" in r["批次文件"]]
+    shortlist_id = sha256(inline_json(shortlist).encode("utf-8")).hexdigest()[:16]
+    visits = read("mc_review_waves")
+    follow = read("mc_review_followup")
+    records = read("mc_review_trace")
     return {
+        "snapshot": shortlist_id, "follow": follow, "visits": visits, "records": records,
+        "plans": read("mc_review_query_plan"), "funnel": read("mc_review_filter"),
         "caseIds": [r["item_id"] for r in case], "items": shortlist,
         "threshold": read("mc_price_threshold"), "forms": read("mc_form_sensitivity"),
         "weights": read("mc_demand_weighted"), "bands": read("mc_priceband_supply_vs_demand"),
@@ -93,18 +102,78 @@ def cover(data):
     return "\n".join(parts) + "\n"
 
 
+def portfolio(data):
+    """两页投递版。基线、复检和补词使用公开表。试算只用静态标明的虚构条件。"""
+    rows = [r for r in data["items"] if r["item_id"] in data["caseIds"]]
+    rows.sort(key=lambda r: (float(r["price"]), r["item_id"]))
+    low, high = float(rows[0]["price"]), float(rows[-1]["price"])
+    bars = []
+    for r in rows:
+        p = float(r["price"])
+        color, bold = ("low", "lowest") if p == low else ("", "")
+        bars.append(
+            f'<div class="bar"><span>{escape(r["shop_clean"] or "未识别")}</span>'
+            f'<small>{r["item_id"][-6:]}</small><i><em class="{color}" style="width:{p/high*100:.2f}%"></em></i>'
+            f'<b class="{bold}">{p:.2f}</b><span>{int(r["observations"])}</span></div>')
+    follow = data["follow"]
+    covered = sum(int(r["复采原词数"]) > 0 for r in follow)
+    later = sum(int(r["再次命中波次"]) > 0 for r in follow)
+    same = sum(int(r["其中同词波次"]) > 0 for r in follow)
+    options = {r["计数口径"]: r for r in data["plans"] if r["可增补词数"] == "2"}
+    full, alt = options["商品ID"], options["同店同标题合并"]
+    a, b = full["词组"].split("、")
+    target = {r["item_id"] for r in follow if r["复采原词数"] == "0"}
+    def ids(word):
+        return {r["item_id"] for r in data["records"] if r["阶段"] == "基线" and
+                r["item_id"] in target and r["keyword"] == word and r["page"] == "1"}
+    case = next(r for r in data["visits"] if r["item_id"] == "983368036129" and
+                r["批次文件"] == "mc_taobao_20261218_cron01.csv")
+    events = sorted([r for r in data["records"] if r["item_id"] == case["item_id"]
+                     and r["source_file"] == case["批次文件"]], key=lambda r: r["collected_at"])
+    if len(events) != 2 or case["中位价曾展示"] != "否" or any(
+            r["标题同基线"] != "是" or r["is_ad"] != "1" for r in events):
+        raise ValueError("双价案例条件发生变化")
+    times = [datetime.fromisoformat(r["collected_at"]) for r in events]
+    seconds = int((times[1] - times[0]).total_seconds())
+    sep = f'<div class="clock">{seconds} 秒</div>'
+    event_html = sep.join(f'<div><p>{r["collected_at"][11:]}　/　{escape(r["keyword"])}</p>'
+                          f'<b>¥{float(r["price"]):.2f}</b></div>' for r in events)
+    groups = {(r["brand"], r["spec_value"], r["unit_count"], r["boxes"]) for r in data["items"]}
+    labels = ["淘宝标题含咖啡液", "识别出品牌线索", "毫升多件装可换算", f"同规格候选 · {len(groups)} 组"]
+    funnel = "".join(f'<div><small>{label}</small><b>{r["保留链接数"]}</b><span>个链接</span></div>'
+                     for label, r in zip(labels, data["funnel"], strict=True))
+    regular, clean = [next(r for r in data["threshold"] if r["口径"] == key)
+                      for key in ("链接中位价", "剔除任一质量标记")]
+    def display(r):
+        return f'{r["低于20元"]}/{r["链接数"]}（{float(r["低于20元占比%"]):.2f}%）'
+    small = next(r for r in data["forms"] if r["情景"] == "整件量可算" and r["淘宝形态"] == "浓缩小包装")
+    return Template((SRC / "portfolio.html").read_text("utf-8")).substitute(
+        repo="https://github.com/3501207855-rgb/coffee-category-analysis", low=f"{low:.2f}",
+        total=regular["链接数"], funnel=funnel, bars="\n".join(bars),
+        threshold=f"按链接中位价为 {display(regular)}，剔除质量标记后为 {display(clean)}。",
+        coverage=f'浓缩小包装 {small["形态总链接数"]} 条中，只有 {small["有效链接数"]} 条可推算整件容量。',
+        seconds=seconds, events=event_html, middle=f'{float(case["展示价中位"]):.2f}',
+        item=case["item_id"], file=case["批次文件"], records=" 和 ".join(r["csv_record"] for r in events),
+        covered=covered, missing=len(target),
+        followup=f'后续 {follow[0]["后续完整波次"]} 个淘宝波次中，{later} 条再次出现，其中 {same} 条在原词下命中。',
+        best=full["基线覆盖"], word1=escape(a), word2=escape(b), choices=full["备选词数"],
+        pairs=full["遍历组合数"], first=len(ids(a)), last=len(ids(b)), overlap=len(ids(a) & ids(b)),
+        alt=alt["目标数"], altbest=alt["基线覆盖"])
+
+
 def rendered():
     data = payload()
     text = (SRC / "report.html").read_text(encoding="utf-8")
     for token, content in [
         ("@@CSS@@", (SRC / "report.css").read_text(encoding="utf-8")),
-        ("@@JS@@", (SRC / "report.js").read_text(encoding="utf-8")),
+        ("@@JS@@", "\n".join((SRC / name).read_text(encoding="utf-8")
+                             for name in ["report.js", "review.js"])),
         ("@@DATA@@", inline_json(data)),
     ]:
         if text.count(token) != 1:
             raise ValueError(f"模板占位符缺失或重复 {token}")
         text = text.replace(token, content)
-    return {"visual_report.html": text, "price-check.svg": cover(data)}
+    return {"visual_report.html": text, "price-check.svg": cover(data), "portfolio.html": portfolio(data)}
 
 
 def main():

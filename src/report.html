@@ -13,7 +13,7 @@
 <header>
 <div class="shell mast">
   <a class="brand" href="#main"><svg viewBox="0 0 40 40" width="32" height="32" aria-hidden="true"><rect width="40" height="40" fill="#145746" rx="12"/><ellipse transform="rotate(36 20 20)" cx="20" cy="20" rx="9" ry="14" fill="#f7efdf"/><path d="M28 8 C12 14 26 25 11 32" fill="none" stroke="#145746" stroke-width="2.5"/></svg>咖啡液研究</a>
-  <nav aria-label="报告目录"><a href="#review">竞品核价</a><a href="#structure">价格带</a><a href="#form">包装形态</a><a href="#time">跨天复检</a><a href="#audit">数据边界</a></nav>
+  <nav aria-label="报告目录"><a href="#review">竞品核价</a><a href="#plan">补搜词</a><a href="#margin">活动试算</a><a href="#structure">价格带</a><a href="#time">跨天复检</a><a href="#audit">边界</a></nav>
   <button class="outline" id="print" type="button">打印报告</button>
 </div>
 </header>
@@ -24,7 +24,7 @@
   <p class="eyebrow"><span class="dot"></span>电商运营案例　/　淘宝 · 京东</p>
   <h1>同样写着 32 杯，<br><em id="heroPrice"></em> 元能跟吗？</h1>
   <p id="introText"></p>
-  <div class="quick"><a class="btn" href="#review">查看核价清单 <span>↓</span></a><a class="link" href="#time">复查跨天价格 ↘</a></div>
+  <div class="quick"><a class="btn" href="#review">查看核价清单 <span>↓</span></a><a class="link" href="#plan">两次搜索怎么选词 ↘</a></div>
  </div>
  <div class="heroArt" aria-hidden="true">
  <svg viewBox="0 0 480 330" width="480" height="330" fill="none">
@@ -76,6 +76,7 @@
  <div class="sectionhead"><div><span class="label">01　/　核价清单</span><h2>哪些报价值得回查？</h2></div>
   <div class="actions"><button type="button" id="example" class="outline">回到 32 杯案例</button><button type="button" id="download" class="btn">导出全部 CSV ↓</button></div>
  </div>
+ <div id="funnel" aria-label="从标题命中到待核清单"></div>
  <div class="desk">
  <div class="queue">
   <label for="group">筛选品牌与标称规格</label>
@@ -84,12 +85,22 @@
   <div class="titles"><span>店名 / ID 尾号</span><span>展示价（元）</span><span>展示次数</span></div>
   <div id="list" aria-label="选择待核链接"></div>
   <p class="note" id="duplicate"></p>
-  <p class="micro">同一品牌、标称单件毫升量和件数相同的链接放在一组。口味、赠品、包装和资格仍需确认。条形长度按本组最高价缩放。</p>
+  <p class="micro">先按品牌、标称单件量、件数与包装层级分组。条形按组内最高展示价缩放。点击一行，查看这条链接的复检记录。</p>
+  <div id="history">
+   <div class="cap"><h3>后来还能搜到吗？</h3><span id="seen" class="status"></span></div>
+   <p id="historyNote"></p>
+   <div id="historyRows"></div>
+   <p class="micro">每格为一次固定词表复检。空白处没有观测价。低价和高价同时出现时，两者都保留。</p>
+   <details id="trace"><summary id="traceLabel"></summary>
+    <p class="micro">按采集时间排列。文件名和记录号可回查项目 data/raw_mc 目录中的 CSV，表头计为第 1 条。</p>
+    <div id="traceRows" class="scroll"></div>
+   </details>
+  </div>
  </div>
  <div class="inspect">
   <div class="cap"><strong>单条复核</strong><span class="status" id="status"></span></div>
   <h3 id="itemTitle"></h3>
-  <p class="meta" id="detail"></p>
+  <p class="meta" id="detail"></p><p class="note" id="watch"></p>
   <details id="record"><summary>核对最早一行数据</summary><p class="micro" id="source"></p></details>
   <div class="formgrid">
    <label class="wide">核对结果<select id="state" data-entry>
@@ -97,17 +108,77 @@
    </select></label>
    <label>到手总价（含运费，元）<input type="number" id="paid" min="0.01" step="0.01" inputmode="decimal" placeholder="待核实" data-entry></label>
    <label>实际件数<input type="number" id="count" min="1" max="100000" step="1" inputmode="numeric" placeholder="待核实" data-entry></label>
-   <label class="wide">时间、地区、优惠条件和证据位置<textarea rows="2" id="memo" maxlength="600" data-entry placeholder="记录所选口味、规格、优惠资格和复核依据"></textarea></label>
+   <label>单件容量（ml）<input type="number" step="0.01" min="0.01" max="100000" inputmode="decimal" id="capacity" data-entry placeholder="按所选规格"></label>
+   <label>口味或所选款式<input id="variant" maxlength="80" data-entry placeholder="按所选款式"></label>
+   <label class="wide">核价时间（北京时间）<input type="datetime-local" id="checkedAt" data-entry></label>
+   <label>地区（只填城市）<input id="city" maxlength="30" data-entry placeholder="城市"></label>
+   <label>优惠和运费条件<input id="terms" maxlength="120" data-entry placeholder="资格、券、运费"></label>
+   <label class="wide">证据位置及备注<textarea rows="2" id="memo" maxlength="600" data-entry placeholder="填脱敏截图编号或复核依据"></textarea></label>
   </div>
   <output id="unit" aria-live="polite"></output>
   <p class="micro" id="saved" role="status"></p>
  </div>
  </div>
- <p class="subtle">填写内容只保留在当前页面。切换链接会保留记录，刷新或关闭会清空。离开前请导出 CSV，勿填写账号或收货地址。</p>
+ <div class="backup">
+  <div><strong id="savedCount"></strong><p class="micro">仅在本页暂存。换链接会保留，刷新或关闭后清空。保存 JSON 可下次接着填，CSV 用于交接。勿录入个人信息。</p></div>
+  <div class="actions"><button class="outline" id="saveFile" type="button">保存进度</button>
+  <button class="outline" id="loadFile" type="button">恢复进度</button>
+  <input type="file" id="importFile" accept=".json,application/json" hidden></div>
+ </div><p class="micro" id="feedback" role="status"></p>
+</section>
+
+<section id="plan" class="block">
+ <div class="sectionhead"><div><span class="label">02　/　补搜词</span><h2>只能再搜两次，先搜什么？</h2></div>
+  <button class="outline" type="button" id="showDouble">看同一链接 19 秒内的两个价格 ↑</button>
+ </div>
+ <p class="lede" id="planNote"></p>
+ <div class="panel planCard">
+  <div>
+   <div class="planOptions">
+    <label>补搜词数<select id="budget"><option value="1">1 个词</option><option value="2" selected>2 个词</option><option value="3">3 个词</option></select></label>
+    <label>计数方式<select id="keyMode"><option>商品ID</option><option>同店同标题合并</option></select></label>
+   </div>
+   <p id="selectNote" class="micro"></p><div id="wordOptions"></div>
+   <button class="outline" id="bestWords" type="button">恢复覆盖最多的组合</button>
+  </div>
+  <div class="resultBox" aria-live="polite">
+   <p>在基线覆盖的目标数</p><p id="wordCount" class="big"></p><div id="wordTrack"></div>
+   <p id="wordResult"></p><p id="wordCompare" class="micro"></p>
+   <details><summary>查看所选词覆盖的候选链接</summary><div id="wordHits"></div></details>
+  </div>
+ </div>
+ <p class="subtle">只用基线第一页的记录，按所选词命中过的对象取并集。同店同标题合并时，店名缺失的链接仍分开计。结果反映历史样本，无法预估未来命中率。实际复检时还要记录同词页深、登录状态、采集时间和所选规格。</p>
+</section>
+
+<section id="margin" class="block">
+ <div class="sectionhead"><div><span class="label">03　/　活动试算</span><h2>能守住单笔贡献和库存吗？</h2></div>
+  <div class="actions"><button class="outline" id="demo" type="button">载入虚构示例</button><button class="outline" id="clearScenario" type="button">清空试算</button></div>
+ </div>
+ <p class="lede">适用于一单一组、包邮、无平台补贴的简化情景。只填自家活动的假设。优惠已计入买家实付，不能再从成本中重复扣减。</p>
+ <div class="panel planCard">
+  <div><div class="cap"><h3>每单金额（元）</h3><span class="status" id="scenarioTag">等待输入</span></div>
+   <div class="formgrid" id="mathInputs">
+    <label>券后实付价<input id="net" type="number" step="0.01" min="0.01" inputmode="decimal"></label>
+    <label>整组进货成本<input id="goods" type="number" step="0.01" min="0" inputmode="decimal"></label>
+    <label>包装及发货运费<input id="delivery" type="number" step="0.01" min="0" inputmode="decimal"></label>
+    <label>其他单笔变动成本<input id="extra" type="number" step="0.01" min="0" inputmode="decimal"></label>
+    <label>费率（%）<input id="fee" type="number" step="0.01" min="0" max="99.99" inputmode="decimal"></label>
+    <label>目标单笔贡献<input id="goal" type="number" step="0.01" min="0" inputmode="decimal"></label>
+    <label>可售组数<input id="stock" type="number" min="0" step="1" inputmode="numeric"></label>
+    <label>计划活动单数<input id="orders" type="number" min="1" step="1" inputmode="numeric"></label>
+   </div>
+   <p class="micro">其他单笔成本可含推广分摊和预估退损。确实没有的项目填 0。试算只在当前页有效，不随核价记录导出。</p>
+  </div>
+  <div class="resultBox" aria-live="polite">
+   <p>满足目标的最低实付价</p><div id="minNet" class="big">—</div>
+   <dl id="calculated"></dl><strong id="decision"></strong>
+   <p class="micro">单笔贡献 = 实付价 − 按费率扣费 − 进货成本 − 履约成本 − 其他单笔成本。费额和最低价向上取整到分。未计固定费用和税费，无法据此认定实际利润或报名资格。</p>
+  </div>
+ </div>
 </section>
 
 <section id="structure" class="block">
- <div class="sectionhead"><div><span class="label">02　/　价格带</span><h2>20 元上下，各有多少链接？</h2></div>
+ <div class="sectionhead"><div><span class="label">04　/　价格带</span><h2>20 元上下，各有多少链接？</h2></div>
  <label>选择统计口径<select id="scenario"></select></label></div>
  <div class="split">
   <div class="panel"><h3>六个价格带的链接数量</h3><p class="micro" id="bandHint"></p><div id="bandRows"></div></div>
@@ -124,7 +195,7 @@
 </section>
 
 <section id="form" class="block">
- <div class="sectionhead"><div><span class="label">03　/　换算覆盖</span><h2>一盒多少钱，一杯又是多少钱？</h2></div>
+ <div class="sectionhead"><div><span class="label">05　/　换算覆盖</span><h2>一盒多少钱，一杯又是多少钱？</h2></div>
  <label>选择规格证据<select id="formFilter"><option>整件量可算</option><option>仅件数明确</option><option>仅推定单件</option><option>再剔除质量标记</option></select></label></div>
  <p class="lede">先看可换算的分母。大包装可能由标题推定为单件，缺少浓度和冲调比例时，每 100 ml 展示价无法代表饮用一杯的成本。</p>
  <div id="forms" class="panel" aria-live="polite"></div>
@@ -132,7 +203,7 @@
 </section>
 
 <section id="time" class="block">
- <div class="sectionhead"><div><span class="label">04　/　跨天复检</span><h2>搜索页变贵，原来的链接也涨价吗？</h2></div></div>
+ <div class="sectionhead"><div><span class="label">06　/　跨天复检</span><h2>搜索页变贵，原来的链接也涨价吗？</h2></div></div>
  <div class="controls"><label>平台<select id="platform"><option>淘宝</option><option>京东</option></select></label>
  <label>两次采集<select id="pair"></select></label>
  <label>链接范围<select id="scope"><option>完整结果页</option><option>标题含咖啡液</option></select></label></div>
@@ -156,7 +227,7 @@
 </section>
 
 <section id="audit" class="block">
- <div class="sectionhead"><div><span class="label">05　/　证据边界</span><h2>哪些判断还要补证据？</h2></div></div>
+ <div class="sectionhead"><div><span class="label">07　/　证据边界</span><h2>哪些判断还要补证据？</h2></div></div>
  <div class="split">
   <article class="panel"><h3>标题与店名只能提供线索</h3><div id="auditRows"></div>
   <p class="micro">形态及品牌分层是分层抽样，历史表头“店铺类型”指品牌分层。品类边界混合了候选抽样和标题命中抽样。样本内相符率不能当作总体准确率。</p></article>

@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>咖啡液竞品核价与活动判断 | 电商运营作品</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'">
+<style>
+@page{size:A4;margin:0}
+*{box-sizing:border-box}
+:root{--ink:#133e35;--shade:#48635a;--teal:#166351;--paper:#faf9f3;--wash:#e6eee6;--warm:#f7ecdb;--accent:#a9431c;--rule:#cfdacf}
+body{margin:0;background:#d9e1db;color:var(--ink);font-family:"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif;font-size:14px;line-height:1.58;font-variant-numeric:tabular-nums}
+h1,h2,h3,p,figure{margin:0}
+a{color:var(--teal);text-underline-offset:3px}
+.page{width:210mm;height:296.9mm;position:relative;background:var(--paper);margin:25px auto;padding:31px 48px 32px;break-after:page;box-shadow:0 12px 60px #12382b20}
+.page:last-child{break-after:auto}
+.top,.foot,.row,.numbers,.between,.hero,.bar,.two,.label{display:flex;align-items:center}
+.top,.foot,.between{justify-content:space-between}
+.top{font-weight:700;letter-spacing:.04em;border-bottom:1px solid var(--ink);padding-bottom:10px;margin-bottom:16px;font-size:13px}
+.top span:last-child{font-weight:600;color:var(--shade);font-size:12px}
+.bean{display:inline-block;width:14px;height:21px;transform:rotate(34deg);border-radius:50%;background:var(--teal);position:relative;margin:0 13px 0 3px}
+.bean:after{content:"";position:absolute;inset:0 auto 0 40%;border-left:2px solid #fff;border-radius:50%;width:5px}
+.hero{justify-content:space-between;padding:0 0 13px;gap:10px}
+h1{font:700 36px/1.34 "SimSun","Noto Serif CJK SC","Microsoft YaHei",serif;letter-spacing:-.03em}
+h1 em{font:700 50px/1.1 Georgia,serif;color:var(--accent);font-style:normal}
+h2{letter-spacing:-.02em;font-size:22px;line-height:1.5}
+h3{font-size:16px;line-height:1.5}
+.hero p{margin-top:12px;line-height:1.8;font-size:15px}
+.hero svg{flex:0 0 191px;width:191px}
+.numbers{border-radius:13px;background:var(--ink);color:var(--paper);padding:14px 0}
+.numbers div{flex:1;padding:0 14px 0 22px;border-right:1px solid #ffffff50}
+.numbers div:last-child{border:0}
+.numbers small{display:block;color:#dcece1;font-size:12px}
+.numbers b{font:700 34px/1.33 Georgia,serif;margin-right:5px}
+.numbers span{font-size:12px}
+.label{gap:11px;font-weight:700;color:var(--accent);font-size:13px;margin:16px 0 6px;letter-spacing:.04em}
+.label:after{content:"";height:1px;flex:1;background:var(--rule)}
+.tip{color:var(--shade);font-size:12px;line-height:1.65}
+.bars{padding:5px 0 8px}
+.bar{display:grid;grid-template-columns:125px 93px minmax(0,1fr) 70px 68px;gap:6px;padding:4px 0;font-size:14px;line-height:1.48}
+.bar small{font-size:13px;font-family:Consolas,monospace;color:var(--shade)}
+.bar i{display:block;background:#dfe8df;border-radius:4px;overflow:hidden;height:12px}
+.bar em{display:block;background:var(--teal);height:100%;border-radius:4px}
+.bar .low{background:var(--accent)}
+.bar b{text-align:right;font-size:16px}
+.bar span:last-child{text-align:right}
+.bar .lowest,.orange{color:var(--accent)}
+.bar.head{font-size:12px;color:var(--shade);border-bottom:1px solid var(--rule);margin-bottom:3px}
+.callout{background:var(--warm);color:#75391e;border-left:3px solid #cc632b;padding:11px 15px;border-radius:0 8px 8px 0;font-size:14px}
+.callout strong{color:#813c1d}
+.two{align-items:stretch;gap:15px}
+.two>div{flex:1;min-width:0}
+.box{background:var(--wash);padding:14px 17px;border-radius:10px}
+.two p{font-size:13px;margin-top:5px}
+.steps{display:grid;grid-template-columns:1fr 1fr 1fr;gap:23px;margin:12px 0 0}
+.steps h3{margin:0 0 6px}
+.steps p{font-size:13px}
+i.num{font:italic 700 19px Georgia,serif;color:var(--accent);margin-right:6px}
+.foot{position:absolute;bottom:24px;left:48px;right:48px;border-top:1px solid var(--rule);padding-top:10px;font-size:11.5px;color:var(--shade)}
+.foot a{font-weight:600}
+.bottom{margin-top:12px}
+#second h1{font-size:33px;margin-bottom:10px}
+.event{display:grid;grid-template-columns:1fr 66px 1fr;align-items:center;margin:10px 0;background:var(--ink);color:white;padding:12px 25px;border-radius:13px}
+.event p{font-size:13px;color:#ddeddf}
+.event b{display:block;font:700 37px/1.35 Georgia,serif}
+.event div:last-child{text-align:right}
+.event .clock{font-weight:bold;color:#ffdaa4;text-align:center;border:1px solid #b6cec080;border-radius:30px;font-size:13px;padding:7px 0}
+.division{display:flex;gap:3px;color:white;font-size:13.5px;font-weight:600;margin:11px 0 9px}
+.division div{padding:10px 13px;background:#206a56;border-radius:6px;white-space:nowrap}
+.division div:last-child{background:#d8e5da;color:var(--ink)}
+.math{border:1px solid var(--rule);border-radius:12px;display:flex;align-items:center;margin-top:12px;overflow:hidden}
+.math>div{padding:12px 16px}
+.math .calc{flex:1}
+.math .sum{background:var(--wash);text-align:center;min-width:137px}
+.sum b{font:700 29px/1.3 Georgia,serif;display:block}
+.math small{font-size:12px;color:var(--shade)}
+.profit{background:var(--wash);border-radius:10px;padding:16px 19px;margin-top:11px}
+.profit .between{padding-bottom:9px;margin-bottom:10px;border-bottom:1px solid #b9cec0}
+.profit .between b{font-size:20px}
+.profit .between strong{font-weight:600;color:var(--accent)}
+.profit p{font-size:13px}
+#second .label{margin-top:14px}
+@media print{body{background:white;-webkit-print-color-adjust:exact;print-color-adjust:exact}.page{margin:0;box-shadow:none}}
+@media screen and (max-width:760px){.page{margin:0 0 10px;box-shadow:none}}
+</style>
+</head>
+<body>
+<main>
+<section class="page">
+ <div class="top"><span class="row"><i class="bean"></i>咖啡液竞品核价与活动判断</span><span>电商运营作品　 /　 2026 年 12 月　 ·　 01 / 02</span></div>
+ <div class="content">
+ <div class="hero">
+  <div>
+   <h1>同样写着 32 杯，<br><em>$low</em> 元值得跟价吗？</h1>
+   <p><strong>先不跟价。</strong> 先核实选中 32 杯后的到手总价。<br>列表没有写清默认选项，也看不到用券资格。</p>
+  </div>
+  <svg viewBox="0 0 208 172" aria-label="包装示意">
+   <circle cx="102" cy="86" r="82" fill="#e4eadc"/>
+   <ellipse cx="100" cy="149" rx="89" ry="10" fill="#cfd7c4"/>
+   <g stroke="#143e33" stroke-linejoin="round" stroke-width="1.6"><path d="M55 38 L113 16 182 39 125 63 Z" fill="#fff0c8"/>
+   <path d="M55 38 L125 63 125 147 55 119 Z" fill="#f6d590"/><path d="M125 63 L182 39 182 119 125 147 Z" fill="#c59c61"/>
+   <path d="M55 89 L125 116 125 147 55 119 Z" fill="#185747"/></g>
+   <g transform="translate(64 64) skewY(20)"><text font-family="Georgia,serif" fill="#184638" font-weight="bold" font-size="17">Coffee</text><text font-family="Georgia,serif" y="16" font-size="13" fill="#184638">Extract</text><text y="50" font-size="9" fill="white">18 ml × 32</text></g>
+   <path d="M81 27L151 51V63L160 59V48L90 24Z" fill="#b64f27"/>
+   <g transform="rotate(-12 47 126)"><path d="M17 111L24 140Q48 157 70 140L77 111Z" fill="#216450" stroke="#143e33"/><ellipse cx="47" cy="110" rx="30" ry="12" fill="#f6ddb0" stroke="#143e33" stroke-width="1.5"/><ellipse cx="47" cy="110" rx="12" ry="5" fill="#7e4329"/></g>
+   <g transform="rotate(11 159 138)"><rect x="131" y="119" width="68" height="33" rx="5" fill="#fffdf7" stroke="#a94720" stroke-width="1.6"/><text x="165" y="142" text-anchor="middle" font-weight="bold" font-family="Georgia,serif" fill="#a94720" font-size="19">¥$low</text></g>
+  </svg>
+ </div>
+ <div class="numbers">$funnel</div>
+ <div class="label">01　筛选同规格候选</div>
+ <div class="between"><h2>瑞幸咖啡液　18 ml × 32</h2><span class="tip">淘宝基线　 /　 单位为元</span></div>
+ <div class="bars">
+  <div class="bar head"><span>店名线索</span><span>ID 尾号</span><span>该链接的展示价中位数</span><span></span><span>展示次数</span></div>
+  $bars
+ </div>
+ <p class="callout"><strong>两条最低价链接同店同标题。</strong> 两个 ID 都要保留，但做竞品数统计时先排查重复。核对默认款、口味、赠品、临期、会员资格和运费后，再判断能否同价比较。</p>
+ <div class="label">02　判断价格带</div>
+ <div class="two">
+  <div class="box"><h3>低于 20 元的链接约占一半</h3><p>$threshold 所以先在 20 元上下各保留一组候选。</p></div>
+  <div class="box"><h3>容量换算要先看覆盖</h3><p>$coverage 浓缩倍数和冲调方法会改变每杯用量。</p></div>
+ </div>
+ <div class="label">03　活动前的核价顺序</div>
+ <div class="steps">
+  <div><h3><i class="num">1</i> 回到指定选项</h3><p>锁定品牌、口味、单件量和总件数。多盒装把内外层分开记录。</p></div>
+  <div><h3><i class="num">2</i> 取得可比证据</h3><p>同一地区和时间核到手价、券和运费。保留脱敏证据编号。</p></div>
+  <div><h3><i class="num">3</i> 查贡献与库存</h3><p>将核实的价格同自家成本和库存对照，决定是否送审活动。</p></div>
+ </div>
+ <p class="tip bottom">基线为 12 月 14 日约 64 分钟内的搜索结果。按平台与商品 ID 去重，标题含“咖啡液”的淘宝链接 $total 个，京东 21 个。本页只分析淘宝。链接可含多个 SKU，无法推算市场份额或店铺成交。</p>
+ </div>
+ <div class="foot"><span>数据　<a href="$repo/blob/master/output/tables/mc_price_review.csv">核价清单</a>　 /　 <a href="$repo/blob/master/output/tables/mc_price_threshold.csv">价格带对账</a>　 /　 <a href="$repo/blob/master/docs/METHODS.md">口径说明</a></span><a href="$repo">查看完整项目 ↗</a></div>
+</section>
+
+<section class="page" id="second">
+ <div class="top"><span class="row"><i class="bean"></i>咖啡液竞品核价与活动判断</span><span>复检与试算　 /　 2026 年 12 月　 ·　 02 / 02</span></div>
+ <div class="content">
+ <h1>同一链接，为什么要保留每次报价？</h1>
+ <p>另一款瑞幸 18 ml × 4 杯，在 12 月 18 日相隔 $seconds 秒的两条记录中，标题、商品 ID 和广告标记相同，搜索词和价格不同。列表无法说明优惠、默认规格或商家定价是否发生变化。</p>
+ <div class="event">$events</div>
+ <p class="callout">两次展示的中位数是 <strong>$middle 元</strong>。它适合用来汇总，但两条记录中都没报过这个价。实际核价时，应逐条回查搜索词、所选规格和结算条件。</p>
+ <p class="tip" style="margin-top:8px">淘宝 ID $item　 /　 <a href="$repo/blob/master/data/raw_mc/$file">$file</a>　 /　 记录 $records（含表头）</p>
+ <div class="label">04　复检时先看搜索词是否相同</div>
+ <h2>只有两次补搜机会，优先搜哪两个词？</h2>
+ <div class="division"><div style="flex:$covered">原词复采　$covered 条</div><div style="flex:$missing">原词未复采　$missing 条，包含两条 $low 元链接</div></div>
+ <p>$followup 两条最低价链接来自三个未复采的搜索词。它们没再出现，无法据此判断下架。</p>
+ <div class="math">
+  <div class="sum"><small>基线去重覆盖</small><b>$best / $missing</b><small>个目标链接</small></div>
+  <div class="calc"><h3>先补搜　$word1　和　$word2</h3>
+  <p>用 $choices 个候选词遍历 $pairs 种两词组合。两个词各命中 $first 和 $last 个目标，有 $overlap 个重复。按同店同标题合并，覆盖 $alt 个复核对象中的 $altbest 个。两种口径都包含原来两条最低价记录。</p></div>
+ </div>
+ <p class="tip bottom">覆盖针对原词未复采的链接。最优组合的命中记录来自同一批次，未来效果待验证。下次可单列补充词，不改变固定面板词表。</p>
+ <div class="label">05　拿到自家成本后如何判断</div>
+ <div class="between"><h2>价格达到目标，还要检查备货量</h2><span class="orange"><b>虚构情景，非店铺实绩</b></span></div>
+ <div class="profit">
+  <div class="between"><b>单笔贡献　5.40 元</b><strong>计划 100 单，可售 90 组，缺 10 组</strong></div>
+  <p>假设每单一组、包邮且无平台补贴。券后实付 49.90 元，扣除进货 34 元、履约 5 元、其他变动成本 3 元和按 5% 向上取整到分的费用 2.50 元，仍比单笔目标 5 元高 0.40 元。</p>
+  <p style="margin-top:8px"><strong>处理建议</strong>　该情景下最低实付为 49.48 元。活动量先限制到 90 单，或确认补货后再送审。还需核对费用规则、税费及退损。</p>
+ </div>
+ <p class="tip bottom">以上试算与竞品展示价分开。未接入商家后台，也未实际改价或报名。项目用 Python、pandas 和 AI 辅助完成，保留原始批次、规则和可复算的中间表。</p>
+ </div>
+ <div class="foot"><span>数据　<a href="$repo/blob/master/output/tables/mc_review_followup.csv">候选复检</a>　 /　 <a href="$repo/blob/master/output/tables/mc_review_query_plan.csv">补词结果</a>　 /　 <a href="$repo/blob/master/output/tables/mc_review_trace.csv">展示明细</a></span><a href="$repo">查看完整项目 ↗</a></div>
+</section>
+</main>
+</body>
+</html>

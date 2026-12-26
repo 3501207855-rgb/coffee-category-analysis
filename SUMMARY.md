@@ -10,6 +10,10 @@
 2. 在同一时点、地区和账号条件下记录结算价、运费、实际件数及证据。缺一项就保留待核。
 3. 用核实后的每杯价与自家到手价、活动费用和毛利底线对照。只有后台数据才能验证点击、转化及利润表现。
 
+## 复检没找到低价链接，能判断下架吗？
+
+**还不能。** 56 个候选中，40 个的原搜索词一直没复采，包含两条 7.48 元链接。若只补两个词，先试「咖啡液 18ml」和「咖啡液 200ml」。两词在基线第一页合计命中过其中 24 个 ID，记录只来自同一批次。下一次应单独记录实际命中。[选词过程](output/tables/mc_review_query_plan.csv)
+
 ## 三个决策问题
 
 <!-- AUTO:summary_rows -->
@@ -26,4 +30,4 @@
 
 跨天比较覆盖 7 个采样日，13 个波次组成 36 对关联对照。TB-08 比较淘宝 12-15 11:42 与 12-17 15:31 的完整结果页。103 个共同链接中有 30 个展示价变化，只有 28 个能核对上标称整件量和件数。平台展示价变化不能直接归因于商家调价。
 
-[项目首页](README.md) · [交互核价报告](docs/visual_report.html) · [价格带对账](output/tables/mc_price_threshold.csv) · [跨天对照](output/tables/mc_multiday_composition.csv) · [方法与全表](docs/METHODS.md)
+[项目首页](README.md) · [两页 PDF](output/pdf/coffee-brief.pdf) · [交互核价报告](https://github.com/3501207855-rgb/coffee-category-analysis/raw/refs/heads/master/docs/visual_report.html) · [Excel 核价表](https://github.com/3501207855-rgb/coffee-category-analysis/raw/refs/heads/master/outputs/coffee-20261226/coffee-review.xlsx) · [价格带对账](output/tables/mc_price_threshold.csv) · [跨天对照](output/tables/mc_multiday_composition.csv) · [方法与全表](docs/METHODS.md)
