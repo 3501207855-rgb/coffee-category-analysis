@@ -179,7 +179,11 @@ def spec_signature(df, explicit=False):
             return ""
         label = row.get("unit_name", "")
         label = "" if pd.isna(label) else str(label).strip()
-        return f"{float(value):g}{unit}|{float(count):g}|{label}|{int(known)}"
+        if pd.notna(row.get("pack_ambiguous")) and bool(row.get("pack_ambiguous")):
+            return ""
+        outer = row.get("pack_outer")
+        pack = "" if pd.isna(outer) or float(outer) <= 1 else f"|{float(outer):g}组"
+        return f"{float(value):g}{unit}|{float(count):g}|{label}|{int(known)}{pack}"
 
     return df.apply(sig, axis=1)
 

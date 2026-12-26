@@ -126,8 +126,14 @@ RE_UNIT_AFTER_NUM = re.compile(r"^\s*(" + COUNT_UNITS + ")")
 RE_CNT_ANY = re.compile(r"(\d+)\s*(" + COUNT_UNITS + ")")
 # 所有件数候选，用于检测"同一单位出现两个不同件数"的规格混写。
 RE_CNT_ALL = re.compile(r"(\d+)\s*(" + COUNT_UNITS + ")")
-# 双层包装："24枚*3袋" 表示每袋 24 枚、共 3 袋，整体件数 72 枚。
-RE_LAYER_PACK = re.compile(r"(\d+)\s*枚\s*[\*xX×]\s*(\d+)\s*(?:袋|盒|包)")
+# 每盒数量与外层盒数分开保留。不以“可冲几杯”代替实际售卖件数。
+RE_LAYER_PACK = re.compile(
+    r"(\d+)\s*(枚|颗|粒|条|袋|包|瓶|杯|支|罐|片)\s*[)）】]?\s*[*xX×]\s*(\d+)\s*(袋|盒|包|箱|组|提)")
+RE_OUTER = re.compile(r"^\s*[)）】]?\s*[*xX×]\s*(\d+)\s*(盒|袋|包|箱|组|提)")
+RE_OPTION = re.compile(r"\d+\s*(?:" + COUNT_UNITS + r")?\s*[/／、]\s*\d+\s*(?:" + COUNT_UNITS + r")")
+RE_BOX_CUPS = re.compile(r"\d+\s*盒(?:装|共|合计|总计|\s)*\d+\s*(?:杯|条|颗|袋)")
+RE_EXTRA_VOLUME = re.compile(r"\d+(?:\.\d+)?\s*(?:" + SPEC_UNITS + r")\s*[+＋].{0,10}?\d+(?:\.\d+)?\s*(?:" + SPEC_UNITS + r")")
+RE_DECLARED_TOTAL = re.compile(r"(\d+(?:\.\d+)?)\s*(" + SPEC_UNITS + r")\s*[(（【]\s*$")
 # 配料规格：数字属于配料而不是本品（如"椰浆125g"是椰浆的重量）。
 RE_COMPONENT_SPEC = re.compile(
     r"(椰浆|厚椰乳|椰奶|牛奶|奶精|植脂末|淡奶油)\s*\d+(?:\.\d+)?\s*"
@@ -288,18 +294,7 @@ def _scale(unit, qty):
 
 def _count_candidates(text):
     """收集标题里所有件数候选 [(件数, 单位)]，用于检测"同一商品多个规格混写"。"""
-    layer = RE_LAYER_PACK.search(text)
-    if layer:
-        # 双层包装 "24枚*3袋"：整体件数 = 每袋枚数 × 袋数。
-        # 该片段单独处理，不参与下面的冲突检测（枚与袋是不同单位的同一层含义）。
-        rest = RE_LAYER_PACK.sub(" ", text)
-        cands = [(int(layer.group(1)) * int(layer.group(2)), "枚")]
-    else:
-        rest = text
-        cands = []
-    for v, u in RE_CNT_ALL.findall(rest):
-        cands.append((int(v), u))
-    return cands
+    return [(int(v), UNIT_NAME_CANON.get(u, u)) for v, u in RE_CNT_ALL.findall(text)]
 
 
 def _count_conflict(cands):
@@ -315,6 +310,27 @@ def _count_conflict(cands):
     return any(len(vs) > 1 for vs in by_unit.values())
 
 
+def _pack_signature(match, count_first=False):
+    """同一标题可以重复同一个规格，不能同时指向两种不同的包装。"""
+    if count_first:
+        count, _, size, unit = match.groups()
+    else:
+        size, unit, count = match.groups()
+    unit = norm_unit(unit)
+    measure = "ml" if unit in {"ml", "L"} else "g"
+    return measure, round(_scale(unit, float(size)), 6), int(count)
+
+
+def _pack_conflict(text):
+    # “3条*33g×2盒”中的“33g×2”共享了同一段单件量，不能算第二个规格。
+    reverse = list(RE_PACK_CNT_FIRST.finditer(text))
+    specs = {_pack_signature(m, True) for m in reverse}
+    specs.update(_pack_signature(m) for m in RE_PACK_SPEC_FIRST.finditer(text)
+                 if not any(first.start() <= m.start() < first.end() for first in reverse))
+    return (len(specs) > 1 or _count_conflict(_count_candidates(text))
+            or bool(RE_OPTION.search(text) or RE_BOX_CUPS.search(text) or RE_EXTRA_VOLUME.search(text)))
+
+
 def parse_spec(title):
     """解析规格。区分"整件量"（可判定）与"单件量"（整件数量缺失时不足以推单位成本）。
 
@@ -325,7 +341,9 @@ def parse_spec(title):
     """
     t = RE_COMPONENT_SPEC.sub(" ", str(title))
     t_tier = RE_PRICE_TIER.sub(" ", t)
-    conflict = _count_conflict(_count_candidates(t_tier))
+    conflict = _pack_conflict(t_tier)
+    inner = outer = None
+    t = t_tier
 
     spec_val = spec_unit = None
     count_val = count_unit = None
@@ -372,24 +390,50 @@ def parse_spec(title):
                     count_val = int(cm.group(1))
                     count_unit = UNIT_NAME_CANON.get(cm.group(2), cm.group(2))
                     count_known = 0
-            lm = RE_LAYER_PACK.search(t)
-            if lm:
-                # 写法五：双层包装 "24枚*3袋"
-                count_val = int(lm.group(1)) * int(lm.group(2))
-                count_unit = "枚"
-                count_known = 1
 
-    if conflict and count_val is not None:
-        # 规格混写：件数不可判定，按缺失处理，不猜哪一个
-        count_val = count_unit = None
+    # 明确的包装乘法按全标题展开。只识别相邻的乘号和已知外层单位，
+    # “30 杯装（5 盒独立包装）”不会再乘 5。优惠资格和选中 SKU 仍无法从标题确定。
+    if m:
+        after = t[m.end():]
+        if m.re is RE_PACK_SPEC_FIRST:
+            after = RE_UNIT_AFTER_NUM.sub("", after)
+        more = RE_OUTER.match(after)
+        if more:
+            inner, outer = count_val, int(more[1])
+            count_val = inner * outer
+            if RE_OUTER.match(after[more.end():]):
+                conflict = True
+        declared = RE_DECLARED_TOTAL.search(t[:m.start()])
+        if declared:
+            du = norm_unit(declared[2])
+            total = _scale(du, float(declared[1]))
+            expected = {_scale(spec_unit, spec_val * n) for n in [count_val, inner or count_val]}
+            if ((du in ("ml", "L")) != (spec_unit in ("ml", "L"))
+                    or not any(abs(total - n) < 1e-6 for n in expected)):
+                conflict = True
+    else:
+        layer = RE_LAYER_PACK.search(t)
+        if layer:
+            inner, outer = int(layer[1]), int(layer[3])
+            count_unit = UNIT_NAME_CANON.get(layer[2], layer[2])
+            count_val, count_known = inner * outer, 1
+
+    if (count_val is not None and count_val <= 0) or (spec_val is not None and spec_val <= 0):
+        conflict = True
+    if conflict:
+        count_val = count_unit = inner = outer = None
         count_known = 0
 
     out = {"spec_value": spec_val, "spec_unit": spec_unit, "unit_count": count_val,
            "unit_name": count_unit, "count_known": count_known,
+           "pack_inner": inner, "pack_outer": outer, "pack_ambiguous": conflict,
            "total_ml": None, "total_g": None, "unit_ml": None, "unit_g": None}
     if spec_val is not None and spec_unit is not None:
         out["unit_ml"] = _scale(spec_unit, spec_val) if spec_unit in ("ml", "L") else None
         out["unit_g"] = _scale(spec_unit, spec_val) if spec_unit in ("g", "kg", "斤") else None
+        if conflict:
+            # 规格冲突时不能再凭单瓶 >= 500 ml 的假设回填整件量。
+            return out
         if count_known and count_val is not None:
             if spec_unit in ("ml", "L"):
                 out["total_ml"] = _scale(spec_unit, spec_val * count_val)

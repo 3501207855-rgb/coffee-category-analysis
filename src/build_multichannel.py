@@ -133,6 +133,8 @@ def derive_prices(frame):
         if amount in frame:
             denominator = pd.to_numeric(frame[amount], errors="coerce")
             frame[result] = (frame["price"] / denominator.where(denominator > 0) * scale).round(2)
+    if "pack_ambiguous" in frame:
+        frame.loc[frame.pack_ambiguous.eq(True), [c for c in frame if c.startswith("price_per_")]] = np.nan
     return frame
 
 
@@ -219,11 +221,14 @@ def build_sku_scope(obs):
     first["price"] = grouped["price"].median()
     first["keyword_hits"] = grouped["keyword"].nunique()
     first["observations"] = grouped.size()
-    fields = [c for c in ["total_ml", "total_g", "unit_ml", "unit_g", "unit_count"] if c in obs]
+    fields = [c for c in ["total_ml", "total_g", "unit_ml", "unit_g", "unit_count",
+                          "unit_name", "pack_inner", "pack_outer", "pack_ambiguous"] if c in obs]
     if fields:
         first["spec_conflict"] = grouped[fields].nunique(dropna=False).gt(1).any(axis=1)
     else:
         first["spec_conflict"] = False
+    if "pack_ambiguous" in obs:
+        first["pack_ambiguous"] = grouped["pack_ambiguous"].any()
     first["scope_conflict"] = grouped["in_scope"].nunique().gt(1)
     for col in FLAGS:
         if col in obs:

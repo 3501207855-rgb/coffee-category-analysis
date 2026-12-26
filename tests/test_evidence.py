@@ -104,7 +104,7 @@ def test_reconciliation_proof_from_raw_observations():
 
 def test_title_scope_and_explicit_pack_coverage():
     d = table("mc_form_sensitivity").set_index(["淘宝形态", "情景"])
-    for form, all_n, explicit in [("浓缩小包装", 99, 99), ("即饮瓶罐装", 57, 11),
+    for form, all_n, explicit in [("浓缩小包装", 98, 98), ("即饮瓶罐装", 57, 11),
                                   ("商用大包装", 40, 5), ("未判定", 13, 0)]:
         assert d.loc[(form, "整件量可算"), "有效链接数"] == all_n
         assert d.loc[(form, "仅件数明确"), "有效链接数"] == explicit

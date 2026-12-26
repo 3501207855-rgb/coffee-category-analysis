@@ -39,6 +39,7 @@ def inspect_wave(frame):
             reason.append("额外词页")
     return {
         "批次文件": name, "平台": NAMES[platform], "首条时间": stamp.min().strftime("%Y-%m-%d %H:%M:%S"),
+        "末条时间": stamp.max().strftime("%Y-%m-%d %H:%M:%S"),
         "观测行数": len(frame), "词数": frame.keyword.nunique(), "词页数": len(actual),
         "每词页最少行数": frame.groupby(["keyword", "page"]).size().min(),
         "同词跨页重复行数": int(frame.duplicated(["keyword", "item_id"]).sum()),

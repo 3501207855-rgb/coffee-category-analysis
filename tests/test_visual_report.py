@@ -45,7 +45,7 @@ def test_visual_report_links_and_prices_exactly_match_published_csv():
     with (ROOT / "output/tables/mc_price_review.csv").open(encoding="utf-8-sig", newline="") as f:
         source = list(csv.DictReader(f))
     assert source == data["items"]
-    assert len({r["item_id"] for r in source}) == len(source) == 57
+    assert len({r["item_id"] for r in source}) == len(source) == 56
     assert all(r["item_id"].isdigit() and "paid" not in r for r in source)
     case = [r for r in source if r["item_id"] in data["caseIds"]]
     assert [float(r["price"]) for r in case] == [7.48, 7.48, 8.5, 52.8, 54.22]

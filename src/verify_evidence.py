@@ -53,7 +53,7 @@ def check_data(chk, tb, obs, root):
     exact("权重对账", "看过文案", tb.view_min.notna().sum(), 94)
     exact("权重对账", "裸计数当作人数", obs.loc[obs.sales_kind.ne("付款"), "pay_min"].notna().sum(), 0)
     queue = read("mc_price_review")
-    exact("核价清单", "链接数", queue.item_id.nunique(), 57)
+    exact("核价清单", "链接数", queue.item_id.nunique(), 56)
     exact("核价清单", "候选组", queue.groupby(["brand", "spec_value", "spec_unit", "unit_count"]).ngroups, 15)
     case = queue[queue.brand.eq("瑞幸") & queue.spec_value.eq(18) & queue.unit_count.eq(32)]
     exact("核价清单", "案例五价", sorted(case.price), [7.48, 7.48, 8.5, 52.8, 54.22])
@@ -104,9 +104,9 @@ def check_data(chk, tb, obs, root):
     exact("检验", "完整精度判定", family["FDR_q值"].lt(0.05).equals(family["判定"].eq("通过FDR")), True)
     exact("检验", "极小 q 不提前舍零", family["FDR_q值"].gt(0).all(), True)
     parse = read("parse_accuracy_report").set_index("字段")
-    exact("解析", "件数正确数", parse.loc["件数", "正确数"], 127)
-    exact("解析", "件数 Wilson 下界", parse.loc["件数", "CI95下"], 95.71)
-    exact("解析", "件数 Wilson 上界", parse.loc["件数", "CI95上"], 99.86)
+    exact("解析", "件数正确数", parse.loc["件数", "正确数"], 126)
+    exact("解析", "件数 Wilson 下界", parse.loc["件数", "CI95下"], 94.48)
+    exact("解析", "件数 Wilson 上界", parse.loc["件数", "CI95上"], 99.57)
 
 
 TEXT_RULES = {
@@ -130,13 +130,13 @@ TEXT_RULES = {
         ("### 26.", "12 个", "4 个", "不把这条写进选品建议"),
     ],
     "docs/RESUME_BULLETS.md": [
-        ("## 店铺", "15 组、57 个待核价链接", "15 个跨档链接"),
+        ("## 店铺", "15 组、56 个待核价链接", "15 个跨档链接"),
         ("## 数据", "4,367", "7 个采样日", "13 个波次", "36 对"),
     ],
     "docs/METHODS.md": [
-        ("### 2.6", "127/128", "95.71%–99.86%", "单列标注"),
+        ("### 2.6", "126/128", "94.48%–99.57%", "单列标注"),
         ("### 2.7", "26/40", "无法推回全体召回率"),
-        ("### 3.6", "探索数据后确定", "0.0132", "−0.3353 至 0.6343", "12 折", "4 折"),
+        ("### 3.6", "探索数据后确定", "0.0109", "−0.3308 至 0.6362", "12 折", "4 折"),
         ("### 3.7", "41 个相邻对", "19 对", "8 个不同词"),
         ("### 3.8", "51 个", "158 个"),
         ("### 3.9", "−2.28、−1.59、+6.97", "未固定相同广告位"),

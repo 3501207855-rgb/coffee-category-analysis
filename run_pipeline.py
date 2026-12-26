@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parent
 STEPS = [
     "analyze.py", "analyze_text.py", "build_multichannel.py", "audit_inputs.py",
     "analyze_multichannel.py", "analyze_quality.py", "analyze_demand.py",
-    "analyze_pricing.py", "analyze_segments.py", "analyze_crossday.py",
+    "analyze_pricing.py", "review_history.py", "analyze_segments.py", "analyze_crossday.py",
     "analyze_effect_separation.py", "analyze_multiday.py", "analyze_h7_robustness.py",
     "analyze_drift_caliber.py", "sample_parse_accuracy.py", "parse_accuracy_report.py",
     "audit_scope_boundary.py --score", "audit_classifiers.py --score",

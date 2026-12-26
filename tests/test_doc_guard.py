@@ -32,8 +32,13 @@ def test_repo_docs_have_no_count_list_mismatch():
 
 
 def test_readme_2_7_scope_sentence_matches_table():
-    """回归：2.7 结尾曾写 20.61 / 4.39，与表里的 20.10 / 4.34 矛盾。"""
+    """只检查品类边界段落，其他章节可以合法出现相同数值。"""
+    import csv
+    path = os.path.join(ROOT, "output", "tables", "mc_scope_boundary_sensitivity.csv")
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        rows = {r["口径"]: r for r in csv.DictReader(f)}
+    base, expanded = rows["主口径：标题含咖啡液"], rows["并入全部漏检候选"]
+    assert (float(base["每100ml中位"]), float(expanded["每100ml中位"])) == (4.5, 4.37)
     readme = open(os.path.join(ROOT, "README.md"), encoding="utf-8").read()
-    assert "价格中枢从 19.98 变到 20.10，每 100ml 中位从 4.50 变到 4.34" in readme
-    for bad in ["20.61", "4.39"]:
-        assert bad not in readme
+    sentence = readme.split("<!-- AUTO:scope_sentence -->")[1].split("<!-- END AUTO:scope_sentence -->")[0]
+    assert "价格中枢从 19.98 变到 20.10，每 100ml 中位从 4.50 变到 4.37" in sentence

@@ -4,8 +4,8 @@
 准确率怎么算
 ------------
 把当前解析结果与人工标注真值逐字段比对，完全一致记 1 分，否则记 0 分。
-真值来自 data/manual/parse_accuracy_gt.csv（人工逐条核对标题后写入），
-不是解析器的输出，所以改规则不会让准确率自动变好——这才使得规则改动前后可以横向比较。
+固定标注来自 data/manual/parse_accuracy_gt.csv。它曾用于调规则，且有内层件数与总件数的口径分歧。
+评分用于回归核对。每条分歧保留标注原文，不根据当前代码修改历史读数。
 
 字段口径
 --------
@@ -19,7 +19,7 @@
 
 输出
 ----
-output/tables/parse_accuracy_report.csv     总体准确率 + bootstrap 置信区间
+output/tables/parse_accuracy_report.csv     总体相符率 + Wilson 参考区间
 output/tables/parse_accuracy_by_layer.csv   分层准确率
 output/tables/parse_accuracy_errors.csv     错误明细与错误类型
 data/processed/parse_accuracy_eval.csv      逐条打分明细
@@ -162,6 +162,8 @@ def main():
             "gt_count_known": g_ck, "gt_count_unit": r["gt_count_unit"],
             "parsed_spec_value": p_spec_v, "parsed_spec_unit": p_spec_u,
             "parsed_count": p_count, "parsed_count_unit": sp["unit_name"],
+            "pack_inner": sp["pack_inner"], "pack_outer": sp["pack_outer"],
+            "pack_ambiguous": sp["pack_ambiguous"],
             "gt_whole_available": int(g_whole), "parsed_whole_available": p_whole,
             "brand_ok": brand_ok, "spec_ok": spec_ok, "count_ok": count_ok,
             "whole_ok": whole_ok,
@@ -248,6 +250,12 @@ def main():
                                 index=False, encoding="utf-8-sig", lineterminator="\n")
 
     dict_words = {w.lower() for w in analyze.BRAND_KEYWORDS}
+    def describe(row, prefix):
+        val, unit, count = [row[prefix + "_" + name] for name in ["spec_value", "spec_unit", "count"]]
+        spec = "未识别" if pd.isna(val) or pd.isna(unit) else f"{val:g} {unit}"
+        n = "未识别" if pd.isna(count) else f"{count:g}"
+        return f"{row[prefix + '_brand']} / 单件 {spec} / 件数 {n}"
+
     errs = []
     for _, r in ev[ev["error_fields"] != ""].iterrows():
         kinds = []
@@ -257,31 +265,29 @@ def main():
             else:
                 kinds.append("品牌词典缺词")
         if not r["spec_ok"]:
-            if r["gt_spec_value"] is None and r["parsed_spec_value"] is not None:
+            if pd.isna(r["gt_spec_value"]) and pd.notna(r["parsed_spec_value"]):
                 kinds.append("规格口径错配(标注缺失但解析出值)")
-            elif r["gt_spec_value"] is not None and r["parsed_spec_value"] is None:
+            elif pd.notna(r["gt_spec_value"]) and pd.isna(r["parsed_spec_value"]):
                 kinds.append("规格漏识别")
             elif r["gt_spec_unit"] != r["parsed_spec_unit"]:
                 kinds.append("规格单位错")
             else:
                 kinds.append("规格数值错")
         if not r["count_ok"]:
-            if r["gt_count"] is None and r["parsed_count"] is not None:
-                kinds.append("件数多算(标注不可判定)")
-            elif r["gt_count"] is not None and r["parsed_count"] is None:
-                kinds.append("件数漏识别")
+            if pd.isna(r["gt_count"]) and pd.notna(r["parsed_count"]):
+                kinds.append("件数多算（标注未给件数）")
+            elif pd.notna(r["gt_count"]) and pd.isna(r["parsed_count"]):
+                kinds.append("未识别标注中的件数")
+            elif pd.notna(r["pack_outer"]) and r["pack_inner"] == r["gt_count"]:
+                kinds.append("内盒件数与多盒总件数口径不同")
             else:
-                kinds.append("件数数值错")
+                kinds.append("件数数值不同")
         if not r["whole_ok"]:
             kinds.append("整件量判定不一致")
         errs.append({"sample_key": r["sample_key"], "layer": r["layer"],
                      "title": r["title"], "错误字段": r["error_fields"],
                      "错误类型": "; ".join(kinds),
-                     "标注": "brand=%s spec=%s %s count=%s" % (
-                         r["gt_brand"], r["gt_spec_value"], r["gt_spec_unit"], r["gt_count"]),
-                     "解析": "brand=%s spec=%s %s count=%s" % (
-                         r["parsed_brand"], r["parsed_spec_value"], r["parsed_spec_unit"],
-                         r["parsed_count"]),
+                     "标注": describe(r, "gt"), "解析": describe(r, "parsed"),
                      "说明": r["note"]})
     pd.DataFrame(errs).to_csv(os.path.join(TAB_DIR, "parse_accuracy_errors.csv"),
                               index=False, encoding="utf-8-sig", lineterminator="\n")

@@ -189,14 +189,14 @@ def main():
     med, lo, hi, n = boot(tb, "price_per_100ml")
     chk("核心指标", "淘宝每100ml中位", round(med, 2), 4.5, PRICE_TOL)
     chk("核心指标", "淘宝每100mlCI下", round(lo, 2), 3.6, PRICE_TOL)
-    chk("核心指标", "淘宝每100mlCI上", round(hi, 2), 6.4, PRICE_TOL)
-    chk("核心指标", "淘宝每100ml样本量", n, 209)
+    chk("核心指标", "淘宝每100mlCI上", round(hi, 2), 6.35, PRICE_TOL)
+    chk("核心指标", "淘宝每100ml样本量", n, 208)
 
     med, lo, hi, n = boot(tb, "price_per_100g")
     chk("核心指标", "淘宝每100g中位", round(med, 2), 8.84, PRICE_TOL)
-    chk("核心指标", "淘宝每100gCI下", round(lo, 2), 6.42, PRICE_TOL)
-    chk("核心指标", "淘宝每100gCI上", round(hi, 2), 9.96, PRICE_TOL)
-    chk("核心指标", "淘宝每100g样本量", n, 54)
+    chk("核心指标", "淘宝每100gCI下", round(lo, 2), 7.15, PRICE_TOL)
+    chk("核心指标", "淘宝每100gCI上", round(hi, 2), 10.77, PRICE_TOL)
+    chk("核心指标", "淘宝每100g样本量", n, 53)
 
     med, lo, hi, n = boot(jd, "price")
     chk("核心指标", "京东价格中位", round(med, 2), 35.9, PRICE_TOL)
@@ -211,13 +211,13 @@ def main():
     chk("价格带", "淘宝 100元以上占比%", round(band.get("100元以上", 0) / len(tb) * 100, 2), 5.15, 0.001)
 
     # ---------------- 质量标记 ----------------
-    chk("质量标记", "观测级可疑数", int(obs["suspect_any"].sum()), 836)
-    chk("质量标记", "观测级可疑占比%", round(obs["suspect_any"].sum() / len(obs) * 100, 2), 19.14)
+    chk("质量标记", "观测级可疑数", int(obs["suspect_any"].sum()), 832)
+    chk("质量标记", "观测级可疑占比%", round(obs["suspect_any"].sum() / len(obs) * 100, 2), 19.05)
     chk("质量标记", "观测级临期数", int(obs["is_expiry"].sum()), 103)
     # 商品级：同一商品只要有一条观测可疑就算可疑（与 src/quality.py 的口径一致）
     sku_any = obs.groupby(["platform", "item_id"])["suspect_any"].max()
-    chk("质量标记", "商品级可疑数", int(sku_any.sum()), 97)
-    chk("质量标记", "商品级可疑占比%", round(sku_any.sum() / len(sku) * 100, 2), 7.24)
+    chk("质量标记", "商品级可疑数", int(sku_any.sum()), 95)
+    chk("质量标记", "商品级可疑占比%", round(sku_any.sum() / len(sku) * 100, 2), 7.09)
 
     # ---------------- 敏感性三档 ----------------
     sens = read(os.path.join(ROOT, "output", "tables", "mc_sensitivity.csv"))
@@ -267,7 +267,7 @@ def main():
     chk("解析准确率", "样本量", len(ev), 128)
     for name, col in [("品牌", "brand_ok"), ("规格", "spec_ok"), ("件数", "count_ok")]:
         chk("解析准确率", "%s 准确率%%" % name,
-            round(float(ev[col].mean()) * 100, 2), {"品牌": 100.0, "规格": 100.0, "件数": 99.22}[name])
+            round(float(ev[col].mean()) * 100, 2), {"品牌": 100.0, "规格": 100.0, "件数": 98.44}[name])
 
     # ---------------- 阶段一（淘宝基线） ----------------
     raw_rows = 0
@@ -307,12 +307,12 @@ def main():
     # ---------------- 单位成本按商品形态分层 ----------------
     form = read(os.path.join(ROOT, "output", "tables", "mc_unit_cost_by_form.csv"))
     local = form[form["平台"] == "淘宝"].set_index("商品形态")
-    chk("形态分层", "淘宝浓缩小包装可算", local.loc["浓缩小包装", "每100ml可算样本"], 99, 0)
-    chk("形态分层", "淘宝浓缩小包装中位", local.loc["浓缩小包装", "每100ml中位"], 10.76, 0.001)
+    chk("形态分层", "淘宝浓缩小包装可算", local.loc["浓缩小包装", "每100ml可算样本"], 98, 0)
+    chk("形态分层", "淘宝浓缩小包装中位", local.loc["浓缩小包装", "每100ml中位"], 10.455, 0.001)
     fm = form[form["平台"] == "两平台合并"].set_index("商品形态")
-    chk("形态分层", "浓缩小包装商品数", int(fm.loc["浓缩小包装", "品类内商品数"]), 294)
-    chk("形态分层", "浓缩小包装每100ml中位", float(fm.loc["浓缩小包装", "每100ml中位"]), 10.84, PRICE_TOL)
-    chk("形态分层", "浓缩小包装每100ml样本量", int(fm.loc["浓缩小包装", "每100ml可算样本"]), 108)
+    chk("形态分层", "浓缩小包装商品数", int(fm.loc["浓缩小包装", "品类内商品数"]), 293)
+    chk("形态分层", "浓缩小包装每100ml中位", float(fm.loc["浓缩小包装", "每100ml中位"]), 10.455, 0.001)
+    chk("形态分层", "浓缩小包装每100ml样本量", int(fm.loc["浓缩小包装", "每100ml可算样本"]), 106)
     chk("形态分层", "即饮瓶罐装商品数", int(fm.loc["即饮瓶罐装", "品类内商品数"]), 142)
     chk("形态分层", "即饮瓶罐装每100ml中位", float(fm.loc["即饮瓶罐装", "每100ml中位"]), 1.88, PRICE_TOL)
     chk("形态分层", "即饮瓶罐装每100ml样本量", int(fm.loc["即饮瓶罐装", "每100ml可算样本"]), 57)
@@ -339,10 +339,10 @@ def main():
     chk("边界敏感性", "全部候选情景商品数", int(ss.loc["并入全部漏检候选", "淘宝品类内商品数"]), 1019)
     chk("边界敏感性", "全部候选情景价格中位", float(ss.loc["并入全部漏检候选", "价格中位"]), 20.1, PRICE_TOL)
     chk("边界敏感性", "已标候选情景商品数", int(ss.loc["仅并入已标为属品类的漏检候选", "淘宝品类内商品数"]), 917)
-    chk("边界敏感性", "主口径每100ml可算样本", int(ss.loc["主口径：标题含咖啡液", "每100ml可算样本"]), 209)
+    chk("边界敏感性", "主口径每100ml可算样本", int(ss.loc["主口径：标题含咖啡液", "每100ml可算样本"]), 208)
     chk("边界敏感性", "主口径每100ml中位", float(ss.loc["主口径：标题含咖啡液", "每100ml中位"]), 4.50, PRICE_TOL)
-    chk("边界敏感性", "全部候选情景每100ml可算样本", int(ss.loc["并入全部漏检候选", "每100ml可算样本"]), 225)
-    chk("边界敏感性", "全部候选情景每100ml中位", float(ss.loc["并入全部漏检候选", "每100ml中位"]), 4.34, PRICE_TOL)
+    chk("边界敏感性", "全部候选情景每100ml可算样本", int(ss.loc["并入全部漏检候选", "每100ml可算样本"]), 224)
+    chk("边界敏感性", "全部候选情景每100ml中位", float(ss.loc["并入全部漏检候选", "每100ml中位"]), 4.37, PRICE_TOL)
     chk("边界敏感性", "已标候选情景价格中位", float(ss.loc["仅并入已标为属品类的漏检候选", "价格中位"]), 20.10, PRICE_TOL)
     chk("边界敏感性", "已标候选情景每100ml中位", float(ss.loc["仅并入已标为属品类的漏检候选", "每100ml中位"]), 4.44, PRICE_TOL)
 
@@ -350,7 +350,7 @@ def main():
     acc = read(os.path.join(ROOT, "output", "tables", "parse_accuracy_report.csv"))
     am = acc.set_index("字段")
     chk("解析准确率", "品牌CI下界", float(am.loc["品牌", "CI95下"]), 97.09)
-    chk("解析准确率", "件数准确率", float(am.loc["件数", "准确率%"]), 99.22)
+    chk("解析准确率", "件数准确率", float(am.loc["件数", "准确率%"]), 98.44)
     cond = read(os.path.join(ROOT, "output", "tables", "parse_accuracy_conditional.csv"))
     cm = cond.set_index("字段")
     chk("解析准确率", "品牌可判定行数", int(cm.loc["品牌", "可判定行数"]), 98)
@@ -391,11 +391,11 @@ def main():
     chk("文案权重", "0-10元N权重占比%", float(pbd.loc["0-10元", "N权重占比%"]), 30.76, 0.001)
     chk("文案权重", "0-10元商品数占比%", float(pbd.loc["0-10元", "商品数占比%"]), 22.17, 0.001)
     sf = read(os.path.join(tab, "mc_segment_form.csv")).set_index("商品形态")
-    chk("分段", "浓缩小包装商品数", int(sf.loc["浓缩小包装", "商品数"]), 274)
+    chk("分段", "浓缩小包装商品数", int(sf.loc["浓缩小包装", "商品数"]), 273)
     chk("分段", "即饮瓶罐装商品数", int(sf.loc["即饮瓶罐装", "商品数"]), 142)
     chk("分段", "商用大包装商品数", int(sf.loc["商用大包装", "商品数"]), 122)
-    chk("分段", "未判定商品数", int(sf.loc["未判定", "商品数"]), 355)
-    chk("分段", "浓缩小包装每100ml", float(sf.loc["浓缩小包装", "每100ml中位"]), 10.76, PRICE_TOL)
+    chk("分段", "未判定商品数", int(sf.loc["未判定", "商品数"]), 356)
+    chk("分段", "浓缩小包装每100ml", float(sf.loc["浓缩小包装", "每100ml中位"]), 10.455, PRICE_TOL)
     chk("分段", "即饮瓶罐装每100ml", float(sf.loc["即饮瓶罐装", "每100ml中位"]), 1.88, PRICE_TOL)
     chk("分段", "商用大包装每100ml", float(sf.loc["商用大包装", "每100ml中位"]), 3.295, 1e-8)
     kt = read(os.path.join(tab, "mc_segment_keyword_tiers.csv")).set_index("分段")
@@ -471,7 +471,7 @@ def main():
         chk("分类器审计", "%s 样本量" % classifier, int(s["样本数"].iloc[0]), n, 0)
 
     # ---------------- H7 留一法稳健性（评审 P6） ----------------
-    # 为什么必须断言：H7 扩样前 q=0.0667 未通过、扩样后 q=0.0132 通过，
+    # 样本量与包装规则都会影响 H7 的名义判断。
     # 判定会随样本量翻转。如果留一法显示它并不稳（H7 判定不稳定），
     # 那么 H7 不得进入 SUMMARY 结论层，也不得进入简历描述。
     h7r = read(os.path.join(tab, "mc_h7_leave_one_batch_out.csv"))
@@ -487,18 +487,18 @@ def main():
     chk("H7稳健性", "有效折中未通过FDR折数",
         int((eff["H7_判定"] == "未通过FDR").sum()), 4, 0)
     chk("H7稳健性", "全样本行数", len(full), 1, 0)
-    chk("H7稳健性", "全样本q值", round(float(full["H7_FDR_q值"].iloc[0]), 4), 0.0132, 0.0001)
+    chk("H7稳健性", "全样本q值", round(float(full["H7_FDR_q值"].iloc[0]), 4), 0.0109, 0.0001)
     n_fail = int((loo["H7_判定"] == "未通过FDR").sum())
     chk("H7稳健性", "未通过FDR的折数", n_fail, 4, 0)
     chk("H7稳健性", "留一q值最小", round(float(loo["H7_FDR_q值"].min()), 4), 0.0001, 0.0001)
-    chk("H7稳健性", "留一q值最大", round(float(loo["H7_FDR_q值"].max()), 4), 0.1459, 0.0001)
-    chk("H7稳健性", "留一效应量最小", round(float(loo["H7_效应量r"].min()), 3), 0.228, 0.001)
+    chk("H7稳健性", "留一q值最大", round(float(loo["H7_FDR_q值"].max()), 4), 0.1259, 0.0001)
+    chk("H7稳健性", "留一效应量最小", round(float(loo["H7_效应量r"].min()), 3), 0.234, 0.001)
     chk("H7稳健性", "留一效应量最大", round(float(loo["H7_效应量r"].max()), 3), 0.475, 0.001)
     ci_lo = float(full["H7_效应量r_CI95下"].iloc[0])
     ci_hi = float(full["H7_效应量r_CI95上"].iloc[0])
     chk("H7稳健性", "效应量CI下界跨零", 1 if ci_lo < 0 < ci_hi else 0, 1, 0)
-    chk("H7稳健性", "效应量CI下界", ci_lo, -0.3353, 0.0001)
-    chk("H7稳健性", "效应量CI上界", ci_hi, 0.6343, 0.0001)
+    chk("H7稳健性", "效应量CI下界", ci_lo, -0.3308, 0.0001)
+    chk("H7稳健性", "效应量CI上界", ci_hi, 0.6362, 0.0001)
     # H7 必须在 mc_segment_tests.csv 里仍是「通过FDR」，但文档必须写明它不稳健
     seg_tests = read(os.path.join(tab, "mc_segment_tests.csv"))
     h7 = seg_tests[seg_tests["假设"] == "H7"]

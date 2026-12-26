@@ -26,7 +26,7 @@ async function check(browser) {
   assert.match(await text("components"), /−1.59.*\+3.10/);
   assert.equal(await text("share"), "50.17%");
 
-  // 所有规格组都能切换，57 个 ID 均可被选中。
+  // 所有规格组都能切换，56 个 ID 均可被选中。
   const ids = new Set();
   const groups = await values("group");
   assert.equal(groups.length, 15);
@@ -41,7 +41,7 @@ async function check(browser) {
       ids.add(id);
     }
   }
-  assert.equal(ids.size, 57);
+  assert.equal(ids.size, 56);
   await locator("example").click();
   const first = page.locator(".candidate").first();
   const id = await first.getAttribute("data-id");
@@ -130,7 +130,7 @@ async function check(browser) {
     assert.ok(overflow <= 1, width + "px 页面溢出 " + overflow + "px");
   }
   assert.deepEqual(errors, []);
-  console.log("核价交互通过：57 个链接、CSV、5 种价格口径、4 种换算条件、72 个范围对照、8 种窗口宽度。");
+  console.log("核价交互通过：56 个链接、CSV、5 种价格口径、4 种换算条件、72 个范围对照、8 种窗口宽度。");
 }
 
 (async () => {
