@@ -82,16 +82,10 @@ def main():
                       encoding="utf-8-sig")
     ins = sku[sku["in_scope"] == 1].copy()
     ins["_layer"] = ins["title"].map(assign_layer)
-    # 面板保持：已抽中的样本只要还在池里就保留，只补抽差额。
-    # 为什么必须这样做：固定种子只能保证「池子不变时」样本不变；
-    # 池子一变（新增批次、品类口径调整、商品上下架）整批就会换样本，
-    # 而人工真值是按 sample_key 关联的 —— 换样本会让准确率假性崩掉，
-    # 也让「同一批真值上比较新旧规则」这件事失效。
-    prev_keys = set()
-    if os.path.exists(OUT_CSV):
-        prev = pd.read_csv(OUT_CSV, encoding="utf-8-sig")
-        if "sample_key" in prev.columns:
-            prev_keys = set(prev["sample_key"].astype(str))
+    # 已标注的人工样本是输入，不能从上一轮派生表中恢复成员。
+    gt_path = os.path.join(ROOT, "data", "manual", "parse_accuracy_gt.csv")
+    labels = pd.read_csv(gt_path, dtype=str, keep_default_na=False)
+    prev_keys = set(labels["sample_key"])
     ins["_sample_key"] = ins["platform"].astype(str) + "_" + ins["item_id"].astype(str)
     rng = random.Random(SEED)
     picked = []
@@ -111,6 +105,8 @@ def main():
     print("面板保持：原样本仍在池中的条数 =", kept_total, "/", len(prev_keys))
     out = ins.loc[picked].copy().reset_index(drop=True)
     out["sample_key"] = out["platform"].astype(str) + "_" + out["item_id"].astype(str)
+    if set(out.sample_key) != prev_keys:
+        raise ValueError("抽样框变化，请先单独核对冻结标注与当前候选池")
     out.to_csv(OUT_CSV, index=False, encoding="utf-8-sig", lineterminator="\n")
     print("品类内商品:", len(ins))
     print("抽样条数:", len(out))

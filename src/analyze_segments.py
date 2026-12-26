@@ -1,33 +1,9 @@
 # -*- coding: utf-8 -*-
-"""子市场分段：把「咖啡液价格中枢 20.1 元」拆成几个真实存在的子市场。
+"""形态、首次命中词分段与七项探索性比较。
 
-背景：48 个淘宝搜索词的价格中位从 5.48 元（咖啡液 30ml）到 78.16 元（咖啡液 1kg桶装），
-相差 14 倍。一个总中位数是把几个定价体制完全不同的子市场揉在一起的结果，
-它既不是典型商品的价，也不是典型成交的价。
-
-三个分段维度
-------------
-A 商品形态（互斥、商品级）：浓缩小包装 / 即饮瓶罐装 / 商用大包装 / 未判定
-  —— 唯一能把「价格中枢 + 单位成本 + 品牌结构」讲清楚的维度
-B 关键词价格分层（检索视角、词级）：哪些搜索词把高价商品带出来，哪些是低价入口
-  —— 商品跨词重复（893 个品类内商品里 326 个出现在多个词下），段计数不可相加
-C 数据驱动的关键词聚类（词级）：对每个词的价格画像做 KMeans，k 的敏感性一并报告
-
-事先写在脚本里的假设与多重比较
-------------------------------
-DECLARED_HYPOTHESES 是写死在脚本里的假设族。
-族内用 Benjamini-Hochberg 做 FDR 校正，并报效应量（不只报区间是否重叠）。
-其余一切分析都是探索性的，不写成结论。
-
-关于措辞（评审 M3）
-------------------
-这里不能叫「预注册」。这些假设是在数据采集与分析之后才确定并写进脚本的，
-因此不构成独立预注册（pre-registration）。变量名也从 PRE_REGISTERED 改为
-DECLARED_HYPOTHESES，避免文档与代码给出比实际更强的保证。
-BH-FDR 只控制这一族之内的假阳性比例，不能消除事后选择偏差：
-选哪几个假设、怎么定义形态、怎么分层，本身仍是在看过数据之后决定的。
+同一数据参与了选题、阈值和检验。BH 只调整这七个名义 p 值，
+不解决选择偏差、链接依赖、关键词分层和单位价共享分子的情况。
 """
-
 import os
 import sys
 
@@ -48,27 +24,19 @@ DECIDED_FORMS = ["浓缩小包装", "即饮瓶罐装", "商用大包装"]
 
 # 事先写在脚本里的假设族（写死在这里；注意不是独立预注册，见文件头说明）
 DECLARED_HYPOTHESES = [
-    ("H1", "三个判定形态之间的价格中枢不同", "Kruskal-Wallis", "形态", "价格"),
-    ("H2", "三个判定形态之间的每100ml单位成本不同", "Kruskal-Wallis", "形态", "每100ml"),
-    ("H3", "件数加权中枢与未加权中枢不同", "Permutation", "品类内淘宝", "价格"),
+    ("H1", "三种形态展示价的秩分布差异", "Kruskal-Wallis", "形态", "价格"),
+    ("H2", "三种形态每100ml展示价的秩分布差异", "Kruskal-Wallis", "形态", "每100ml"),
+    ("H3", "正权重链接内 N 加权与等权中位价之差", "Permutation", "品类内淘宝", "价格"),
     ("H4", "浓缩小包装 vs 即饮瓶罐装 价格不同", "Mann-Whitney", "形态两两", "价格"),
     ("H5", "商用大包装 vs 即饮瓶罐装 价格不同", "Mann-Whitney", "形态两两", "价格"),
     ("H6", "商用大包装 vs 浓缩小包装 价格不同", "Mann-Whitney", "形态两两", "价格"),
-    ("H7", "低价入口词与高价带词带出的商品，每100ml单位成本不同", "Mann-Whitney", "关键词分层", "每100ml"),
+    ("H7", "首次命中词低价组与高价组的每100ml展示价秩差异", "Mann-Whitney", "关键词分层", "每100ml"),
 ]
 
 
 def bh_fdr(pvals):
     """Benjamini-Hochberg FDR 校正，返回与输入同序的 q 值。"""
-    p = np.asarray(pvals, dtype=float)
-    n = len(p)
-    order = np.argsort(p)
-    ranked = p[order]
-    q = ranked * n / (np.arange(n) + 1)
-    q = np.minimum.accumulate(q[::-1])[::-1]
-    out = np.empty(n, dtype=float)
-    out[order] = np.clip(q, 0, 1)
-    return out
+    return stats.false_discovery_control(np.asarray(pvals, dtype=float), method="bh")
 
 
 def _share(part, total):
@@ -77,8 +45,8 @@ def _share(part, total):
 
 def build_form_segments(tb):
     """A. 形态分段主表：价格中枢、单位成本、品牌结构、需求权重。"""
-    total_units = float(tb["pay_min"].fillna(0).sum())
-    total_gmv = float((tb["price"].fillna(0) * tb["pay_min"].fillna(0)).sum())
+    total_count_n = float(tb["pay_min"].fillna(0).sum())
+    total_pxn = float((tb["price"].fillna(0) * tb["pay_min"].fillna(0)).sum())
     rows = []
     for form in DECIDED_FORMS + ["未判定"]:
         s = tb[tb["form"] == form]
@@ -88,36 +56,30 @@ def build_form_segments(tb):
         p, lo, hi, n = ad.boot_median(prices)
         pl, lol, hil, _ = ad.boot_median(prices, groups=s["wave"].values)
         uc = s["price_per_100ml"].dropna().astype(float).values
-        if len(uc) >= 5:
-            umed, ulo, uhi, un = ad.boot_median(uc)
-        else:
-            umed = ulo = uhi = un = float("nan")
+        umed, ulo, uhi, un = ad.boot_median(uc)
         ug = s["price_per_100g"].dropna().astype(float).values
-        if len(ug) >= 5:
-            gmed, glo, ghi, gn = ad.boot_median(ug)
-        else:
-            gmed = glo = ghi = gn = float("nan")
+        gmed, glo, ghi, gn = ad.boot_median(ug)
         bc = s["brand"].value_counts()
         top = bc.head(3)
         brand_txt = "、".join("%s %d%%" % (b, round(100.0 * c / len(s))) for b, c in top.items())
-        units = float(s["pay_min"].fillna(0).sum())
-        gmv = float((s["price"].fillna(0) * s["pay_min"].fillna(0)).sum())
+        count_n = float(s["pay_min"].fillna(0).sum())
+        pxn = float((s["price"].fillna(0) * s["pay_min"].fillna(0)).sum())
         rows.append({
             "商品形态": form, "商品数": int(len(s)),
             "商品数占比%": _share(len(s), len(tb)),
             "价格中位": round(p, 2), "CI95下": round(lo, 2), "CI95上": round(hi, 2),
             "分层批次CI95下": round(lol, 2), "分层批次CI95上": round(hil, 2),
             "每100ml可算样本": int(un),
-            "每100ml中位": round(umed, 2) if un == un else None,
+            "每100ml中位": round(umed, 3) if un else None,
             "每100ml_CI95下": round(ulo, 2) if ulo == ulo else None,
             "每100ml_CI95上": round(uhi, 2) if uhi == uhi else None,
             "每100g可算样本": int(gn) if gn == gn else None,
-            "每100g中位": round(gmed, 2) if gmed == gmed else None,
-            "付款件数下界占比%": _share(units, total_units),
-            "金额下界占比%": _share(gmv, total_gmv),
+            "每100g中位": round(gmed, 3) if gn else None,
+            "N权重占比%": _share(count_n, total_count_n),
+            "P×N权重占比%": _share(pxn, total_pxn),
             "TOP3品牌及占比": brand_txt,
-            "可信等级": "结论" if len(s) >= 30 else "线索",
-            "口径": "形态互斥、商品级；件数与金额为付款下界口径",
+            "每100ml覆盖率%": _share(un, len(s)),
+            "口径": "形态互斥，每个链接计一次。N 为付款文案显示值",
         })
     return pd.DataFrame(rows)
 
@@ -127,7 +89,7 @@ def build_keyword_tiers(tb):
     kw = (tb.groupby("keyword")
           .agg(n=("price", "size"), median=("price", "median"))
           .reset_index()
-          .sort_values("median").reset_index(drop=True))
+          .sort_values(["median", "keyword"]).reset_index(drop=True))
     q33 = float(kw["median"].quantile(1.0 / 3.0))
     q67 = float(kw["median"].quantile(2.0 / 3.0))
 
@@ -139,8 +101,8 @@ def build_keyword_tiers(tb):
         return "高价带"
 
     kw["tier"] = kw["median"].map(tier)
-    total_units = float(tb["pay_min"].fillna(0).sum())
-    total_gmv = float((tb["price"].fillna(0) * tb["pay_min"].fillna(0)).sum())
+    total_count_n = float(tb["pay_min"].fillna(0).sum())
+    total_pxn = float((tb["price"].fillna(0) * tb["pay_min"].fillna(0)).sum())
     rows = []
     for t in ["低价入口", "中价主流", "高价带"]:
         words = kw.loc[kw["tier"] == t, "keyword"].tolist()
@@ -148,9 +110,9 @@ def build_keyword_tiers(tb):
         s = tb[tb["item_id"].astype(str).isin(ids)]
         prices = s["price"].astype(float).values
         p, lo, hi, n = ad.boot_median(prices)
-        units = float(s["pay_min"].fillna(0).sum())
-        gmv = float((s["price"].fillna(0) * s["pay_min"].fillna(0)).sum())
-        med_list = kw.loc[kw["tier"] == t].sort_values("median")
+        count_n = float(s["pay_min"].fillna(0).sum())
+        pxn = float((s["price"].fillna(0) * s["pay_min"].fillna(0)).sum())
+        med_list = kw.loc[kw["tier"] == t].sort_values(["median", "keyword"])
         rows.append({
             "分段": t, "词数": len(words),
             "词中位价阈值": "≤%.2f" % q33 if t == "低价入口"
@@ -158,14 +120,14 @@ def build_keyword_tiers(tb):
                                 else ">%.2f" % q67),
             "去重商品数": int(len(s)),
             "段内价格中位": round(p, 2), "CI95下": round(lo, 2), "CI95上": round(hi, 2),
-            "付款件数下界占比%": _share(units, total_units),
-            "金额下界占比%": _share(gmv, total_gmv),
+            "N权重占比%": _share(count_n, total_count_n),
+            "P×N权重占比%": _share(pxn, total_pxn),
             "词中位价最低3个": "、".join("%s(%.2f)" % (k, v) for k, v in
                                        med_list.head(3)[["keyword", "median"]].values),
             "词中位价最高3个": "、".join("%s(%.2f)" % (k, v) for k, v in
                                        med_list.tail(3)[["keyword", "median"]].values),
             "词列表": "、".join(words),
-            "说明": "商品跨词重复，段内按去重商品计；各段商品数不可相加",
+            "说明": "每个链接仅归入首次命中的词，三组互斥",
         })
     return pd.DataFrame(rows), kw, q33, q67
 
@@ -203,22 +165,22 @@ def build_clusters(tb):
             best = (k, sil, labels)
     k_best, sil_best, labels = best
     feats["cluster"] = labels
-    total_units = float(tb["pay_min"].fillna(0).sum())
-    total_gmv = float((tb["price"].fillna(0) * tb["pay_min"].fillna(0)).sum())
+    total_count_n = float(tb["pay_min"].fillna(0).sum())
+    total_pxn = float((tb["price"].fillna(0) * tb["pay_min"].fillna(0)).sum())
     rows = []
     for c in sorted(set(labels)):
         words = feats.loc[feats["cluster"] == c, "keyword"].tolist()
         ids = set(tb.loc[tb["keyword"].isin(words), "item_id"].astype(str))
         s = tb[tb["item_id"].astype(str).isin(ids)]
         p, lo, hi, n = ad.boot_median(s["price"].astype(float).values)
-        units = float(s["pay_min"].fillna(0).sum())
-        gmv = float((s["price"].fillna(0) * s["pay_min"].fillna(0)).sum())
+        count_n = float(s["pay_min"].fillna(0).sum())
+        pxn = float((s["price"].fillna(0) * s["pay_min"].fillna(0)).sum())
         rows.append({
             "聚类": "C%d" % (c + 1), "k": k_best, "轮廓系数": round(sil_best, 4),
             "词数": len(words), "去重商品数": int(len(s)),
             "簇内价格中位": round(p, 2), "CI95下": round(lo, 2), "CI95上": round(hi, 2),
-            "付款件数下界占比%": _share(units, total_units),
-            "金额下界占比%": _share(gmv, total_gmv),
+            "N权重占比%": _share(count_n, total_count_n),
+            "P×N权重占比%": _share(pxn, total_pxn),
             "词列表": "、".join(words),
             "说明": "数据驱动聚类，探索性；词内样本量小的词只作线索",
         })
@@ -227,91 +189,76 @@ def build_clusters(tb):
 
 
 def silhouette_score_safe(X, labels):
-    try:
-        from sklearn.metrics import silhouette_score
-        if len(set(labels)) < 2:
-            return float("nan")
-        return silhouette_score(X, labels)
-    except Exception:
+    from sklearn.metrics import silhouette_score
+    if len(set(labels)) < 2 or len(set(labels)) >= len(X):
         return float("nan")
+    return silhouette_score(X, labels)
+
+
+def adjust_family(rows):
+    """固定七个位置。不可计算项按 1 参与调整，结果保留缺失，不报通过。"""
+    df = pd.DataFrame(rows)
+    adjusted = bh_fdr(df["p值"].fillna(1.0))
+    df["FDR_q值"] = np.where(df["p值"].isna(), np.nan, adjusted)
+    df["判定"] = np.select([df["p值"].isna(), df["FDR_q值"].lt(0.05)],
+                           ["不可计算", "通过FDR"], default="未通过FDR")
+    return df
 
 
 def build_tests(tb, kw):
-    """事先写在脚本里的假设族 + BH-FDR 校正 + 效应量。"""
+    """保留所有比较、组人数和原始精度。显著性仅作为探索记录。"""
     rows = []
-    decided = tb[tb["form"].isin(DECIDED_FORMS)]
-
-    groups = [g["price"].dropna().values for _, g in decided.groupby("form")]
-    h, p1 = stats.kruskal(*groups)
-    k = len(groups)
-    n = sum(len(x) for x in groups)
-    eps2 = (h - k + 1) / (n - k)
-    rows.append({"假设": "H1", "内容": DECLARED_HYPOTHESES[0][1], "检验": "Kruskal-Wallis",
-                 "样本量": n, "统计量": round(float(h), 3), "p值": float(p1),
-                 "效应量": "epsilon²=%.3f" % eps2,
-                 "效应量值": round(float(eps2), 4),
-                 "说明": "含三个判定形态，不含未判定"})
-
-    g2 = [g["price_per_100ml"].dropna().values for _, g in decided.groupby("form")]
-    g2 = [x for x in g2 if len(x) >= 3]
-    if len(g2) >= 2:
-        h2, p2 = stats.kruskal(*g2)
-        n2 = sum(len(x) for x in g2)
-        eps2_2 = (h2 - len(g2) + 1) / (n2 - len(g2))
-        rows.append({"假设": "H2", "内容": DECLARED_HYPOTHESES[1][1], "检验": "Kruskal-Wallis",
-                     "样本量": n2, "统计量": round(float(h2), 3), "p值": float(p2),
-                     "效应量": "epsilon²=%.3f" % eps2_2,
-                     "效应量值": round(float(eps2_2), 4),
-                     "说明": "仅可算整件量的商品"})
-
-    sub = tb[tb["pay_min"].notna() & tb["price"].notna()].copy()
-    obs = ad.weighted_median(sub["price"].values, sub["pay_min"].values) - float(sub["price"].median())
-    rng = np.random.default_rng(SEED)
-    w = sub["pay_min"].values.copy()
-    perm_vals = np.empty(PERM_N)
-    for i in range(PERM_N):
-        rng.shuffle(w)
-        perm_vals[i] = abs(ad.weighted_median(sub["price"].values, w) - float(sub["price"].median()))
-    p3 = float((np.sum(perm_vals >= abs(obs)) + 1) / (PERM_N + 1))
-    rows.append({"假设": "H3", "内容": DECLARED_HYPOTHESES[2][1], "检验": "Permutation",
-                 "样本量": len(sub), "统计量": round(float(obs), 3), "p值": p3,
-                 "效应量": "加权-未加权中位差=%.2f 元" % obs,
-                 "效应量值": round(float(obs), 4),
-                 "说明": "打乱权重 %d 次；差额为负表示成交重心更便宜" % PERM_N})
-
-    pairs = [("H4", "浓缩小包装", "即饮瓶罐装"), ("H5", "商用大包装", "即饮瓶罐装"),
-             ("H6", "商用大包装", "浓缩小包装")]
-    for hid, a, b in pairs:
-        xa = decided.loc[decided["form"] == a, "price"].dropna().values
-        xb = decided.loc[decided["form"] == b, "price"].dropna().values
-        if len(xa) < 5 or len(xb) < 5:
+    for hid, name, method, _, metric in DECLARED_HYPOTHESES:
+        entry = {"假设": hid, "内容": name, "检验": method, "样本量": 0, "统计量": np.nan,
+                 "p值": np.nan, "效应量": "—", "效应量值": np.nan, "说明": "任一组少于 5 个链接"}
+        rows.append(entry)
+        if hid == "H3":
+            sub = tb[tb.pay_min.gt(0) & tb.price.notna()].sort_values("item_id")
+            entry["样本量"] = len(sub)
+            if len(sub) < 5:
+                continue
+            v = sub.price.to_numpy(dtype=float)
+            w = sub.pay_min.to_numpy(dtype=float)
+            base = np.median(v)
+            delta = ad.weighted_median(v, w) - base
+            rng = np.random.default_rng(SEED)
+            exceed = sum(abs(ad.weighted_median(v, rng.permutation(w)) - base) >= abs(delta)
+                         for _ in range(PERM_N))
+            entry.update({"统计量": delta, "p值": (exceed + 1) / (PERM_N + 1),
+                          "效应量": f"中位差={delta:.2f} 元", "效应量值": delta,
+                          "说明": f"正权重同样本，假设可交换，置换 {PERM_N} 次"})
             continue
-        u, pp = stats.mannwhitneyu(xa, xb, alternative="two-sided")
-        rb = 2.0 * u / (len(xa) * len(xb)) - 1.0
-        rows.append({"假设": hid, "内容": DECLARED_HYPOTHESES[int(hid[1]) - 1][1],
-                     "检验": "Mann-Whitney", "样本量": len(xa) + len(xb),
-                     "统计量": round(float(u), 1), "p值": float(pp),
-                     "效应量": "秩二列相关 r=%.3f" % rb, "效应量值": round(float(rb), 4),
-                     "说明": "%s n=%d vs %s n=%d" % (a, len(xa), b, len(xb))})
-
-    if "tier" in kw.columns:
-        # 非循环检验：分层依据是价格中位价，所以这里检验的是「单位成本」而不是价格
-        lo_words = set(kw.loc[kw["tier"] == "低价入口", "keyword"])
-        hi_words = set(kw.loc[kw["tier"] == "高价带", "keyword"])
-        xa = tb.loc[tb["keyword"].isin(lo_words), "price_per_100ml"].dropna().values
-        xb = tb.loc[tb["keyword"].isin(hi_words), "price_per_100ml"].dropna().values
-        if len(xa) >= 5 and len(xb) >= 5:
-            u, pp = stats.mannwhitneyu(xa, xb, alternative="two-sided")
-            rb = 2.0 * u / (len(xa) * len(xb)) - 1.0
-            rows.append({"假设": "H7", "内容": DECLARED_HYPOTHESES[6][1], "检验": "Mann-Whitney",
-                         "样本量": len(xa) + len(xb), "统计量": round(float(u), 1), "p值": float(pp),
-                         "效应量": "秩二列相关 r=%.3f" % rb, "效应量值": round(float(rb), 4),
-                         "说明": "低价入口词 n=%d vs 高价带词 n=%d 的每100ml单位成本" % (len(xa), len(xb))})
-
-    df = pd.DataFrame(rows)
-    df["FDR_q值"] = [round(float(x), 4) for x in bh_fdr(df["p值"].values)]
-    df["判定"] = np.where(df["FDR_q值"] < 0.05, "通过FDR", "未通过FDR")
-    return df
+        if hid == "H7":
+            tiers = kw.set_index("keyword")["tier"]
+            labels = tb.keyword.map(tiers)
+            groups = [tb.loc[labels.eq(t), "price_per_100ml"].dropna().to_numpy()
+                      for t in ["低价入口", "高价带"]]
+        else:
+            forms = {"H4": (0, 1), "H5": (2, 1), "H6": (2, 0)}.get(hid, (0, 1, 2))
+            col = "price" if metric == "价格" else "price_per_100ml"
+            groups = [tb.loc[tb.form.eq(DECIDED_FORMS[i]), col].dropna().to_numpy() for i in forms]
+        n = sum(map(len, groups))
+        entry["样本量"] = n
+        if min(map(len, groups)) < 5:
+            continue
+        sizes = "/".join(str(len(x)) for x in groups)
+        if method == "Kruskal-Wallis":
+            if np.unique(np.concatenate(groups)).size == 1:
+                entry["说明"] = "所有观测值相同，秩无变异"
+                continue
+            stat, p = stats.kruskal(*groups)
+            effect = stat / (n - 1)
+            label = f"秩ε²={effect:.4f}"
+            note = f"浓缩/即饮/商用 n={sizes}，H/(n−1)"
+        else:
+            stat, p = stats.mannwhitneyu(*groups, alternative="two-sided")
+            effect = 2 * stat / (len(groups[0]) * len(groups[1])) - 1
+            label = f"秩二列相关 r={effect:.4f}"
+            note = f"按标题顺序 n={sizes}"
+            if hid == "H7":
+                note = f"首次命中词低/高组 n={sizes}。同样本分层，价格参与分子"
+        entry.update({"统计量": stat, "p值": p, "效应量": label, "效应量值": effect, "说明": note})
+    return adjust_family(rows)
 
 
 def main():
@@ -330,10 +277,10 @@ def main():
 
     print("== 形态分段 ==")
     print(forms[["商品形态", "商品数", "价格中位", "CI95下", "CI95上", "每100ml中位",
-                 "付款件数下界占比%", "金额下界占比%"]].to_string(index=False))
+                 "N权重占比%", "P×N权重占比%"]].to_string(index=False))
     print("== 关键词分层 ==")
-    print(tiers[["分段", "词数", "去重商品数", "段内价格中位", "付款件数下界占比%", "金额下界占比%"]].to_string(index=False))
-    print("== 事先声明的假设族 ==")
+    print(tiers[["分段", "词数", "去重商品数", "段内价格中位", "N权重占比%", "P×N权重占比%"]].to_string(index=False))
+    print("== 七项探索性比较 ==")
     print(tests[["假设", "检验", "样本量", "统计量", "p值", "FDR_q值", "效应量", "判定"]].to_string(index=False))
     print("== k 敏感性 ==")
     print(sens.to_string(index=False))

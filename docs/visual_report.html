@@ -3,120 +3,149 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>咖啡液品类结构 · 以及它在时间上如何失效</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=JetBrains+Mono:wght@400;500&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<style>
-:root{
-  --bg:#f7f5f0; --paper:#fffdf9; --ink:#14171e; --ink2:#3a4256; --muted:#75736b;
-  --line:#e8e1d4; --line-soft:#efe9dd; --primary:#2f6f5e; --primary-2:#4c8a77; --primary-soft:#e4efe9;
-  --accent:#c97b3f; --accent-soft:#f5e8db; --clay:#b06367; --sand:#d8d2c4;
-  --sans:"Outfit","PingFang SC","Microsoft YaHei","Hiragino Sans GB",sans-serif;
-  --serif:"DM Serif Display","Noto Serif SC","Songti SC","STSong","SimSun",serif;
-  --mono:"JetBrains Mono","SFMono-Regular",Consolas,monospace;
-}
-*{box-sizing:border-box}
-html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.66;-webkit-font-smoothing:antialiased}
-body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
-  background:radial-gradient(720px 420px at 86% -4%,rgba(201,123,63,.07),transparent 62%),radial-gradient(680px 420px at -6% 34%,rgba(47,111,94,.055),transparent 64%)}
-.wrap{max-width:1120px;margin:0 auto;padding:0 28px;position:relative;z-index:1}
-a{color:inherit}
-.mono{font-family:var(--mono);font-size:11px;letter-spacing:.09em;text-transform:uppercase}
-.progress{position:fixed;top:0;left:0;height:2px;width:0;background:var(--primary);z-index:50;transition:width .08s linear}
-.topbar{position:sticky;top:0;z-index:40;background:rgba(247,245,240,.86);backdrop-filter:blur(10px);border-bottom:1px solid rgba(232,225,212,.7)}
-.topbar-in{max-width:1120px;margin:0 auto;padding:11px 28px;display:flex;align-items:center;justify-content:space-between;gap:18px}
-.brand{display:flex;align-items:center;gap:9px;font-size:12.5px;letter-spacing:.08em;font-weight:600}
-.brand svg{width:17px;height:17px;color:var(--primary)}
-.nav{display:flex;gap:20px;font-size:12.5px;color:var(--ink2)}
-.nav a{text-decoration:none;padding:3px 0;border-bottom:1px solid transparent;transition:border-color .2s,color .2s}
-.nav a:hover{color:var(--primary);border-color:var(--primary)}
-section{scroll-margin-top:64px}
-.hero{padding:46px 0 38px;display:grid;grid-template-columns:7fr 5fr;gap:46px;align-items:end;min-height:min(66dvh,560px)}
-.kicker{display:inline-flex;align-items:center;gap:10px;color:var(--primary);font-family:var(--mono);font-size:11.5px;letter-spacing:.16em;margin-bottom:18px}
-.kicker::before{content:"";width:26px;height:1px;background:var(--primary)}
-h1{font-family:var(--serif);font-weight:400;font-size:clamp(34px,4.5vw,52px);line-height:1.14;letter-spacing:-.01em;margin:0 0 20px}
-h1 em{font-style:italic;color:var(--primary)}
-.lede{font-size:15px;color:var(--ink2);max-width:36em;margin:0 0 22px}
-.hero-meta{display:flex;flex-wrap:wrap;gap:8px 18px;color:var(--muted);font-size:12px}
-.hero-meta span{display:inline-flex;align-items:center;gap:7px}
-.hero-meta span::before{content:"";width:4px;height:4px;border-radius:50%;background:var(--accent)}
-.specimen{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:24px 24px 20px;box-shadow:0 8px 28px -18px rgba(20,23,30,.28);position:relative;overflow:hidden}
-.specimen::after{content:"";position:absolute;inset:0;background-image:linear-gradient(var(--line-soft) 1px,transparent 1px);background-size:100% 26px;opacity:.45;pointer-events:none}
-.specimen>*{position:relative;z-index:1}
-.spec-top{display:flex;justify-content:space-between;align-items:center;color:var(--muted);margin-bottom:12px}
-.spec-big{font-family:var(--serif);font-size:58px;line-height:1;color:var(--ink);letter-spacing:-.02em}
-.spec-big small{font-family:var(--sans);font-size:15px;letter-spacing:0;color:var(--muted);margin-left:6px}
-.spec-cap{font-size:12.5px;color:var(--muted);margin:6px 0 16px}
-.spec-rows{border-top:1px solid var(--line);display:grid;gap:0}
-.spec-row{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:baseline;padding:11px 0;border-bottom:1px dashed var(--line)}
-.spec-row:last-child{border-bottom:0;padding-bottom:0}
-.spec-row .k{font-size:12.5px;color:var(--ink2)}
-.spec-row .v{font-family:var(--mono);font-size:13px;font-weight:500;white-space:nowrap}
-.spec-row .v i{font-style:normal;color:var(--accent)}
-.section-head{display:flex;gap:22px;align-items:baseline;margin:0 0 8px}
-.sec-num{font-family:var(--mono);font-size:12px;color:var(--accent);letter-spacing:.1em;flex:none}
-h2{font-family:var(--serif);font-weight:400;font-size:clamp(25px,3vw,34px);line-height:1.22;margin:0;letter-spacing:-.005em}
-.section-sub{color:var(--ink2);max-width:44em;margin:10px 0 28px 45px;font-size:14.5px}
-.block{padding:44px 0 8px}
-.card{background:var(--paper);border:1px solid var(--line);border-radius:18px;box-shadow:0 4px 16px -12px rgba(20,23,30,.18)}
-/* 01 price bands */
-.ledger{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-bottom:22px}
-.ledger-cell{padding:18px 22px 16px;border-right:1px solid var(--line)}
-.ledger-cell:last-child{border-right:0}
-.ledger-cell .tag{font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;color:var(--muted);display:block;margin-bottom:8px}
-.ledger-cell .val{font-family:var(--serif);font-size:36px;line-height:1.05;letter-spacing:-.01em}
-.ledger-cell .val span{font-family:var(--sans);font-size:12px;color:var(--muted);margin-left:5px}
-.ledger-cell .note{font-size:12px;color:var(--muted);margin-top:6px}
-.band-chart{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:22px 24px 18px;box-shadow:0 4px 16px -12px rgba(20,23,30,.16)}
-.band-row{display:grid;grid-template-columns:158px 1fr;gap:16px;align-items:center;padding:9px 0}
-.band-row .rl{font-size:12.5px;color:var(--ink2);line-height:1.3}
-.band-row .rl b{display:block;font-weight:600;color:var(--ink);font-size:12.5px}
-.band-row .rl span{font-family:var(--mono);font-size:10.5px;color:var(--muted)}
-.stack{display:flex;height:34px;border-radius:8px;overflow:hidden;background:var(--line-soft);font-family:var(--mono);font-size:10px;color:#fff}
-.seg{height:100%;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:opacity .18s,filter .18s;min-width:2px;border-right:1px solid rgba(255,253,249,.55)}
-.seg:last-child{border-right:0}
-.seg:hover{filter:brightness(1.08)}
-.seg.dim{opacity:.28}
-.band-legend{display:flex;flex-wrap:wrap;gap:7px 16px;margin-top:16px;padding-top:14px;border-top:1px dashed var(--line)}
-.band-legend button{display:inline-flex;align-items:center;gap:7px;background:none;border:0;padding:0;font:inherit;font-size:12px;color:var(--ink2);cursor:pointer}
-.band-legend button:hover{color:var(--ink)}
-.band-legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
-.band-readout{margin-top:14px;background:var(--primary-soft);border-radius:10px;padding:10px 13px;font-size:12.5px;color:var(--ink2);min-height:40px;display:flex;align-items:center;gap:8px}
-.band-readout b{color:var(--primary);font-weight:600}
-.caption{font-size:12.5px;color:var(--muted);margin:12px 2px 0;line-height:1.6}
-.caption b{color:var(--ink2);font-weight:600}
-/* 02 form */
-.form-grid{display:grid;grid-template-columns:1.08fr .92fr;gap:22px}
-.form-card{padding:22px 24px 20px}
-.form-card h3{margin:0 0 4px;font-size:15px;font-weight:600}
-.form-card .fh{font-size:12px;color:var(--muted);margin:0 0 16px}
-.bench{display:grid;grid-template-columns:112px 1fr 74px;gap:12px;align-items:center;padding:8px 0}
-.bench .bl{font-size:12.5px;color:var(--ink2)}
-.bench .bt{height:15px;background:var(--line-soft);border-radius:4px;overflow:hidden}
-.bench .bf{height:100%;border-radius:4px;transition:width .8s cubic-bezier(.2,.8,.2,1)}
-.bench .bv{font-family:var(--mono);font-size:12.5px;text-align:right;font-weight:500}
-.bench .bv small{color:var(--muted);font-weight:400;font-size:10px;margin-left:3px}
-.form-card.price .bf{background:#b8c8bf}
-.form-card.cost .bf{background:var(--primary)}
-.form-card.cost .bench:nth-of-type(2) .bf{background:var(--primary)}
-.hyp{margin-top:16px;padding-top:13px;border-top:1px dashed var(--line);font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:5px}
-.hyp b{font-weight:600}
-.hyp .no{color:var(--muted)}
-.hyp .yes{color:var(--primary)}
-.form-verdict{display:flex;align-items:baseline;gap:12px;margin-top:18px;font-family:var(--serif);font-size:22px;line-height:1.3;color:var(--ink)}
-.form-verdict span{font-family:var(--sans);font-size:12.5px;color:var(--muted)}
-/* 03 time */
-.time-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:26px;align-items:stretch;margin-bottom:28px}
-.stage-card{background:linear-gradient(180deg,#fffdf9 0%,#fbf8f1 100%);border:1px solid var(--line);border-radius:18px;padding:18px 20px 14px;box-shadow:0 4px 16px -12px rgba(20,23,30,.18);overflow:hidden;display:flex;flex-direction:column;min-height:430px}
-.stage-top{display:flex;justify-content:space-between;align-items:center;gap:12px;position:relative;z-index:2}
-.metric-tabs{display:inline-flex;background:var(--line-soft);border-radius:9px;padding:3px;gap:2px}
-.metric-tabs button{border:0;background:transparent;font:inherit;font-size:11.5px;color:var(--ink2);padding:5px 11px;border-radius:7px;cursor:pointer;transition:all .18s}
-.metric-tabs button:hover{color:var(--ink)}
-.metric-tabs button.active{background:var(--paper);color:var(--primary);box-shadow:0 1px 4px rgba(20,23,30,.1);font-weight:600}
-.drag-hint{font-family:var(--mono);font-size:10.5px;color:var(--muted);letter-spacing:.06em;display:flex;align-items:center;gap:6px}
-.drag-hint svg{width:13px;height:13px}
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>咖啡液 · 竞品核价工作台</title>
+<style>*{box-sizing:border-box}
+:root{--ink:#173c33;--green:#155847;--teal:#247260;--paper:#f7f6f0;--tint:#edf2ea;--line:#d7ddd3;--muted:#536960;--orange:#aa4821;--sand:#f7ecd8;--white:#fffefa;--radius:17px}
+html{scroll-padding-top:92px}
+body{margin:0;background:var(--paper);font:15px/1.7 "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+a{color:var(--green);text-decoration:none}
+a:hover{text-decoration:underline;text-underline-offset:.28em}
+button,input,select,textarea{font:inherit;color:inherit}
+button,select,summary{cursor:pointer}
+button{border:none;background:none}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus,textarea:focus,select:focus,.stage:focus-visible{outline:3px solid #bf672d;outline-offset:3px}
+.skip{position:fixed;left:-200px;top:10px;background:white;padding:10px;z-index:9}
+.skip:focus{left:10px}
+.shell{width:min(1136px,91%);margin:auto}
+header{border-bottom:1px solid var(--line);background:var(--paper);position:sticky;top:0;z-index:8}
+.mast,.brand,nav,.quick,.actions,.sectionhead,.cap,.marks,footer{display:flex;align-items:center}
+.mast,.sectionhead,.cap,.marks,footer{justify-content:space-between;gap:20px}
+.mast{height:74px}
+.brand{gap:11px;font-size:19px;font-weight:750;letter-spacing:.05em;color:var(--ink)}
+nav{gap:clamp(17px,3vw,42px);font-size:14px}
+nav a{color:var(--muted)}
+nav a:hover,nav a.active{color:var(--orange);font-weight:650}
+.btn,.outline,#metricTabs button{display:inline-flex;align-items:center;justify-content:center;gap:18px;border-radius:9px;min-height:42px;padding:9px 17px;font-size:14px;font-weight:600;line-height:1.4}
+.btn,#metricTabs button[aria-pressed=true]{background:var(--green);color:#fff}
+.btn:hover{background:#0c4336;text-decoration:none}
+.outline,#metricTabs button{border:1px solid #b5c7ba;color:var(--green)}
+.outline:hover,#metricTabs button:hover{border-color:var(--green);box-shadow:0 1px 5px #144e3b12}
+.hero{display:grid;grid-template-columns:1.2fr 1fr;align-items:center;gap:42px;padding:54px 3% 36px}
+.eyebrow,.label{display:block;font-size:13px;color:var(--teal);font-weight:700;letter-spacing:.1em}
+.dot{display:inline-block;width:8px;height:8px;background:var(--orange);border-radius:50%;margin-right:10px}
+.eyebrow{margin:0 0 15px}
+h1,h2,h3,p{margin:0}
+h1,h2{font-family:Georgia,"Songti SC",STSong,"Noto Serif CJK SC","Microsoft YaHei",serif;letter-spacing:-.022em;line-height:1.24}
+h1{font-size:clamp(38px,4.7vw,62px);font-weight:800}
+h1 em{font-size:1.12em;font-style:normal;color:var(--orange)}
+h2{font-size:clamp(26px,3.2vw,37px);margin-top:9px}
+h3{font-size:18px;line-height:1.45}
+#introText,.lede{color:var(--muted);font-size:16px;line-height:1.9}
+#introText{margin-top:19px;max-width:36em}
+.quick{gap:25px;margin-top:25px}
+.quick .btn{padding:13px 23px}
+.link{font-size:14px;font-weight:600}
+.heroArt{text-align:center}
+.heroArt svg{display:block;width:100%;height:auto;max-width:450px;margin:auto}
+.heroArt span{font-size:12px;letter-spacing:.08em;color:var(--muted)}
+.overview{background:var(--ink);border-radius:var(--radius);color:#fff;display:grid;grid-template-columns:repeat(4,1fr);padding:25px 0}
+.stat{padding:0 13%;border-right:1px solid #ffffff32}
+.stat:last-child{border:0}
+.stat small{font-size:13px;color:#d7e6df}
+.stat strong{display:block;font:600 36px/1.25 Georgia,"Times New Roman",serif;color:#fff8df;margin-top:3px}
+.stat b{font:normal 14px "Microsoft YaHei",sans-serif;padding-left:7px}
+.block{padding:60px 0 28px}
+.block+.block{border-top:1px solid var(--line);margin-top:20px}
+.sectionhead{align-items:flex-end;margin-bottom:25px}
+.actions{gap:10px;flex-wrap:wrap}
+.desk,.split{display:grid;grid-template-columns:minmax(0,1.13fr) minmax(0,1fr);gap:22px;align-items:stretch}
+.panel,.desk,.more{border:1px solid var(--line);background:var(--white);border-radius:var(--radius);min-width:0}
+.desk{gap:0;overflow:hidden;grid-template-columns:minmax(0,1.23fr) minmax(0,1fr)}
+.panel,.queue,.inspect{padding:clamp(20px,2.7vw,34px)}
+.queue,.inspect{min-width:0}
+.inspect{background:#edf2ea;border-left:1px solid var(--line)}
+.tinted{background:#e9eee4}
+label{font-size:13px;font-weight:650;color:var(--green);display:block;min-width:0}
+input,textarea,select{display:block;min-width:0;width:100%;background:var(--white);border-radius:8px;border:1px solid #bdccbe;margin:5px 0 0;padding:10px 12px;font-size:14px;font-weight:450;color:var(--ink);line-height:1.55}
+select{padding-right:22px}
+textarea{resize:vertical}
+#range,.big{font-size:28px;font-weight:700;letter-spacing:-.03em}
+#range{margin:20px 0 10px}
+#range span,.meta,.micro,.subtle,.marks{font-size:13px;line-height:1.7;font-weight:400;color:var(--muted);letter-spacing:normal}
+#range span{display:inline-block;margin-left:12px}
+.titles,.candidate{display:grid;grid-template-columns:1fr 1.45fr .56fr;gap:12px;align-items:center;text-align:left;padding:12px;width:100%}
+.titles{font-size:12px;color:var(--muted);border-bottom:1px solid var(--line);padding-top:4px;padding-bottom:9px}
+.titles span:last-child,.candidate>span:last-child{text-align:right}
+#list{max-height:470px;overflow-y:auto;padding:3px;margin:0 -3px}
+.candidate{border-bottom:1px solid var(--line);font-size:14px;position:relative}
+.candidate:hover{background:#f3f5ee}
+.candidate[aria-pressed=true]{background:var(--sand);border-radius:7px;box-shadow:inset 3px 0 var(--orange);color:#793418}
+.candidate b,.candidate small{display:block;overflow-wrap:anywhere}
+.candidate small{color:var(--muted);font-size:12px}
+.barprice{display:grid;grid-template-columns:1fr 54px;align-items:center;gap:8px;text-align:right;font-weight:700}
+.track{display:block;height:9px;background:#e3e8de;border-radius:4px}
+.track i{display:block;background:var(--teal);height:100%;border-radius:inherit}
+.candidate[aria-pressed=true] .track i{background:var(--orange)}
+.cap{margin-bottom:16px;font-size:16px}
+.status{color:#7c3914;font-size:12px;font-weight:600;padding:4px 10px;border:1px solid #e6cda9;border-radius:6px;background:#ffefd8}
+.status.ready{color:#135541;border-color:#a9c9b7;background:#e5f3e7}
+.meta,.micro,.subtle{margin-top:12px;overflow-wrap:anywhere}
+#record{font-size:13px;color:var(--green);margin-top:8px}
+#source{font-family:Consolas,"Microsoft YaHei",monospace}
+#itemTitle{font-size:17px;font-weight:650;line-height:1.65;overflow-wrap:anywhere}
+.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin:20px 0 15px}
+.wide{grid-column:1/-1}
+output{display:block;font-weight:650;padding-top:15px;border-top:1px solid #cbd8cb}
+.note{border-left:3px solid #cb7a48;padding-left:14px;margin-top:20px;font-size:14px;line-height:1.8;color:#744025}
+.panel p+p{margin-top:18px}
+.more{margin-top:15px;padding:16px 24px}
+.more summary{font-weight:600;color:var(--green)}
+.more[open] summary{margin-bottom:14px}
+.lede{margin:-5px 0 19px;max-width:52em}
+#bandRows{margin-top:22px}
+.band{display:grid;grid-template-columns:86px 1fr 52px 64px;align-items:center;gap:12px;margin:15px 0;font-size:14px}
+.band b,.band span:last-child{text-align:right}
+.band .track{height:14px}
+.band span:last-child{font-size:13px;color:var(--muted)}
+#share{font:600 clamp(48px,5vw,72px)/1.25 Georgia,serif;color:var(--green);margin:25px 0 16px}
+.scale{height:15px;position:relative;background:#d0d9ce;border-radius:5px}
+.scale i{display:block;height:100%;border-radius:5px;background:var(--teal)}
+.scale:after{content:"";position:absolute;left:50%;width:2px;background:#9a4823;height:29px;top:-7px}
+.marks{margin:10px 0 24px}
+.scroll{overflow:auto}
+table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:14px;margin:8px 0}
+td,th{border-bottom:1px solid var(--line);text-align:right;padding:10px 13px}
+td:first-child,th:first-child{text-align:left}
+th{color:var(--muted);font-size:12px}
+.formsRow{display:grid;grid-template-columns:1.1fr minmax(110px,1.9fr) 1.1fr 1.2fr;align-items:center;gap:20px;padding:15px 0;border-bottom:1px solid var(--line)}
+.formsRow:first-child{font-size:13px;color:var(--muted);padding-top:0}
+.formsRow:last-child{border:0;padding-bottom:0}
+.formsRow>*:nth-child(n+3){text-align:right}
+.formsRow .track{margin-bottom:5px}
+.formsRow small{color:var(--muted)}
+.controls{display:grid;gap:15px;grid-template-columns:1fr 2.4fr 1.2fr;margin-bottom:20px}
+#pairLabel{margin:0}
+#bridge{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0 24px}
+.step{padding:20px 18px;border:1px solid var(--line);border-radius:12px;color:var(--green);background:#f5f6f0}
+.step.shared{background:#f9efe1;border-color:#ecdbc3;color:#85451e}
+.step span,.step small{font-size:13px}
+.step b{font-size:clamp(26px,3.2vw,38px);display:block;line-height:1.6;letter-spacing:-.03em}
+#matched,#diagnostic{line-height:1.9}
+#metricTabs{justify-content:center}
+#metricTabs button{font-size:13px}
+#waveLabels{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:6px;text-align:center}
+#waveLabels div{font-size:12px;color:var(--muted);line-height:1.4}
+#waveLabels b{font-size:14px;color:var(--ink)}
+#waveLabels .highlight b{color:var(--orange)}
+#auditRows{margin-top:24px}
+.auditRow{display:grid;grid-template-columns:88px 1fr 60px 70px;text-align:right;align-items:center;gap:12px;padding:12px 0}
+.auditRow>span:first-child{text-align:left}
+#calendar{margin-top:15px}
+#robust{font-size:14px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:15px;background:var(--tint);border-radius:8px}
+footer{padding:25px 0 40px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
 .stage{--sc:1;height:318px;position:relative;perspective:1100px;perspective-origin:50% 44%;cursor:grab;touch-action:none;user-select:none;margin-top:2px}
 .stage:active{cursor:grabbing}
 .stage::after{content:"";position:absolute;left:12%;right:12%;bottom:calc(38px + (1 - var(--sc,1)) * 118px);height:44px;border-radius:50%;background:radial-gradient(ellipse at center,rgba(47,111,94,.14),transparent 68%);filter:blur(2px);pointer-events:none}
@@ -134,616 +163,643 @@ h2{font-family:var(--serif);font-weight:400;font-size:clamp(25px,3vw,34px);line-
 .bar .right{background:var(--c2)}
 .bar .left{background:var(--c3)}
 .bar .top{background:var(--c4)}
-.wave-labels{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;padding:2px 8px 0;position:relative;z-index:2}
-.wave-labels div{text-align:center;font-size:11.5px;color:var(--muted);line-height:1.35}
-.wave-labels .wv{display:block;font-family:var(--mono);font-size:14px;font-weight:600;color:var(--ink);letter-spacing:-.01em;line-height:1.4;margin-bottom:1px}
-.wave-labels b{display:block;font-family:var(--mono);font-size:11px;color:var(--ink2);font-weight:500}
-.time-side{display:flex;flex-direction:column;gap:14px}
-.time-lead{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:20px 22px 18px;box-shadow:0 4px 16px -12px rgba(20,23,30,.16)}
-.time-lead .tl-label{font-family:var(--mono);font-size:10.5px;color:var(--accent);letter-spacing:.08em;margin-bottom:8px}
-.time-lead .tl-big{font-family:var(--serif);font-size:40px;line-height:1.05;letter-spacing:-.01em}
-.time-lead .tl-big small{font-family:var(--sans);font-size:13px;color:var(--muted);margin-left:5px}
-.time-lead p{margin:10px 0 0;font-size:13px;color:var(--ink2)}
-.time-lead p b{color:var(--ink);font-weight:600}
-.time-call{margin-top:14px;padding:11px 13px;border-radius:11px;background:var(--accent-soft);font-size:12.5px;color:#6d4020;line-height:1.55}
-.time-call b{font-weight:600}
-.time-mini{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:16px 20px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.time-mini div .mm{font-family:var(--serif);font-size:25px;line-height:1.1}
-.time-mini div .ml{font-size:11.5px;color:var(--muted);margin-top:3px}
-/* decay */
-.subhead{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin:6px 0 12px}
-.subhead h3{font-family:var(--serif);font-weight:400;font-size:22px;margin:0}
-.subhead .subnote{font-size:11.5px;color:var(--muted)}
-.decay-card{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:20px 24px 18px;box-shadow:0 4px 16px -12px rgba(20,23,30,.14)}
-.decay-row{display:grid;grid-template-columns:140px 1fr 164px;gap:16px;align-items:center;padding:10px 0;border-bottom:1px dashed var(--line-soft)}
-.decay-row:last-child{border-bottom:0}
-.decay-row .dl{font-size:12.5px;color:var(--ink2);line-height:1.3}
-.decay-row .dl b{display:block;font-family:var(--mono);font-size:10.5px;color:var(--muted);font-weight:500;margin-bottom:2px}
-.decay-track{height:26px;background:var(--line-soft);border-radius:6px;overflow:hidden;position:relative}
-.decay-fill{height:100%;border-radius:6px;background:var(--primary);transition:width .9s cubic-bezier(.2,.8,.2,1)}
-.decay-row:nth-child(2) .decay-fill{background:#4c8a77}
-.decay-row:nth-child(3) .decay-fill{background:#7fa896}
-.decay-row:nth-child(4) .decay-fill{background:#b98a52}
-.decay-val{text-align:right;font-family:var(--mono);font-size:12px;color:var(--ink2);white-space:nowrap}
-.decay-val small{color:var(--muted);font-size:10.5px;margin-left:4px}
-/* composition */
-.comp-grid{display:grid;grid-template-columns:1.12fr .88fr;gap:24px;align-items:center;margin-top:26px}
-.flow-card{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:18px 20px 10px;box-shadow:0 4px 16px -12px rgba(20,23,30,.14)}
-.flow-card svg{width:100%;height:auto;display:block}
-.comp-side .cs-kicker{font-family:var(--mono);font-size:10.5px;color:var(--accent);letter-spacing:.08em;margin-bottom:6px}
-.comp-side h3{font-family:var(--serif);font-weight:400;font-size:25px;line-height:1.25;margin:0 0 12px}
-.comp-side p{font-size:13.5px;color:var(--ink2);margin:0 0 14px}
-.comp-stats{border-top:1px solid var(--line);display:grid}
-.comp-stat{display:grid;grid-template-columns:1fr auto;gap:12px;padding:9px 0;border-bottom:1px dashed var(--line);font-size:12.5px;align-items:baseline}
-.comp-stat span{color:var(--ink2)}
-.comp-stat b{font-family:var(--mono);font-size:12.5px;font-weight:500}
-.comp-stat b.hot{color:var(--accent)}
-.traps{display:grid;grid-template-columns:1.1fr .9fr;gap:24px;margin-top:24px;padding-top:22px;border-top:1px solid var(--line)}
-.trap h4{margin:0 0 6px;font-size:13.5px;font-weight:600;display:flex;align-items:center;gap:8px}
-.trap h4 i{width:5px;height:5px;border-radius:50%;background:var(--accent);display:inline-block;flex:none}
-.trap p{margin:0;font-size:12.5px;color:var(--ink2);line-height:1.65}
-.trap p b{font-family:var(--mono);font-size:12px;color:var(--ink)}
-.trap-stack{display:grid;gap:18px}
-/* 04 audit */
-.audit-grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}
-.audit-card{padding:22px 24px 20px}
-.audit-card h3{margin:0 0 2px;font-size:14.5px;font-weight:600}
-.audit-card .ah{font-size:12px;color:var(--muted);margin:0 0 16px}
-.folds{display:grid;grid-template-columns:repeat(12,1fr);gap:6px;margin:14px 0 8px}
-.fold{height:34px;border-radius:6px;background:var(--primary);display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:10px;color:#fff;position:relative}
-.fold.fail{background:transparent;border:1.5px dashed var(--accent);color:var(--accent)}
-.fold:hover::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);white-space:nowrap;background:var(--ink);color:#fff;font-family:var(--sans);font-size:11px;padding:5px 8px;border-radius:6px;z-index:5;pointer-events:none}
-.fold.fail:hover::after{color:#fff}
-.fold-legend{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:11.5px;color:var(--muted);margin-bottom:12px}
-.fold-legend span{display:inline-flex;align-items:center;gap:6px}
-.fold-legend i{width:10px;height:10px;border-radius:3px;background:var(--primary);display:inline-block}
-.fold-legend i.hollow{background:transparent;border:1.5px dashed var(--accent)}
-.audit-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;border-top:1px dashed var(--line);padding-top:12px;font-size:12px;color:var(--ink2)}
-.audit-stats b{font-family:var(--mono);color:var(--ink);font-weight:500}
-.audit-card .concl{font-size:12.5px;color:var(--ink2);margin:12px 0 0;padding-top:12px;border-top:1px dashed var(--line)}
-.audit-card .concl b{color:var(--clay)}
-.clf-row{display:grid;grid-template-columns:90px 1fr 56px;gap:11px;align-items:center;padding:8px 0}
-.clf-row .cl{font-size:12.5px;color:var(--ink2)}
-.clf-track{height:14px;border-radius:4px;background:var(--line-soft);overflow:hidden}
-.clf-fill{height:100%;border-radius:4px;background:var(--clay);opacity:.82}
-.clf-val{font-family:var(--mono);font-size:12px;text-align:right;font-weight:500}
-.boundaries{display:grid;grid-template-columns:1fr 1fr;gap:0 40px;margin-top:26px;border-top:1px solid var(--line)}
-.b-item{padding:18px 0 16px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:28px 1fr;gap:10px}
-.b-item .bn{font-family:var(--mono);font-size:10.5px;color:var(--accent);padding-top:3px}
-.b-item h4{margin:0 0 4px;font-size:13.5px;font-weight:600}
-.b-item p{margin:0;font-size:12.5px;color:var(--ink2);line-height:1.62}
-.redlines{margin-top:24px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.redlines .rl-label{font-family:var(--mono);font-size:10.5px;color:var(--muted);letter-spacing:.08em;margin-right:4px}
-.redlines span.pill{font-size:12px;color:#6d4020;background:var(--accent-soft);border:1px solid rgba(201,123,63,.22);padding:4px 10px;border-radius:999px}
-/* 05 reproduce */
-.repro-grid{display:grid;grid-template-columns:1.02fr .98fr;gap:24px;align-items:start}
-.cmd-card{background:#1c2a26;color:#e9efe9;border-radius:16px;padding:20px 22px;box-shadow:0 10px 30px -22px rgba(20,23,30,.6)}
-.cmd-card .ch{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;color:#9db8ab;margin-bottom:10px}
-.cmd-card code{display:block;font-family:var(--mono);font-size:12.5px;line-height:1.85;color:#dfe9e2;white-space:pre-wrap}
-.cmd-card code i{font-style:normal;color:#e2a36c}
-.repro-list{display:grid;border-top:1px solid var(--line)}
-.repro-list div{display:grid;grid-template-columns:118px 1fr;gap:14px;padding:11px 0;border-bottom:1px solid var(--line);font-size:12.5px}
-.repro-list dt,.repro-list .rk{color:var(--muted)}
-.repro-list .rv{color:var(--ink2)}
-.status-card{margin-top:20px;background:var(--primary-soft);border:1px solid rgba(47,111,94,.16);border-radius:16px;padding:18px 20px}
-.status-card .sk{font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;color:var(--primary);margin-bottom:6px}
-.status-card h3{margin:0 0 6px;font-family:var(--serif);font-weight:400;font-size:21px}
-.status-card p{margin:0;font-size:12.5px;color:var(--ink2)}
-footer{margin-top:54px;border-top:1px solid var(--line);padding:24px 0 40px;color:var(--muted);font-size:12px}
-.foot-in{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap;align-items:flex-start}
-.foot-in p{margin:0;max-width:64em;line-height:1.7}
-.foot-in a{color:var(--primary);text-decoration:none;border-bottom:1px solid rgba(47,111,94,.3)}
-.foot-brand{font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;color:var(--ink2);white-space:nowrap}
-.reveal{opacity:0;transform:translateY(14px);transition:opacity .7s ease,transform .7s cubic-bezier(.2,.7,.2,1)}
-.reveal.in{opacity:1;transform:none}
-@media (max-width:900px){
-  .hero{grid-template-columns:1fr;gap:28px;min-height:auto;padding-top:36px}
-  .time-grid,.comp-grid,.form-grid,.audit-grid,.repro-grid{grid-template-columns:1fr}
-  .ledger{grid-template-columns:1fr}
-  .ledger-cell{border-right:0;border-bottom:1px solid var(--line)}
-  .ledger-cell:last-child{border-bottom:0}
-  .traps{grid-template-columns:1fr}
-  .boundaries{grid-template-columns:1fr}
-  .nav{display:none}
-  .band-row{grid-template-columns:1fr;gap:6px}
-  .decay-row{grid-template-columns:104px 1fr 120px;gap:10px}
-  .time-mini{grid-template-columns:1fr 1fr}
+
+@media(max-width:900px){
+ .mast{height:auto;flex-wrap:wrap;gap:8px;padding:12px 0 7px}
+ html{scroll-padding-top:118px}
+ nav{order:3;width:100%;justify-content:space-between;gap:8px;padding:5px 0}
+ .hero{grid-template-columns:1.35fr 1fr;gap:8px;padding:38px 0}
+ .heroArt span{font-size:11px}
+ .sectionhead{flex-wrap:wrap;gap:18px}
+ .stat{padding:0 16px}
+ .stat strong{font-size:29px}
+ .stat small{font-size:12px}
+ .desk,.split{grid-template-columns:1fr}
+ .inspect{border:0;border-top:1px solid var(--line)}
+ .step{padding:14px}
+ .band{grid-template-columns:80px 1fr 42px 54px}
+ #group{max-width:100%}
 }
-@media (max-width:520px){
-  .wave-labels{gap:4px;padding-left:0;padding-right:0}
-  .wave-labels .wv{font-size:12.5px}
-  .wave-labels div{font-size:10.5px}
-  .wave-labels b{font-size:10px}
-  .stage-top{gap:6px}
-  .metric-tabs button{padding:4px 8px;font-size:11px;white-space:nowrap}
-  .drag-hint{font-size:9.5px;letter-spacing:.02em;white-space:nowrap}
+@media(max-width:620px){
+ body{font-size:14px}
+ .shell{width:91%}
+ .brand{font-size:16px;gap:7px}
+ .brand svg{width:28px;height:28px}
+ nav{font-size:13px;justify-content:space-between}
+ .mast .outline{min-height:33px;font-size:12px;padding:5px 12px}
+ .hero{grid-template-columns:1fr 80px;position:relative;isolation:isolate;padding:34px 0 28px}
+ .intro{grid-column:1/-1}
+ .heroArt{position:absolute;width:31%;right:-1%;top:53px;z-index:-1}
+ .heroArt span{display:none}
+ h1{font-size:clamp(26px,7.2vw,39px);letter-spacing:0}
+ #introText,.lede{font-size:14px;line-height:1.8}
+ .eyebrow,.label{font-size:12px}
+ .quick{margin-top:20px;gap:20px}
+ .quick .btn,.btn,.outline{padding:10px 14px;font-size:13px}
+ .overview{grid-template-columns:repeat(2,1fr);row-gap:20px;padding:20px 0}
+ .stat{padding:0 18px}
+ .stat:nth-child(2){border:0}
+ .stat strong{font-size:27px}
+ .block{padding:35px 0 18px}
+ .sectionhead{margin-bottom:18px}
+ .sectionhead>label{width:100%}
+ .panel,.queue,.inspect,.more{padding:18px 15px}
+ #range{font-size:23px;line-height:1.35}
+ #range span{display:block;margin:4px 0 0}
+ .titles,.candidate{grid-template-columns:1fr 1.35fr 50px;gap:8px;padding:12px 8px}
+ .candidate{font-size:13px}
+ .titles{font-size:11px}
+ #list{max-height:345px}
+ .barprice{grid-template-columns:1fr 44px;gap:6px}
+ .micro,.subtle{font-size:12px}
+ .formgrid{gap:12px}
+ label{font-size:12px}
+ input,select,textarea{font-size:16px;padding:9px 8px}
+ .controls{grid-template-columns:1fr 1.5fr}
+ .controls label:nth-child(2){grid-area:2/1/3/3}
+ .controls select{font-size:14px}
+ .formsRow{grid-template-columns:1fr 1.16fr .88fr .92fr;gap:10px;font-size:13px}
+ .formsRow:first-child{font-size:12px}
+ .formsRow small{font-size:11px}
+ #bridge{grid-template-columns:1fr 1fr}
+ .step{padding:12px}
+ .step b{font-size:25px}
+ .auditRow{grid-template-columns:75px 1fr 46px 54px;font-size:13px;gap:8px}
+ .band{grid-template-columns:69px 1fr 30px 49px;font-size:13px;gap:6px}
+ .band span:last-child{font-size:12px}
+ .band .track{height:11px}
+ #metricTabs{gap:5px}
+ #metricTabs button{font-size:12px;padding:7px}
+ .stage{height:218px}
+ #waveLabels{gap:9px;grid-template-columns:repeat(4,1fr)}
+ #waveLabels div{padding:6px 2px;border:1px solid var(--line);border-radius:7px}
+ #waveLabels b{font-size:12px}
 }
-@media (prefers-reduced-motion:reduce){
-  html{scroll-behavior:auto}
-  .reveal{opacity:1;transform:none;transition:none}
-  .decay-fill,.bench .bf{transition:none}
+@media(max-width:380px){
+ .heroArt{width:28%;top:56px;right:0}
+ nav{font-size:12px}
+ #group{font-size:14px}
+ .formsRow{font-size:12px;gap:6px}
+ .step b{font-size:22px}
+}
+@media print{
+ @page{margin:14mm}
+ body{background:white;font-size:11pt}
+ header,.actions,.quick,.heroArt,.subtle,#waveView,.more:not([open]),footer{display:none}
+ .shell{width:100%}
+ .hero,.desk,.split{display:block}
+ .hero,.block,.queue,.inspect,.panel{padding:14px}
+ .block{break-before:page}
+ #review{break-before:auto}
+ .panel,.candidate,.formsRow,.intro,.step{break-inside:avoid}
+ #list{max-height:none;overflow:visible}
+ .overview,.stat strong,.stat small{background:#fff;color:#133d32}
+ .track,.track i,.scale,.scale i{print-color-adjust:exact}
+ .stat{padding:0 10px}
+ h1{font-size:28pt}
+ h2{font-size:20pt}
+ .inspect{border:1px solid var(--line)}
 }
 </style>
 </head>
 <body>
-<div class="progress" id="progress"></div>
-<header class="topbar">
-  <div class="topbar-in">
-    <div class="brand">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><path d="M6 2v2M10 2v2M14 2v2"/></svg>
-      <span>咖啡液品类研究 · DATA STORY</span>
-    </div>
-    <nav class="nav">
-      <a href="#structure">01 结构</a>
-      <a href="#form">02 形态</a>
-      <a href="#time">03 时间</a>
-      <a href="#audit">04 审计</a>
-      <a href="#reproduce">05 复现</a>
-    </nav>
-  </div>
+<a href="#main" class="skip">跳到正文</a>
+<header>
+<div class="shell mast">
+  <a class="brand" href="#main"><svg viewBox="0 0 40 40" width="32" height="32" aria-hidden="true"><rect width="40" height="40" fill="#145746" rx="12"/><ellipse transform="rotate(36 20 20)" cx="20" cy="20" rx="9" ry="14" fill="#f7efdf"/><path d="M28 8 C12 14 26 25 11 32" fill="none" stroke="#145746" stroke-width="2.5"/></svg>咖啡液研究</a>
+  <nav aria-label="报告目录"><a href="#review">竞品核价</a><a href="#structure">价格带</a><a href="#form">包装形态</a><a href="#time">跨天复检</a><a href="#audit">数据边界</a></nav>
+  <button class="outline" id="print" type="button">打印报告</button>
+</div>
 </header>
+<main id="main" class="shell">
+<noscript>交互需要 JavaScript。可在仓库根目录打开 SUMMARY.md 查看核心结果。</noscript>
+<section class="hero">
+ <div class="intro">
+  <p class="eyebrow"><span class="dot"></span>电商运营案例　/　淘宝 · 京东</p>
+  <h1>同样写着 32 杯，<br><em id="heroPrice"></em> 元能跟吗？</h1>
+  <p id="introText"></p>
+  <div class="quick"><a class="btn" href="#review">查看核价清单 <span>↓</span></a><a class="link" href="#time">复查跨天价格 ↘</a></div>
+ </div>
+ <div class="heroArt" aria-hidden="true">
+ <svg viewBox="0 0 480 330" width="480" height="330" fill="none">
+ <defs>
+  <linearGradient id="lid" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff5da"/><stop offset="1" stop-color="#d7be93"/></linearGradient>
+  <linearGradient id="pod"><stop stop-color="#0b392e"/><stop offset=".6" stop-color="#328367"/><stop offset="1" stop-color="#0f5544"/></linearGradient>
+  <pattern id="paper" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".7" fill="#945125" opacity=".36"/></pattern>
+ </defs>
+ <circle cx="236" cy="155" r="145" fill="#e5e5d3"/>
+ <circle cx="236" cy="155" r="137" stroke="#fffbee" stroke-width="1.5" stroke-dasharray="2 6"/>
+ <ellipse cx="248" cy="270" rx="175" ry="22" fill="#bdbba3" opacity=".52"/>
+ <g stroke="#214438" stroke-width="2" stroke-linejoin="round">
+  <path d="M139 62L237 32L387 79L287 112Z" fill="#ffe9bc"/>
+  <path d="M287 112L387 79V232L287 271Z" fill="#c9a578"/>
+  <path d="M287 112L387 79V232L287 271Z" fill="url(#paper)"/>
+  <path d="M139 62L287 112V271L139 215Z" fill="#f8d69a"/>
+  <path d="M139 161L287 214V271L139 215Z" fill="#145746"/>
+  <path d="M186 48L336 96L336 124" stroke-width="16" stroke="#bf592d"/>
+  <path d="M186 48L336 96" stroke-width="1.5" stroke-dasharray="5 3" stroke="#f7d6a9"/>
+  <path d="M367 144v59m-6-57v59m-10-56v59m-7-56v59m-5-57v59m-11-55v59m-3-58v59m-7-56v59" stroke-width="3"/>
+ </g>
+ <g transform="matrix(1 .35 0 1 157 98)" fill="#173e32">
+  <text font-family="Georgia,serif" font-size="30" font-weight="bold" y="19">Coffee</text>
+  <text font-family="Georgia,serif" font-size="27" font-style="italic" y="49">Extract</text>
+  <path d="M0 61H110" stroke="#174737"/>
+  <text font-family="Arial,sans-serif" font-size="15" letter-spacing="1" y="100" fill="#f8e9cc">18 mL × 32</text>
+ </g>
+ <g transform="rotate(-13 125 224)" stroke="#123f34" stroke-width="2">
+  <path d="M66 199L77 257C80 287 169 287 173 257L184 199Z" fill="url(#pod)"/>
+  <ellipse cx="125" cy="199" rx="63" ry="25" fill="url(#lid)"/>
+  <ellipse cx="125" cy="199" rx="51" ry="18" stroke="#b39567" stroke-dasharray="3 3"/>
+  <ellipse cx="125" cy="199" rx="21" ry="10" fill="#773e25" stroke="none"/>
+  <path d="M105 199C125 208 128 190 145 199" stroke="#f8d798"/>
+  <path d="M99 233L103 261m13-25 2 29m14-29 -1 29m15-32 -3 28" stroke="#92b69b" opacity=".72"/>
+ </g>
+ <g transform="rotate(12 370 251)">
+  <rect x="314" y="222" width="120" height="60" rx="7" fill="#fffaf0" stroke="#9a4823" stroke-width="2"/>
+  <circle cx="326" cy="251" r="4" fill="#d7bd93"/>
+  <path d="M324 251Q294 229 307 199" stroke="#9a4823" stroke-width="2"/>
+  <text x="378" y="263" text-anchor="middle" fill="#a34924" font-family="Georgia,serif" font-weight="bold" font-size="30" id="tagPrice"></text>
+ </g>
+ </svg>
+ <span>标称规格示意　·　默认选项待核</span>
+ </div>
+</section>
+<div class="overview" id="overview"></div>
 
-<main class="wrap">
-  <section class="hero" id="top">
-    <div>
-      <div class="kicker">淘宝搜索结果页 · 2026.12.14 — 12.17</div>
-      <h1>咖啡液的价格结构，<br>以及它<em>在时间上如何失效</em></h1>
-      <p class="lede">把「咖啡液」在淘宝搜索结果页暴露出来的供给结构，拆成可以重算的数字；并且对每个数字标注样本量、可信等级与失效条件。基线来自 2026-12-14 的 64 分钟截面，跨天面板随后跟到 12-23（7 个采样日）。</p>
-      <div class="hero-meta">
-        <span>4,367 条观测</span>
-        <span>1,340 个商品</span>
-        <span>914 个品类内商品</span>
-        <span>15 个批次 / 64 分钟</span>
-      </div>
-    </div>
-    <aside class="specimen" aria-label="核心数字">
-      <div class="spec-top"><span class="mono">HEADLINE / 供给侧</span><span class="mono">n = 893</span></div>
-      <div class="spec-big">19.98<small>元 · 价格中位</small></div>
-      <div class="spec-cap">一个混合分布的中位数，不代表任何典型商品，更不代表典型成交。</div>
-      <div class="spec-rows">
-        <div class="spec-row"><span class="k">形态单位成本 / 每 100ml</span><span class="v">10.76 <i>vs</i> 1.88</span></div>
-        <div class="spec-row"><span class="k">12-17 匹配商品 · 逐词中位漂移</span><span class="v">0.00% <i>vs</i> +55.37%</span></div>
-        <div class="spec-row"><span class="k">复现率 · 同日 41 分钟 → 12-17 → 12-18</span><span class="v">91.4% <i>→</i> ~30% <i>→</i> 68.2%</span></div>
-        <div class="spec-row"><span class="k">广告位行占比 · 12-15 → 12-17</span><span class="v">47.3% <i>→</i> 66.9%</span></div>
-      </div>
-    </aside>
-  </section>
-
-  <section id="structure" class="block">
-    <div class="section-head"><span class="sec-num">01 / STRUCTURE</span><h2>同一批商品，三种重心</h2></div>
-    <p class="section-sub">商品数、付款件数、金额是三个不同的重心：供给侧中位 19.98 元，件数加权只有 16.80 元，金额加权却是 37.38 元。低价格带装下了大多数商品与件数，高价格带拿走了金额。</p>
-    <div class="ledger reveal">
-      <div class="ledger-cell"><span class="tag">商品数口径 · n=893</span><div class="val">19.98<span>元</span></div><div class="note">供给侧分布 · 95% CI 19.70–21.97</div></div>
-      <div class="ledger-cell"><span class="tag">付款件数加权 · n=718</span><div class="val">16.80<span>元</span></div><div class="note">下界口径 · 截断压缩权重，偏保守</div></div>
-      <div class="ledger-cell"><span class="tag">金额加权 · n=718</span><div class="val">37.38<span>元</span></div><div class="note">最接近「钱花在哪」· 区间宽 63.11 元</div></div>
-    </div>
-    <div class="band-chart reveal">
-      <div id="bandRows"></div>
-      <div class="band-legend" id="bandLegend"></div>
-      <div class="band-readout" id="bandReadout">悬停或点选任意价格带，查看它在三种口径里的占比。</div>
-      <p class="caption"><b>「金额重心高于商品数重心」方向稳健，但幅度依赖爆款</b>：金额口径 95% CI 宽 63.11 元，去掉金额下界前 5 个商品后从 37.38 降到 28.22 元，去掉前 20 个后为 23.60 元（仍高于 19.98）。这是事后敏感性分析，不是独立验证。</p>
-    </div>
-  </section>
-
-  <section id="form" class="block">
-    <div class="section-head"><span class="sec-num">02 / FORM</span><h2>同一个 20 元，装的不是同一种东西</h2></div>
-    <p class="section-sub">按商品形态拆开看，浓缩小包装 / 即饮瓶罐装 / 商用大包装的价格中位几乎相同；真正把它们分开的是单位成本与需求结构。</p>
-    <div class="form-grid reveal">
-      <div class="card form-card price">
-        <h3>价格中位 · 元</h3>
-        <p class="fh">三段几乎一样：19.90 / 19.85 / 19.80 元</p>
-        <div class="bench"><span class="bl">浓缩小包装</span><div class="bt"><div class="bf" style="width:79.6%"></div></div><span class="bv">19.90</span></div>
-        <div class="bench"><span class="bl">即饮瓶罐装</span><div class="bt"><div class="bf" style="width:79.4%"></div></div><span class="bv">19.85</span></div>
-        <div class="bench"><span class="bl">商用大包装</span><div class="bt"><div class="bf" style="width:79.2%"></div></div><span class="bv">19.80</span></div>
-        <div class="hyp"><span><b class="no">H1 未通过 FDR</b> · Kruskal-Wallis p=0.59，epsilon²≈-0.002（n=538）</span><span>在价格上，「咖啡液」不是三个市场。</span></div>
-      </div>
-      <div class="card form-card cost">
-        <h3>每 100ml 单位成本 · 元</h3>
-        <p class="fh">浓缩小包装是中位价，即饮只有它的 1/5.7</p>
-        <div class="bench"><span class="bl">浓缩小包装</span><div class="bt"><div class="bf" style="width:89.7%"></div></div><span class="bv">10.76</span></div>
-        <div class="bench"><span class="bl">即饮瓶罐装</span><div class="bt"><div class="bf" style="width:15.7%"></div></div><span class="bv">1.88</span></div>
-        <div class="bench"><span class="bl">商用大包装</span><div class="bt"><div class="bf" style="width:27.4%"></div></div><span class="bv">3.29</span></div>
-        <div class="hyp"><span><b class="yes">H2 通过 FDR</b> · epsilon²=0.301（n=196）</span><span>把两者混在一起算出的 4.50 元，只是加权结果，没有业务含义。</span></div>
-      </div>
-    </div>
-    <div class="form-verdict">价格上不是三个市场，成本上是。<span>形态分类器人工审计准确率 74.0%，各形态商品条数不作精确引用。</span></div>
-  </section>
-
-  <section id="time" class="block">
-    <div class="section-head"><span class="sec-num">03 / TIME</span><h2>结论在时间维度上怎么失效，<br>又怎么被拆开</h2></div>
-    <p class="section-sub">固定 12 个搜索词、相同页深与请求间隔，在 12-14 / 12-15 / 12-17 / 12-18 / 12-19 / 12-22 / 12-23 重采。中位价涨了不一定是商家在涨价——可能是搜索结果换了一批更贵的商品，同时广告位占比升高。</p>
-    <div class="time-grid reveal">
-      <div class="stage-card">
-        <div class="stage-top">
-          <div class="metric-tabs" id="metricTabs" role="tablist" aria-label="3D 柱阵指标">
-            <button class="active" data-metric="price" type="button">价格中位</button>
-            <button data-metric="ad" type="button">广告位占比</button>
-            <button data-metric="items" type="button">唯一商品数</button>
-          </div>
-          <span class="drag-hint">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4"/></svg>
-            拖动旋转
-          </span>
-        </div>
-        <div class="stage" id="stage" aria-label="七个采样波次的三维柱状图">
-          <div class="scene" id="scene"><div id="bars"></div></div>
-        </div>
-        <div class="wave-labels" id="waveLabels">
-          <div><span class="wv">17.60 元</span><b>12-14 16:33</b>基线末段</div>
-          <div><span class="wv">15.80 元</span><b>12-15 11:42</b>跨 1 天</div>
-          <div><span class="wv">15.70 元</span><b>12-15 12:23</b>同日 41 分钟</div>
-          <div><span class="wv">20.80 元</span><b>12-17 15:31</b>促销周期高点</div>
-          <div><span class="wv">16.33 元</span><b>12-18 16:08</b>回落到基线量级</div>
-          <div><span class="wv">16.74 元</span><b>12-19 15:39</b>第 5 个淘宝日</div>
-          <div><span class="wv">17.98 元</span><b>12-23 11:22</b>第 6 个淘宝日</div>
-        </div>
-      </div>
-      <div class="time-side">
-        <div class="time-lead">
-          <div class="tl-label">12-17 15:31 · 淘宝 12 词 · 580 行 / 327 个唯一商品</div>
-          <div class="tl-big">20.80<small>元 · 价格中位</small></div>
-          <p>广告位行占比升到 <b>66.9%</b>（唯一商品口径 65.1%），品类内价格中位 20.90 元。看起来「贵了」。<b>而 12-18 / 12-19 又回落到 16.33 / 16.74 元、12-23 是 17.98 元</b>——12-17 是双 12 促销周期尾端的单日高点，到 12-23 那次冲高已被消化。</p>
-          <div class="time-call"><b>但 103 个匹配商品自身价格中位变化 0.00%</b>：29.1% 变过价（30 个）、13 个跳变 &gt;30%。不是同一批商品在普遍调价。</div>
-        </div>
-        <div class="time-mini">
-          <div><div class="mm">0.00%</div><div class="ml">匹配商品 · 价格相对变化中位</div></div>
-          <div><div class="mm">+55.37%</div><div class="ml">逐词价格中位漂移中位（12-15→12-17）</div></div>
-        </div>
-      </div>
-    </div>
-
-    <div class="subhead"><h3>复现率不是单调缩水：12-17 是个低点</h3><span class="subnote">12 个固定词 · 双向复现率（前侧 / 后侧）</span></div>
-    <div class="decay-card reveal">
-      <div class="decay-row">
-        <div class="dl"><b>同日 · 41 分钟</b>12-15 11:42 → 12:23</div>
-        <div class="decay-track"><div class="decay-fill" style="width:91.4%"></div></div>
-        <div class="decay-val">91.4% <small>/ 92.7%</small></div>
-      </div>
-      <div class="decay-row">
-        <div class="dl"><b>跨 1 天 · 19.2 小时</b>12-14 → 12-15 11:42</div>
-        <div class="decay-track"><div class="decay-fill" style="width:57.4%"></div></div>
-        <div class="decay-val">57.4% <small>/ 60.2%</small></div>
-      </div>
-      <div class="decay-row">
-        <div class="dl"><b>跨 2 天 · 51.8 小时</b>12-15 11:42 → 12-17</div>
-        <div class="decay-track"><div class="decay-fill" style="width:29.7%"></div></div>
-        <div class="decay-val">29.7% <small>/ 31.5%</small></div>
-      </div>
-      <div class="decay-row">
-        <div class="dl"><b>跨近 3 天 · 71.0 小时</b>12-14 → 12-17</div>
-        <div class="decay-track"><div class="decay-fill" style="width:28.6%"></div></div>
-        <div class="decay-val">28.6% <small>/ 31.8%</small></div>
-      </div>
-      <div class="decay-row">
-        <div class="dl"><b>跨 1 天 · 24.6 小时</b>12-17 → 12-18</div>
-        <div class="decay-track"><div class="decay-fill" style="width:68.2%"></div></div>
-        <div class="decay-val">68.2% <small>/ 72.6%</small></div>
-      </div>
-      <div class="decay-row">
-        <div class="dl"><b>跨 1 天 · 23.5 小时</b>12-18 → 12-19</div>
-        <div class="decay-track"><div class="decay-fill" style="width:65.5%"></div></div>
-        <div class="decay-val">65.5% <small>/ 62.2%</small></div>
-      </div>
-      <div class="decay-row">
-        <div class="dl"><b>跨近 6 天 · 139.8 小时</b>12-17 → 12-23</div>
-        <div class="decay-track"><div class="decay-fill" style="width:68.5%"></div></div>
-        <div class="decay-val">68.5% <small>/ 63.6%</small></div>
-      </div>
-      <p class="caption"><b>只说明搜索结果集在重排，不等于价格或结论失效。</b> 同日 41 分钟的复现率 91.4%，跨 1 天 57.4%，12-15 对 12-17 掉到约 30%；但 12-17 往后回到 68.2% / 57.5% / 65.5% / 68.5%——<b>12-17 是双 12 促销周期尾声的一次性换血低点，不是随天数单调衰减</b>；不过换成更早的起点看，12-15 对 12-23 仍只有 31.1%，也不能写成「越来越稳」。</p>
-    </div>
-
-    <div class="subhead" style="margin-top:30px"><h3>换血 vs 调价：12-15 11:42 → 12-17 15:31</h3><span class="subnote">观测行口径 · 构成对照，不是正式贡献分解</span></div>
-    <div class="comp-grid reveal">
-      <div class="flow-card">
-        <svg viewBox="0 0 620 330" role="img" aria-label="12-15 到 12-17 商品集合换血示意：347 个中 103 个保留、244 个掉出；327 个中 103 个保留、224 个新换入">
-          <defs>
-            <linearGradient id="keepFlow" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0" stop-color="#2f6f5e" stop-opacity=".16"/>
-              <stop offset="1" stop-color="#2f6f5e" stop-opacity=".08"/>
-            </linearGradient>
-          </defs>
-          <text x="107" y="25" text-anchor="middle" font-family="Outfit, Microsoft YaHei, sans-serif" font-size="12.5" fill="#14171e" font-weight="600">12-15 11:42 · 347 个</text>
-          <text x="513" y="25" text-anchor="middle" font-family="Outfit, Microsoft YaHei, sans-serif" font-size="12.5" fill="#14171e" font-weight="600">12-17 15:31 · 327 个</text>
-          <path d="M124,222 C270,222 340,216 496,216 L496,292 L124,292 Z" fill="url(#keepFlow)"/>
-          <rect x="90" y="48" width="34" height="168.8" rx="4" fill="#d8d2c4"/>
-          <rect x="90" y="216.8" width="34" height="71.2" rx="4" fill="#2f6f5e"/>
-          <rect x="496" y="48" width="34" height="164.4" rx="4" fill="#c97b3f"/>
-          <rect x="496" y="212.4" width="34" height="75.6" rx="4" fill="#2f6f5e"/>
-          <text x="82" y="126" text-anchor="end" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5" fill="#75736b">掉出 244</text>
-          <text x="82" y="128" dy="15" text-anchor="end" font-family="Outfit, Microsoft YaHei, sans-serif" font-size="10.5" fill="#9b988e">70.3%</text>
-          <text x="82" y="252" text-anchor="end" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5" fill="#2f6f5e">保留 103</text>
-          <text x="538" y="126" text-anchor="start" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5" fill="#c97b3f">新换入 224</text>
-          <text x="538" y="141" text-anchor="start" font-family="Outfit, Microsoft YaHei, sans-serif" font-size="10.5" fill="#9b988e">新面孔 68.5%</text>
-          <text x="538" y="250" text-anchor="start" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5" fill="#2f6f5e">保留 103</text>
-          <text x="538" y="265" text-anchor="start" font-family="Outfit, Microsoft YaHei, sans-serif" font-size="10.5" fill="#9b988e">31.5%</text>
-          <text x="310" y="260" text-anchor="middle" font-family="Outfit, Microsoft YaHei, sans-serif" font-size="12" fill="#2f6f5e" font-weight="600">103 个商品两批都出现</text>
-          <text x="310" y="278" text-anchor="middle" font-family="Outfit, Microsoft YaHei, sans-serif" font-size="10.5" fill="#75736b">复现率 29.7%（前侧基数）/ 31.5%（后侧基数）</text>
-          <line x1="90" y1="308" x2="530" y2="308" stroke="#e8e1d4" stroke-width="1"/>
-          <text x="310" y="324" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="10" fill="#9b988e">12-17 的 327 个唯一商品里，只有约 3 成在 12-15 出现过</text>
-        </svg>
-      </div>
-      <div class="comp-side">
-        <div class="cs-kicker">DECOMPOSITION · F 组</div>
-        <h3>涨的是「换进来的商品」，<br>不是同一批商品的价格</h3>
-        <p>12-17 观测行里，属于 12-15 已出现商品的 168 行价格中位 12.80 元；属于新换入 224 个商品的 412 行价格中位 25.90 元。同时广告位行占比从 47.3% 升到 66.9%。</p>
-        <p><b>T 组（12-17 → 12-23）方向反转</b>：12-23 观测行价格中位 <b>17.98 元</b>低于 12-17 的 20.80 元，新换入商品行中位 <b>17.59 元</b>反而低于匹配商品的 19.54 元——这次换血把 12-17 的冲高消化掉了，逐词中位漂移只剩 5.47%。</p>
-        <div class="comp-stats">
-          <div class="comp-stat"><span>匹配商品行中位（168 行）</span><b>12.80 元</b></div>
-          <div class="comp-stat"><span>新换入商品行中位（412 行）</span><b class="hot">25.90 元</b></div>
-          <div class="comp-stat"><span>广告位行占比（12-15 → 12-17）</span><b>47.3% → 66.9%</b></div>
-          <div class="comp-stat"><span>把 12-17 广告位占比按 12-15 水平重加权</span><b>20.80 → 18.90 元</b></div>
-          <div class="comp-stat"><span>12-15 观测行价格中位</span><b>15.80 元</b></div>
-        </div>
-      </div>
-    </div>
-
-    <div class="traps reveal">
-      <div class="trap">
-        <h4><i></i>时刻差解释不了 12-17 的漂移</h4>
-        <p>E 组（12-14 16:33 vs 12-17 15:31）时刻只差 <b>1.0 小时</b>，逐词中位漂移 <b>35.25%</b>；A 组（同日相隔 41 分钟，时刻差 0.7 小时）只有 <b>4.01%</b>。但 12-17 紧邻双 12 促销周期尾声，<b>「天数」与促销 / 结果集周期仍混在一起，不能写成天效应</b>。</p>
-      </div>
-      <div class="trap-stack">
-        <div class="trap">
-          <h4><i></i>京东同源 6 词没有同步巨变</h4>
-          <p>京东 12-15 11:44 → 12-17 15:33（同为 6 词、pages=2、间隔 12 秒）逐词中位漂移 <b>−12.47%</b>、复现率 <b>59.2% / 58.2%</b>；拉长到 12-15 → 12-22（跨 166.3 小时）也只有 <b>19.10%</b>、复现率 <b>61.7% / 63.8%</b>，12-19 → 12-22 是 9.49% / 66.1% / 69.0%，12-22 → 12-23 更只有 6.18% / 71.6% / 68.0%——京东侧全程稳定在 54%–72%，与淘宝 12-17 的 30% 不是一个量级。只有 6 个词，仍只作线索，不能泛化。</p>
-        </div>
-        <div class="trap">
-          <h4><i></i>12-17 的广告位占比升了多少</h4>
-          <p>观测行口径 <b>66.9%</b>（388/580 行）；按唯一商品口径 <b>65.1%</b>（213/327）。重加权只能把整体中位从 20.80 拉回 <b>18.90</b>，仍高于 12-15 的 15.80——换血是主要来源，广告位只解释一部分。</p>
-        </div>
-        <div class="trap">
-          <h4><i></i>12-17 是异常点，不是趋势</h4>
-          <p>12-17 → 12-18 的逐词中位漂移是 <b>−26.74%</b>、12-18 → 12-19 只有 <b>−3.46%</b>，价格回到 16.33 / 16.74 元；重合率也从约 30% 回升到 <b>68.2% / 65.5%</b>。到 12-23，对 12-17 的漂移只剩 <b>5.47%</b>（中位 −3.16%）、重合率 68.5% / 63.6%，价格 17.98 元。所以「跨天涨价 55%」是错误读法，正确读法是「12-17 单日冲高，随后几天回落到基线同量级，冲高到 12-23 已被消化」。</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section id="audit" class="block">
-    <div class="section-head"><span class="sec-num">04 / AUDIT</span><h2>哪些结论不该活下来</h2></div>
-    <p class="section-sub">可信度不是口号：每个假设都报效应量与 FDR，分类器逐类审计，显著结论还要过留一法。过不了的就降级，不挑好看的折次。</p>
-    <div class="audit-grid reveal">
-      <div class="card audit-card">
-        <h3>H7 留一法：显著性判定本身不稳定</h3>
-        <p class="ah">15 折中 3 折是无效折（留出批次不影响 H7 样本），有效 12 折里 4 折不通过 FDR（4/12）</p>
-        <div class="folds" aria-label="有效 12 折示意：8 折通过，4 折未通过">
-          <div class="fold" data-tip="留出 cron01 · 通过 FDR">✓</div>
-          <div class="fold fail" data-tip="留出 d1 · 未通过 FDR">✕</div>
-          <div class="fold fail" data-tip="留出 s2_b01 · 未通过 FDR">✕</div>
-          <div class="fold" data-tip="留出 s2_b02 · 通过 FDR">✓</div>
-          <div class="fold fail" data-tip="留出 s2_b03 · 未通过 FDR">✕</div>
-          <div class="fold" data-tip="留出 s2_b04 · 通过 FDR">✓</div>
-          <div class="fold" data-tip="留出 s2_b05 · 通过 FDR">✓</div>
-          <div class="fold" data-tip="留出 s2_b06 · 通过 FDR">✓</div>
-          <div class="fold" data-tip="留出 s2_b07 · 通过 FDR">✓</div>
-          <div class="fold" data-tip="留出 s2_b08 · 通过 FDR">✓</div>
-          <div class="fold fail" data-tip="留出 s4_b12 · 未通过 FDR">✕</div>
-          <div class="fold" data-tip="留出 s4_b13 · 通过 FDR">✓</div>
-        </div>
-        <div class="fold-legend"><span><i></i>8 折通过 FDR</span><span><i class="hollow"></i>4 折未通过 FDR</span></div>
-        <div class="audit-stats">
-          <span>全样本 q = <b>0.0132</b></span><span>留一 q 跨度 <b>0.0001–0.1459</b></span>
-          <span>效应量 r <b>0.228–0.475</b></span><span>95% CI <b>−0.19 – 0.60</b></span>
-        </div>
-        <p class="concl"><b>区间跨零、4/12 折翻车 → 降级为探索性观察，不进结论层、不进简历。</b> 扩样让 q 从 0.067 翻到 0.013，也不顺势收编。</p>
-      </div>
-      <div class="card audit-card">
-        <h3>三个规则分类器的准确率都不高</h3>
-        <p class="ah">人工审计（单标注者）· 70 / 50 / 50 条样本</p>
-        <div class="clf-row"><span class="cl">品类边界</span><div class="clf-track"><div class="clf-fill" style="width:51.4%"></div></div><span class="clf-val">51.4%</span></div>
-        <div class="clf-row"><span class="cl">商品形态</span><div class="clf-track"><div class="clf-fill" style="width:74.0%"></div></div><span class="clf-val">74.0%</span></div>
-        <div class="clf-row"><span class="cl">店铺类型</span><div class="clf-track"><div class="clf-fill" style="width:54.0%"></div></div><span class="clf-val">54.0%</span></div>
-        <div class="audit-stats" style="margin-top:6px">
-          <span>「属品类」召回 <b>50.0%</b></span><span>「品牌」召回 <b>48.6%</b></span>
-          <span>边界漏检率 <b>65%</b></span><span>多算率 <b>6.7–13.3%</b></span>
-        </div>
-        <p class="concl">因此品牌层只读作「已知品牌之间的集中度」，形态条数不作精确引用。<b>标注只有一个人，kappa 只度量同一标注者两个读数，不构成人际标注一致性证据。</b> 第二位人类标注者还没做。</p>
-      </div>
-    </div>
-
-    <div class="boundaries reveal">
-      <div class="b-item"><span class="bn">01</span><div><h4>这不是市场份额，也不是销量排名</h4><p>所有比例只代表「这些搜索词下、这些时间点里、平台展示出来的那部分商品」。价格中枢是供给侧分布，不是成交分布。</p></div></div>
-      <div class="b-item"><span class="bn">02</span><div><h4>计算可复现，采集不可复现</h4><p>代码与原始数据都在仓库里，任何人能重跑得到同样的数字；但搜索结果是平台个性化返回的，他人复采很可能拿到不同的商品集合与价格。</p></div></div>
-      <div class="b-item"><span class="bn">03</span><div><h4>基线只覆盖一个 64 分钟窗口</h4><p>2026-12-14 15:31–16:35，15 个批次。12-15 起的 12 个批次是正式观测，但落在 DATA_CUTOFF 之外，不参与基线数字。</p></div></div>
-      <div class="b-item"><span class="bn">04</span><div><h4>跨天只覆盖 7 个采样日</h4><p>12-15 15:30（cron03）与 12-16 缺批次，B/C 对照组保持「缺批次，尚未采集」；12-22 淘宝命中登录墙被整平台跳过，当天只有京东 6 词；12-23 淘宝在开跑前登录态失效，经人工登录后恢复采集。7 个采样日、6 天 × 12 词仍不足以回答「选词 vs 选时」，也不足以宣称「跨天稳定性已验证」。</p></div></div>
-    </div>
-    <div class="redlines reveal">
-      <span class="rl-label">CANNOT CLAIM</span>
-      <span class="pill">品牌间高低比较</span>
-      <span class="pill">销量 / 成交额真值</span>
-      <span class="pill">「选词比选时重要」</span>
-      <span class="pill">跨天长期稳定性已验证</span>
-      <span class="pill">京东 2.63× 当结论</span>
-    </div>
-  </section>
-
-  <section id="reproduce" class="block">
-    <div class="section-head"><span class="sec-num">05 / REPRODUCE</span><h2>每个数字都能被追问到源头</h2></div>
-    <p class="section-sub">一条命令重跑 19 步分析流水线与全部测试：从原始 CSV 重建 processed 与 output，再校验 README / SUMMARY 的 637 项关键数字与自动表格是否最新。</p>
-    <div class="repro-grid reveal">
-      <div class="cmd-card">
-        <div class="ch">TERMINAL · FROM REPO ROOT</div>
-        <code><i>$</i> python run_pipeline.py
-<i>$</i> python src/verify_readme.py
-<i>$</i> python -m pytest tests/ -q</code>
-        <p style="margin:14px 0 0;font-size:12px;color:#a9c2b6;line-height:1.65">verify_readme：637 项 · 0 不一致　｜　pytest：111 passed · 0 skipped　｜　数据截止 2026-12-14 16:35:14</p>
-      </div>
-      <div>
-        <div class="repro-list">
-          <div><span class="rk">原始数据</span><span class="rv">data/raw_mc/ 下批次 CSV 一行不改；_batches.csv 是唯一事实来源，未登记文件直接报错</span></div>
-          <div><span class="rk">关键产表</span><span class="rv">output/tables/mc_multiday_waves.csv · mc_multiday_pairs.csv · mc_multiday_shift_support.csv · mc_drift_caliber.csv</span></div>
-          <div><span class="rk">完整文档</span><span class="rv">README.md（方法、结论分级、局限）· docs/INTERVIEW_QA.md（27 条追问）· docs/RESUME_BULLETS.md</span></div>
-          <div><span class="rk">采集纪律</span><span class="rv">只读公开搜索列表页；不进详情页、不采评论、不采个人信息；间隔 ≥4 秒、逐词、不并发</span></div>
-        </div>
-        <div class="status-card">
-          <div class="sk">IN PROGRESS · 延长采集窗口</div>
-          <h3>12-19 → 01-08，每天 15:00</h3>
-          <p>固定 12 词面板延长采集 21 个自然日（京东 6 词同步尝试），用来补「逐词价格中位」的日间序列与漂移-间隔衰减曲线；每天只有一个时点，分离不了时刻效应，「选词 vs 选时」仍然答不了。缺批次如实留档，不补造。</p>
-        </div>
-      </div>
-    </div>
-  </section>
-</main>
-
-<footer>
-  <div class="wrap foot-in">
-    <p><b>一句话定位</b>：这是一个方法闭环、业务上尚未闭环的数据分析 demo——它证明的是数据治理、口径意识与统计素养，不是选品、定价或增长业绩。所有「结论」仅描述该搜索词下被搜索结果暴露的供给结构。<br>数据：2026-12-14 基线 4,367 条观测 / 914 个品类内商品；跨天固定 12 词面板覆盖 7 个采样日（至 2026-12-23）；采集窗口延长中。仓库：<a href="https://github.com/3501207855-rgb/coffee-category-analysis" target="_blank" rel="noopener">3501207855-rgb/coffee-category-analysis</a>　·　<a href="../README.md">README</a></p>
-    <div class="foot-brand">COFFEE LIQUID<br>CATEGORY STUDY<br>2026.12</div>
+<section id="review" class="block">
+ <div class="sectionhead"><div><span class="label">01　/　核价清单</span><h2>哪些报价值得回查？</h2></div>
+  <div class="actions"><button type="button" id="example" class="outline">回到 32 杯案例</button><button type="button" id="download" class="btn">导出全部 CSV ↓</button></div>
+ </div>
+ <div class="desk">
+ <div class="queue">
+  <label for="group">筛选品牌与标称规格</label>
+  <select id="group"></select>
+  <div id="range" aria-live="polite"></div>
+  <div class="titles"><span>店名 / ID 尾号</span><span>展示价（元）</span><span>展示次数</span></div>
+  <div id="list" aria-label="选择待核链接"></div>
+  <p class="note" id="duplicate"></p>
+  <p class="micro">同一品牌、标称单件毫升量和件数相同的链接放在一组。口味、赠品、包装和资格仍需确认。条形长度按本组最高价缩放。</p>
+ </div>
+ <div class="inspect">
+  <div class="cap"><strong>单条复核</strong><span class="status" id="status"></span></div>
+  <h3 id="itemTitle"></h3>
+  <p class="meta" id="detail"></p>
+  <details id="record"><summary>核对最早一行数据</summary><p class="micro" id="source"></p></details>
+  <div class="formgrid">
+   <label class="wide">核对结果<select id="state" data-entry>
+    <option>待核</option><option>同规格同条件</option><option>规格不同</option><option>优惠条件不同</option><option>同店疑似重复</option><option>信息不足</option>
+   </select></label>
+   <label>到手总价（含运费，元）<input type="number" id="paid" min="0.01" step="0.01" inputmode="decimal" placeholder="待核实" data-entry></label>
+   <label>实际件数<input type="number" id="count" min="1" max="100000" step="1" inputmode="numeric" placeholder="待核实" data-entry></label>
+   <label class="wide">时间、地区、优惠条件和证据位置<textarea rows="2" id="memo" maxlength="600" data-entry placeholder="记录所选口味、规格、优惠资格和复核依据"></textarea></label>
   </div>
-</footer>
+  <output id="unit" aria-live="polite"></output>
+  <p class="micro" id="saved" role="status"></p>
+ </div>
+ </div>
+ <p class="subtle">填写内容只保留在当前页面。切换链接会保留记录，刷新或关闭会清空。离开前请导出 CSV，勿填写账号或收货地址。</p>
+</section>
 
+<section id="structure" class="block">
+ <div class="sectionhead"><div><span class="label">02　/　价格带</span><h2>20 元上下，各有多少链接？</h2></div>
+ <label>选择统计口径<select id="scenario"></select></label></div>
+ <div class="split">
+  <div class="panel"><h3>六个价格带的链接数量</h3><p class="micro" id="bandHint"></p><div id="bandRows"></div></div>
+  <div class="panel tinted"><div class="cap"><strong>低于 20 元</strong><span class="status" id="scenarioName"></span></div>
+   <div id="share" aria-live="polite"></div>
+   <div id="scaleBar" class="scale"></div><div class="marks"><span>0%</span><span>50%</span><span>100%</span></div>
+   <p id="thresholdNote"></p><p class="note">价格带能帮助挑选核查对象。要判断活动机会，还需要流量、支付转化、退款、毛利和库存。</p>
+  </div>
+ </div>
+ <details class="more"><summary>看付款文案如何改变加权结果</summary>
+ <p class="micro" id="weightNote"></p><div class="scroll"><table id="weightTable"></table></div>
+ <p class="micro">N 是最早一行的“人付款”文案数值，P 是链接中位展示价。加号表示文案截断。统计周期未知，无法推算成交额。P×N 会额外增加高价链接权重，结果只作敏感性检查。</p>
+ </details>
+</section>
+
+<section id="form" class="block">
+ <div class="sectionhead"><div><span class="label">03　/　换算覆盖</span><h2>一盒多少钱，一杯又是多少钱？</h2></div>
+ <label>选择规格证据<select id="formFilter"><option>整件量可算</option><option>仅件数明确</option><option>仅推定单件</option><option>再剔除质量标记</option></select></label></div>
+ <p class="lede">先看可换算的分母。大包装可能由标题推定为单件，缺少浓度和冲调比例时，每 100 ml 展示价无法代表饮用一杯的成本。</p>
+ <div id="forms" class="panel" aria-live="polite"></div>
+ <p class="subtle">仅淘宝，单位为元。小样本保留点值供核查，不作报价依据。只含重量信息的包装另按克计算，不做克与毫升之间的换算。</p>
+</section>
+
+<section id="time" class="block">
+ <div class="sectionhead"><div><span class="label">04　/　跨天复检</span><h2>搜索页变贵，原来的链接也涨价吗？</h2></div></div>
+ <div class="controls"><label>平台<select id="platform"><option>淘宝</option><option>京东</option></select></label>
+ <label>两次采集<select id="pair"></select></label>
+ <label>链接范围<select id="scope"><option>完整结果页</option><option>标题含咖啡液</option></select></label></div>
+ <div class="panel">
+  <p id="pairLabel" class="micro"></p>
+  <div id="bridge"></div>
+  <div id="matched" aria-live="polite"></div>
+  <p id="components" class="note"></p>
+  <p class="micro">四栏按链接等权。三段相加只用于核对总差，无法识别换入链接、广告或真实调价各自的因果贡献。中间两栏比较两个中位数，逐个链接的差额中位另算。</p>
+ </div>
+ <details class="more"><summary>完整结果页的广告标记、页深与规格核查</summary>
+  <p id="diagnostic"></p><p id="pageNote" class="micro"></p>
+  <p class="micro">本栏始终使用完整结果页。广告行重加权只改变广告与非广告比例，前后均取累计权重首次达到 50% 的值。标题规格匹配仍需复核默认 SKU。</p>
+ </details>
+ <details class="more" id="waveView"><summary>逐波次查看展示价、广告占比和链接数</summary>
+  <div id="metricTabs" class="actions"><button type="button" data-metric="价格中位">展示行中位价</button><button type="button" data-metric="广告位占比%">广告标记占比</button><button type="button" data-metric="唯一商品数">去重链接数</button></div>
+  <p class="micro">可拖动或用左右方向键调整角度。数值以图下标签为准，所选对照的两次采集以橙色显示。</p>
+  <div class="stage" id="stage" tabindex="0" aria-label="按左右键旋转柱图"><div class="scene" id="scene"><div id="bars"></div></div></div>
+  <div id="waveLabels"></div>
+ </details>
+</section>
+
+<section id="audit" class="block">
+ <div class="sectionhead"><div><span class="label">05　/　证据边界</span><h2>哪些判断还要补证据？</h2></div></div>
+ <div class="split">
+  <article class="panel"><h3>标题与店名只能提供线索</h3><div id="auditRows"></div>
+  <p class="micro">形态及品牌分层是分层抽样，历史表头“店铺类型”指品牌分层。品类边界混合了候选抽样和标题命中抽样。样本内相符率不能当作总体准确率。</p></article>
+  <article class="panel" id="reproduce"><h3>跨天与统计推断</h3><p id="calendar"></p><p id="robust"></p>
+  <p class="micro">扩采计划为 12-19 → 01-08 共 21 个自然日，每天 15:00 一个时点。实际观测以登记清单为准。缺失批次不填零，单时点无法区分日期与时刻影响。</p></article>
+ </div>
+ <details class="more"><summary>追溯来源与复现</summary><p>基线来自 2026-12-14 15:31:07 至 16:35:14 的淘宝和京东搜索页。基线后的 12 批不进入基线。原始批次、静态表和计算脚本均在项目仓库。下载项目后在根目录运行以下命令。</p>
+ <pre>python -m pip install -r requirements.txt
+python run_pipeline.py --check</pre>
+ <p class="micro">关键表　mc_price_review.csv、mc_price_threshold.csv、mc_form_sensitivity.csv、mc_multiday_composition.csv、mc_multiday_sensitivity.csv。全部指标可在项目的 output/tables 目录查找。</p>
+ </details>
+</section>
+<footer><span>咖啡液竞品核价　/　公开搜索结果样本</span><a href="#main">返回顶部 ↑</a></footer>
+</main>
 <script>
-(function(){
-  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const DATA = {"caseIds":["1064469831329","1102176831789","977358115457","946327174008","1089306139217"],"items":[{"brand":"星巴克","spec_value":"25.0","spec_unit":"ml","unit_count":"20.0","total_ml":"500.0","links":"2","min_price":"9.98","max_price":"139.9","spread_ratio":"14.02","item_id":"1005330308466","price":"9.98","price_per_100ml":"2.0","shop_clean":"Sm会员零食代购i","unit_name":"","observations":"1","first_price":"9.98","source_file":"mc_taobao_s2_b06.csv","keyword":"咖啡液 星巴克","collected_at":"2026-12-14 16:10:59","review_status":"待核默认规格、优惠门槛及结算价","title":"会员超市代购星巴克精萃咖啡液浓醇黑咖25ml*20浓醇黑咖啡0糖0脂"},{"brand":"星巴克","spec_value":"25.0","spec_unit":"ml","unit_count":"20.0","total_ml":"500.0","links":"2","min_price":"9.98","max_price":"139.9","spread_ratio":"14.02","item_id":"945702881834","price":"139.9","price_per_100ml":"27.98","shop_clean":"MM安选","unit_name":"","observations":"1","first_price":"139.9","source_file":"mc_taobao_s2_b06.csv","keyword":"咖啡液 星巴克","collected_at":"2026-12-14 16:10:59","review_status":"待核默认规格、优惠门槛及结算价","title":"山姆代购 星巴克精萃咖啡液浓醇黑咖25mL*20阿拉比卡咖啡豆0糖0脂"},{"brand":"瑞幸","spec_value":"25.0","spec_unit":"ml","unit_count":"9.0","total_ml":"225.0","links":"7","min_price":"11.9","max_price":"113.9","spread_ratio":"9.57","item_id":"1088457899446","price":"11.9","price_per_100ml":"5.29","shop_clean":"美味轩阁零食铺","unit_name":"袋","observations":"13","first_price":"69.9","source_file":"mc_taobao_s2_b02.csv","keyword":"加浓美式","collected_at":"2026-12-14 16:04:47","review_status":"待核默认规格、优惠门槛及结算价","title":"瑞幸冷萃咖啡液经典浓缩加浓美式速溶醇粹拿铁即饮浓缩液25ml*9袋"},{"brand":"瑞幸","spec_value":"25.0","spec_unit":"ml","unit_count":"9.0","total_ml":"225.0","links":"7","min_price":"11.9","max_price":"113.9","spread_ratio":"9.57","item_id":"1101392645109","price":"24.22","price_per_100ml":"10.76","shop_clean":"星野咖啡铺","unit_name":"条","observations":"1","first_price":"24.22","source_file":"mc_taobao_s2_b03.csv","keyword":"咖啡液 25ml","collected_at":"2026-12-14 16:05:21","review_status":"待核默认规格、优惠门槛及结算价","title":"瑞幸美式冷萃咖啡液速溶咖啡浓缩黑咖啡浓经典美式风味25ml*9条"},{"brand":"瑞幸","spec_value":"25.0","spec_unit":"ml","unit_count":"9.0","total_ml":"225.0","links":"7","min_price":"11.9","max_price":"113.9","spread_ratio":"9.57","item_id":"1075532207384","price":"26.3","price_per_100ml":"11.69","shop_clean":"南京林记优品严选","unit_name":"","observations":"4","first_price":"26.3","source_file":"mc_taobao_s2_b03.csv","keyword":"咖啡液 25ml","collected_at":"2026-12-14 16:05:21","review_status":"待核默认规格、优惠门槛及结算价","title":"瑞幸冷萃咖啡液美式风味/生椰风味225ml（25ml*9）盒装"},{"brand":"瑞幸","spec_value":"25.0","spec_unit":"ml","unit_count":"9.0","total_ml":"225.0","links":"7","min_price":"11.9","max_price":"113.9","spread_ratio":"9.57","item_id":"1095718579065","price":"26.8","price_per_100ml":"11.91","shop_clean":"","unit_name":"条","observations":"7","first_price":"26.8","source_file":"mc_taobao_s2_b03.csv","keyword":"咖啡液 25ml","collected_at":"2026-12-14 16:05:21","review_status":"待核默认规格、优惠门槛及结算价","title":"瑞幸咖啡冷萃咖啡液速溶咖啡浓缩黑咖啡浓经典美式风味25ml*9条"},{"brand":"瑞幸","spec_value":"25.0","spec_unit":"ml","unit_count":"9.0","total_ml":"225.0","links":"7","min_price":"11.9","max_price":"113.9","spread_ratio":"9.57","item_id":"950970184257","price":"28.5","price_per_100ml":"12.67","shop_clean":"","unit_name":"袋","observations":"5","first_price":"28.5","source_file":"mc_taobao_s2_b02.csv","keyword":"浓缩咖啡液","collected_at":"2026-12-14 16:04:29","review_status":"待核默认规格、优惠门槛及结算价","title":"瑞幸咖啡冷萃咖啡液加浓美式生椰速溶鲜萃黑咖啡浓缩意式25ml*9袋"},{"brand":"瑞幸","spec_value":"25.0","spec_unit":"ml","unit_count":"9.0","total_ml":"225.0","links":"7","min_price":"11.9","max_price":"113.9","spread_ratio":"9.57","item_id":"794966836420","price":"51.32","price_per_100ml":"22.81","shop_clean":"来旺食品","unit_name":"袋","observations":"1","first_price":"51.32","source_file":"mc_taobao_s2_b03.csv","keyword":"咖啡液 18ml","collected_at":"2026-12-14 16:05:49","review_status":"待核默认规格、优惠门槛及结算价","title":"瑞幸咖啡手冲弄色冷萃咖啡液25ml*9袋0糖0脂黑咖啡独立包阿拉比卡"},{"brand":"瑞幸","spec_value":"25.0","spec_unit":"ml","unit_count":"9.0","total_ml":"225.0","links":"7","min_price":"11.9","max_price":"113.9","spread_ratio":"9.57","item_id":"972396255497","price":"113.9","price_per_100ml":"50.62","shop_clean":"","unit_name":"袋","observations":"9","first_price":"113.9","source_file":"mc_taobao_d1.csv","keyword":"咖啡液","collected_at":"2026-12-14 15:31:07","review_status":"待核默认规格、优惠门槛及结算价","title":"瑞幸冷萃咖啡液0糖0脂独立便携装美式生椰风味25ml*9袋"},{"brand":"瑞幸","spec_value":"18.0","spec_unit":"ml","unit_count":"32.0","total_ml":"576.0","links":"5","min_price":"7.48","max_price":"54.22","spread_ratio":"7.25","item_id":"1064469831329","price":"7.48","price_per_100ml":"1.3","shop_clean":"米萌食品","unit_name":"","observations":"1","first_price":"7.48","source_file":"mc_taobao_s2_b03.csv","keyword":"咖啡液 18ml","collected_at":"2026-12-14 16:05:49","review_status":"待核默认规格、优惠门槛及结算价","title":"瑞幸咖啡浓缩液18ml*32速溶黑咖啡小黑杯无糖0脂咖啡液美式黑咖啡"},{"brand":"瑞幸","spec_value":"18.0","spec_unit":"ml","unit_count":"32.0","total_ml":"576.0","links":"5","min_price":"7.48","max_price":"54.22","spread_ratio":"7.25","item_id":"1102176831789","price":"7.48","price_per_100ml":"1.3","shop_clean":"米萌食品","unit_name":"","observations":"2","first_price":"7.48","source_file":"mc_taobao_s2_b03.csv","keyword":"咖啡液 200ml","collected_at":"2026-12-14 16:06:07","review_status":"待核默认规格、优惠门槛及结算价","title":"瑞幸咖啡浓缩液18ml*32速溶黑咖啡小黑杯无糖0脂咖啡液美式黑咖啡"},{"brand":"瑞幸","spec_value":"18.0","spec_unit":"ml","unit_count":"32.0","total_ml":"576.0","links":"5","min_price":"7.48","max_price":"54.22","spread_ratio":"7.25","item_id":"977358115457","price":"8.5","price_per_100ml":"1.48","shop_clean":"","unit_name":"杯","observations":"3","first_price":"8.5","source_file":"mc_taobao_s2_b03.csv","keyword":"咖啡液 18ml","collected_at":"2026-12-14 16:05:49","review_status":"待核默认规格、优惠门槛及结算价","title":"瑞幸咖啡浓缩咖啡液0糖0脂速溶浓缩美式黑咖啡生椰拿铁18ML*32杯"},{"brand":"瑞幸","spec_value":"18.0","spec_unit":"ml","unit_count":"32.0","total_ml":"576.0","links":"5","min_price":"7.48","max_price":"54.22","spread_ratio":"7.25","item_id":"946327174008","price":"52.8","price_per_100ml":"9.17","shop_clean":"悠乐多食品","unit_name":"杯","observations":"9","first_price":"52.8","source_file":"mc_taobao_s2_b01.csv","keyword":"咖啡液 家用","collected_at":"2026-12-14 16:04:03","review_status":"待核默认规格、优惠门槛及结算价","title":"新品32杯瑞幸浓缩咖啡液0糖0脂速溶冰美式意式黑咖啡生椰拿铁18ml"},{"brand":"瑞幸","spec_value":"18.0","spec_unit":"ml","unit_count":"32.0","total_ml":"576.0","links":"5","min_price":"7.48","max_price":"54.22","spread_ratio":"7.25","item_id":"1089306139217","price":"54.22","price_per_100ml":"9.41","shop_clean":"醒醒咖啡社","unit_name":"颗","observations":"2","first_price":"54.22","source_file":"mc_taobao_s2_b03.csv","keyword":"咖啡液 18ml","collected_at":"2026-12-14 16:05:49","review_status":"待核默认规格、优惠门槛及结算价","title":"瑞幸浓缩咖啡液0糖0脂意式黑咖啡生椰拿铁18ml*32颗速溶黑咖啡液"},{"brand":"星巴克","spec_value":"25.0","spec_unit":"ml","unit_count":"6.0","total_ml":"150.0","links":"2","min_price":"27.76","max_price":"111.9","spread_ratio":"4.03","item_id":"1089620326378","price":"27.76","price_per_100ml":"18.51","shop_clean":"COFFEE浓醇咖啡吧","unit_name":"包","observations":"4","first_price":"27.76","source_file":"mc_taobao_s2_b05.csv","keyword":"咖啡液 冷萃 家用","collected_at":"2026-12-14 16:09:20","review_status":"待核默认规格、优惠门槛及结算价","title":"新品星巴克精粹浓缩咖啡液0糖0脂浓醇速溶咖啡液冷萃即溶25ml*6包"},{"brand":"星巴克","spec_value":"25.0","spec_unit":"ml","unit_count":"6.0","total_ml":"150.0","links":"2","min_price":"27.76","max_price":"111.9","spread_ratio":"4.03","item_id":"1086339850498","price":"111.9","price_per_100ml":"74.6","shop_clean":"","unit_name":"包","observations":"2","first_price":"111.9","source_file":"mc_taobao_s2_b03.csv","keyword":"咖啡液 25ml","collected_at":"2026-12-14 16:05:21","review_status":"待核默认规格、优惠门槛及结算价","title":"星巴克精粹浓缩咖啡液0糖0脂浓醇咖啡液冷萃即溶25ml*6包"},{"brand":"瑞幸","spec_value":"18.0","spec_unit":"ml","unit_count":"4.0","total_ml":"72.0","links":"5","min_price":"5.7","max_price":"19.6","spread_ratio":"3.44","item_id":"1102140021209","price":"5.7","price_per_100ml":"7.92","shop_clean":"丁仪食品","unit_name":"杯","observations":"5","first_price":"5.7","source_file":"mc_taobao_s2_b01.csv","keyword":"意式咖啡液","collected_at":"2026-12-14 16:03:54","review_status":"待核默认规格、优惠门槛及结算价","title":"瑞幸浓缩咖啡液0糖0脂速溶黑咖啡生椰拿铁意式榛果冰美式18ML*4杯"},{"brand":"瑞幸","spec_value":"18.0","spec_unit":"ml","unit_count":"4.0","total_ml":"72.0","links":"5","min_price":"5.7","max_price":"19.6","spread_ratio":"3.44","item_id":"983368036129","price":"8.5","price_per_100ml":"11.81","shop_clean":"","unit_name":"杯","observations":"26","first_price":"8.5","source_file":"mc_taobao_d1.csv","keyword":"咖啡液","collected_at":"2026-12-14 15:31:07","review_status":"待核默认规格、优惠门槛及结算价","title":"瑞幸咖啡浓缩咖啡液0糖0脂速溶浓缩美式黑咖啡四味混合18ML*4杯"},{"brand":"瑞幸","spec_value":"18.0","spec_unit":"ml","unit_count":"4.0","total_ml":"72.0","links":"5","min_price":"5.7","max_price":"19.6","spread_ratio":"3.44","item_id":"1013098882478","price":"10.5","price_per_100ml":"14.58","shop_clean":"今天你瑞了吗","unit_name":"杯","observations":"1","first_price":"10.5","source_file":"mc_taobao_s2_b03.csv","keyword":"咖啡液 18ml","collected_at":"2026-12-14 16:05:49","review_status":"待核默认规格、优惠门槛及结算价","title":"瑞幸咖啡浓缩咖啡液0糖0脂速溶咖啡液美式黑咖啡生椰拿铁18ml*4杯"},{"brand":"瑞幸","spec_value":"18.0","spec_unit":"ml","unit_count":"4.0","total_ml":"72.0","links":"5","min_price":"5.7","max_price":"19.6","spread_ratio":"3.44","item_id":"987525272500","price":"12.2","price_per_100ml":"16.94","shop_clean":"快醒咖啡","unit_name":"杯","observations":"1","first_price":"12.2","source_file":"mc_taobao_s2_b03.csv","keyword":"咖啡液 18ml","collected_at":"2026-12-14 16:05:49","review_status":"待核默认规格、优惠门槛及结算价","title":"瑞幸咖啡浓缩咖啡液0糖0脂速溶咖啡液美式黑咖啡生椰拿铁18ml*4杯"},{"brand":"瑞幸","spec_value":"18.0","spec_unit":"ml","unit_count":"4.0","total_ml":"72.0","links":"5","min_price":"5.7","max_price":"19.6","spread_ratio":"3.44","item_id":"1100703644874","price":"19.6","price_per_100ml":"27.22","shop_clean":"tb12544445965","unit_name":"颗","observations":"1","first_price":"19.6","source_file":"mc_taobao_s2_b03.csv","keyword":"咖啡液 18ml","collected_at":"2026-12-14 16:05:49","review_status":"待核默认规格、优惠门槛及结算价","title":"新货【尝鲜装】瑞幸咖啡经典浓缩咖啡液混合口味黑咖18ML*4颗尝鲜"},{"brand":"星巴克","spec_value":"25.0","spec_unit":"ml","unit_count":"30.0","total_ml":"750.0","links":"2","min_price":"41.0","max_price":"113.5","spread_ratio":"2.77","item_id":"1074850597131","price":"41.0","price_per_100ml":"5.47","shop_clean":"SM线上会员超市","unit_name":"条","observations":"1","first_price":"41.0","source_file":"mc_taobao_s2_b06.csv","keyword":"咖啡液 星巴克","collected_at":"2026-12-14 16:10:59","review_status":"待核默认规格、优惠门槛及结算价","title":"山姆星巴克精萃咖啡液焙烤榛果风味25ml*30条装即饮咖啡"},{"brand":"星巴克","spec_value":"25.0","spec_unit":"ml","unit_count":"30.0","total_ml":"750.0","links":"2","min_price":"41.0","max_price":"113.5","spread_ratio":"2.77","item_id":"934033577846","price":"113.5","price_per_100ml":"15.13","shop_clean":"喵星人会员店代购","unit_name":"","observations":"1","first_price":"113.5","source_file":"mc_taobao_s2_b06.csv","keyword":"咖啡液 星巴克","collected_at":"2026-12-14 16:10:59","review_status":"待核默认规格、优惠门槛及结算价","title":"MM会员超市 星巴克 精萃咖啡液 焙烤榛果风味 25mL*30 正品代购"},{"brand":"沃集鲜","spec_value":"25.0","spec_unit":"ml","unit_count":"8.0","total_ml":"200.0","links":"6","min_price":"26.28","max_price":"53.9","spread_ratio":"2.05","item_id":"1064921245828","price":"26.28","price_per_100ml":"13.14","shop_clean":"粤廉","unit_name":"袋","observations":"1","first_price":"26.28","source_file":"mc_taobao_s2_b03.csv","keyword":"咖啡液 200ml","collected_at":"2026-12-14 16:06:07","review_status":"待核默认规格、优惠门槛及结算价","title":"沃集鲜 8号深烘焙咖啡液 200mL(25mL*8袋) 可搭配牛奶自调咖啡"},{"brand":"沃集鲜","spec_value":"25.0","spec_unit":"ml","unit_count":"8.0","total_ml":"200.0","links":"6","min_price":"26.28","max_price":"53.9","spread_ratio":"2.05","item_id":"1064937361599","price":"26.28","price_per_100ml":"13.14","shop_clean":"粤廉","unit_name":"袋","observations":"1","first_price":"26.28","source_file":"mc_taobao_s2_b03.csv","keyword":"咖啡液 200ml","collected_at":"2026-12-14 16:06:07","review_status":"待核默认规格、优惠门槛及结算价","title":"沃集鲜 5号中深烘焙咖啡液200mL(25mL*8袋) 可搭配牛奶自调咖啡"},{"brand":"沃集鲜","spec_value":"25.0","spec_unit":"ml","unit_count":"8.0","total_ml":"200.0","links":"6","min_price":"26.28","max_price":"53.9","spread_ratio":"2.05","item_id":"1105232971255","price":"29.9","price_per_100ml":"14.95","shop_clean":"沃家超市","unit_name":"","observations":"1","first_price":"29.9","source_file":"mc_taobao_s2_b03.csv","keyword":"咖啡液 25ml","collected_at":"2026-12-14 16:05:21","review_status":"待核默认规格、优惠门槛及结算价","title":"沃集鲜云南玫瑰风味咖啡液25mL*8 中度烘焙 复仇者联盟5联名"},{"brand":"沃集鲜","spec_value":"25.0","spec_unit":"ml","unit_count":"8.0","total_ml":"200.0","links":"6","min_price":"26.28","max_price":"53.9","spread_ratio":"2.05","item_id":"1056226412419","price":"45.7","price_per_100ml":"22.85","shop_clean":"沃集玛线上超市","unit_name":"","observations":"1","first_price":"45.7","source_file":"mc_taobao_s2_b03.csv","keyword":"咖啡液 200ml","collected_at":"2026-12-14 16:06:07","review_status":"待核默认规格、优惠门槛及结算价","title":"沃集鲜5号中深烘焙咖啡液200mL(25mL*8)速溶办公饮品沃尔玛代购"},{"brand":"沃集鲜","spec_value":"25.0","spec_unit":"ml","unit_count":"8.0","total_ml":"200.0","links":"6","min_price":"26.28","max_price":"53.9","spread_ratio":"2.05","item_id":"1077703302761","price":"53.0","price_per_100ml":"26.5","shop_clean":"SMM会员线上超市","unit_name":"","observations":"1","first_price":"53.0","source_file":"mc_taobao_s2_b03.csv","keyword":"咖啡液 200ml","collected_at":"2026-12-14 16:06:07","review_status":"待核默认规格、优惠门槛及结算价","title":"沃集鲜5号中深烘焙咖啡液200mL(25mL*8)速溶办公饮品沃尔玛代购"},{"brand":"沃集鲜","spec_value":"25.0","spec_unit":"ml","unit_count":"8.0","total_ml":"200.0","links":"6","min_price":"26.28","max_price":"53.9","spread_ratio":"2.05","item_id":"1078066876958","price":"53.9","price_per_100ml":"26.95","shop_clean":"SMM会员线上超市","unit_name":"","observations":"1","first_price":"53.9","source_file":"mc_taobao_s2_b03.csv","keyword":"咖啡液 200ml","collected_at":"2026-12-14 16:06:07","review_status":"待核默认规格、优惠门槛及结算价","title":"沃集鲜8号深烘焙咖啡液200mL(25mL*8)速溶休闲便携饮品沃尔玛代购"},{"brand":"京东京造","spec_value":"18.0","spec_unit":"ml","unit_count":"30.0","total_ml":"540.0","links":"3","min_price":"97.91","max_price":"156.0","spread_ratio":"1.59","item_id":"846556037931","price":"97.91","price_per_100ml":"18.13","shop_clean":"京造食品","unit_name":"颗","observations":"1","first_price":"97.91","source_file":"mc_taobao_s2_b08.csv","keyword":"咖啡液 胶囊 18ml","collected_at":"2026-12-14 16:12:53","review_status":"待核默认规格、优惠门槛及结算价","title":"京东京造纯冷萃咖啡液胶囊意式风味黑咖啡液540ml(18ml X 30颗)"},{"brand":"京东京造","spec_value":"18.0","spec_unit":"ml","unit_count":"30.0","total_ml":"540.0","links":"3","min_price":"97.91","max_price":"156.0","spread_ratio":"1.59","item_id":"802646662542","price":"99.9","price_per_100ml":"18.5","shop_clean":"食品之","unit_name":"","observations":"1","first_price":"99.9","source_file":"mc_taobao_s2_b08.csv","keyword":"咖啡液 胶囊 18ml","collected_at":"2026-12-14 16:12:53","review_status":"待核默认规格、优惠门槛及结算价","title":"京东京造纯冷萃咖啡液胶囊咖啡意式风味黑咖啡液540ml（18ml*30）"},{"brand":"京东京造","spec_value":"18.0","spec_unit":"ml","unit_count":"30.0","total_ml":"540.0","links":"3","min_price":"97.91","max_price":"156.0","spread_ratio":"1.59","item_id":"1073901645166","price":"156.0","price_per_100ml":"28.89","shop_clean":"食品之","unit_name":"颗","observations":"1","first_price":"156.0","source_file":"mc_taobao_s2_b08.csv","keyword":"咖啡液 胶囊 18ml","collected_at":"2026-12-14 16:12:53","review_status":"待核默认规格、优惠门槛及结算价","title":"京东京造 纯冷萃咖啡液 胶囊咖啡540ml(18ml X 30颗)*2盒"},{"brand":"云摩","spec_value":"15.0","spec_unit":"ml","unit_count":"18.0","total_ml":"270.0","links":"2","min_price":"25.41","max_price":"39.9","spread_ratio":"1.57","item_id":"1039861663760","price":"25.41","price_per_100ml":"9.41","shop_clean":"云摩咖啡","unit_name":"颗","observations":"4","first_price":"25.41","source_file":"mc_taobao_s2_b03.csv","keyword":"咖啡液 15ml","collected_at":"2026-12-14 16:05:40","review_status":"待核默认规格、优惠门槛及结算价","title":"云摩咖啡10倍浓缩冷萃咖啡液15ml*18颗0糖0脂防困健身胶囊咖啡液"},{"brand":"云摩","spec_value":"15.0","spec_unit":"ml","unit_count":"18.0","total_ml":"270.0","links":"2","min_price":"25.41","max_price":"39.9","spread_ratio":"1.57","item_id":"1034263994655","price":"39.9","price_per_100ml":"14.78","shop_clean":"云摩咖啡","unit_name":"颗","observations":"3","first_price":"39.9","source_file":"mc_taobao_s2_b03.csv","keyword":"咖啡液 15ml","collected_at":"2026-12-14 16:05:40","review_status":"待核默认规格、优惠门槛及结算价","title":"云摩咖啡10倍浓缩冷萃咖啡液15ml*18颗0糖0脂防困健身胶囊咖啡液"},{"brand":"盒马","spec_value":"25.0","spec_unit":"ml","unit_count":"8.0","total_ml":"200.0","links":"13","min_price":"19.7","max_price":"25.9","spread_ratio":"1.31","item_id":"1026516327446","price":"19.7","price_per_100ml":"9.85","shop_clean":"中国盒马代购","unit_name":"袋","observations":"9","first_price":"19.7","source_file":"mc_taobao_d1.csv","keyword":"冷萃咖啡液","collected_at":"2026-12-14 15:31:23","review_status":"待核默认规格、优惠门槛及结算价","title":"盒马代购 醇浓美式冷萃咖啡液25ml*8袋 美式拿铁咖啡伴侣咖啡液"},{"brand":"盒马","spec_value":"25.0","spec_unit":"ml","unit_count":"8.0","total_ml":"200.0","links":"13","min_price":"19.7","max_price":"25.9","spread_ratio":"1.31","item_id":"1004488546470","price":"19.8","price_per_100ml":"9.9","shop_clean":"小盒马代购","unit_name":"袋","observations":"1","first_price":"19.8","source_file":"mc_taobao_s2_b03.csv","keyword":"咖啡液 200ml","collected_at":"2026-12-14 16:06:07","review_status":"待核默认规格、优惠门槛及结算价","title":"盒马代购 醇浓美式冷萃咖啡液25ml*8袋 美式拿铁咖啡伴侣咖啡液"},{"brand":"盒马","spec_value":"25.0","spec_unit":"ml","unit_count":"8.0","total_ml":"200.0","links":"13","min_price":"19.7","max_price":"25.9","spread_ratio":"1.31","item_id":"1041272127797","price":"19.9","price_per_100ml":"9.95","shop_clean":"","unit_name":"","observations":"5","first_price":"19.9","source_file":"mc_taobao_d1.csv","keyword":"冷萃咖啡液","collected_at":"2026-12-14 15:31:23","review_status":"待核默认规格、优惠门槛及结算价","title":"盒马醇浓美式冷萃咖啡液速溶咖啡液25ml*8美式拿铁咖啡伴侣咖啡液"},{"brand":"盒马","spec_value":"25.0","spec_unit":"ml","unit_count":"8.0","total_ml":"200.0","links":"13","min_price":"19.7","max_price":"25.9","spread_ratio":"1.31","item_id":"1042966749158","price":"19.9","price_per_100ml":"9.95","shop_clean":"","unit_name":"","observations":"2","first_price":"19.9","source_file":"mc_taobao_s4_b12.csv","keyword":"冷萃咖啡液","collected_at":"2026-12-14 16:24:37","review_status":"待核默认规格、优惠门槛及结算价","title":"盒马 生椰风味冷萃咖啡液25ml*8 口感醇厚低温冷萃独立包装浓咖啡"},{"brand":"盒马","spec_value":"25.0","spec_unit":"ml","unit_count":"8.0","total_ml":"200.0","links":"13","min_price":"19.7","max_price":"25.9","spread_ratio":"1.31","item_id":"1099766703796","price":"19.9","price_per_100ml":"9.95","shop_clean":"MM精选超市好物","unit_name":"袋","observations":"1","first_price":"19.9","source_file":"mc_taobao_s2_b05.csv","keyword":"咖啡液 冷萃 家用","collected_at":"2026-12-14 16:09:20","review_status":"待核默认规格、优惠门槛及结算价","title":"盒马冷萃咖啡液5种口味25ml×8袋装即冲即饮0糖0脂生椰拿铁醇香"},{"brand":"盒马","spec_value":"25.0","spec_unit":"ml","unit_count":"8.0","total_ml":"200.0","links":"13","min_price":"19.7","max_price":"25.9","spread_ratio":"1.31","item_id":"1104309210488","price":"19.9","price_per_100ml":"9.95","shop_clean":"","unit_name":"袋","observations":"7","first_price":"19.9","source_file":"mc_taobao_d1.csv","keyword":"冷萃咖啡液","collected_at":"2026-12-14 15:31:23","review_status":"待核默认规格、优惠门槛及结算价","title":"盒马 醇浓美式冷萃咖啡液 25ml*8袋"},{"brand":"盒马","spec_value":"25.0","spec_unit":"ml","unit_count":"8.0","total_ml":"200.0","links":"13","min_price":"19.7","max_price":"25.9","spread_ratio":"1.31","item_id":"1044302553907","price":"20.1","price_per_100ml":"10.05","shop_clean":"盒马","unit_name":"袋","observations":"17","first_price":"20.1","source_file":"mc_taobao_d1.csv","keyword":"冷萃咖啡液","collected_at":"2026-12-14 15:31:23","review_status":"待核默认规格、优惠门槛及结算价","title":"盒马 醇浓美式冷萃咖啡液 25ml*8袋"},{"brand":"盒马","spec_value":"25.0","spec_unit":"ml","unit_count":"8.0","total_ml":"200.0","links":"13","min_price":"19.7","max_price":"25.9","spread_ratio":"1.31","item_id":"960833915304","price":"20.3","price_per_100ml":"10.15","shop_clean":"会员超市代购","unit_name":"","observations":"11","first_price":"20.3","source_file":"mc_taobao_d1.csv","keyword":"冷萃咖啡液","collected_at":"2026-12-14 15:31:23","review_status":"待核默认规格、优惠门槛及结算价","title":"盒马醇浓美式冷萃咖啡液速溶咖啡液25ml*8美式拿铁咖啡伴侣咖啡液"},{"brand":"盒马","spec_value":"25.0","spec_unit":"ml","unit_count":"8.0","total_ml":"200.0","links":"13","min_price":"19.7","max_price":"25.9","spread_ratio":"1.31","item_id":"1041286543657","price":"22.9","price_per_100ml":"11.45","shop_clean":"","unit_name":"","observations":"1","first_price":"22.9","source_file":"mc_taobao_s2_b03.csv","keyword":"咖啡液 200ml","collected_at":"2026-12-14 16:06:07","review_status":"待核默认规格、优惠门槛及结算价","title":"盒马自律搭档绿原酸咖啡液25ml*8浓缩咖啡液提神醒脑浓缩饮料代购"},{"brand":"盒马","spec_value":"25.0","spec_unit":"ml","unit_count":"8.0","total_ml":"200.0","links":"13","min_price":"19.7","max_price":"25.9","spread_ratio":"1.31","item_id":"1103640777743","price":"22.9","price_per_100ml":"11.45","shop_clean":"MM精选超市好物","unit_name":"","observations":"3","first_price":"22.9","source_file":"mc_taobao_s2_b03.csv","keyword":"咖啡液 25ml","collected_at":"2026-12-14 16:05:21","review_status":"待核默认规格、优惠门槛及结算价","title":"盒马醇浓美式冷萃咖啡液速溶咖啡液25ml*8美式拿铁咖啡伴侣咖啡液"},{"brand":"盒马","spec_value":"25.0","spec_unit":"ml","unit_count":"8.0","total_ml":"200.0","links":"13","min_price":"19.7","max_price":"25.9","spread_ratio":"1.31","item_id":"1078713578369","price":"23.6","price_per_100ml":"11.8","shop_clean":"盒马","unit_name":"","observations":"1","first_price":"23.6","source_file":"mc_taobao_s2_b03.csv","keyword":"咖啡液 200ml","collected_at":"2026-12-14 16:06:07","review_status":"待核默认规格、优惠门槛及结算价","title":"盒马 早安清咖玉米须咖啡液 25ml*8小袋"},{"brand":"盒马","spec_value":"25.0","spec_unit":"ml","unit_count":"8.0","total_ml":"200.0","links":"13","min_price":"19.7","max_price":"25.9","spread_ratio":"1.31","item_id":"1080767816325","price":"23.6","price_per_100ml":"11.8","shop_clean":"盒马","unit_name":"袋","observations":"1","first_price":"23.6","source_file":"mc_taobao_s2_b07.csv","keyword":"咖啡液 700ml","collected_at":"2026-12-14 16:11:51","review_status":"待核默认规格、优惠门槛及结算价","title":"盒马 玫瑰美式冷萃咖啡液 25ml*8袋"},{"brand":"盒马","spec_value":"25.0","spec_unit":"ml","unit_count":"8.0","total_ml":"200.0","links":"13","min_price":"19.7","max_price":"25.9","spread_ratio":"1.31","item_id":"1071626126217","price":"25.9","price_per_100ml":"12.95","shop_clean":"中国盒马代购","unit_name":"盒","observations":"1","first_price":"25.9","source_file":"mc_taobao_s2_b03.csv","keyword":"咖啡液 200ml","collected_at":"2026-12-14 16:06:07","review_status":"待核默认规格、优惠门槛及结算价","title":"盒马代购 自律搭档绿原酸咖啡液25ml*8盒装 自律搭档"},{"brand":"菲诺","spec_value":"18.0","spec_unit":"ml","unit_count":"4.0","total_ml":"72.0","links":"2","min_price":"4.82","max_price":"5.88","spread_ratio":"1.22","item_id":"1094615071443","price":"4.82","price_per_100ml":"6.69","shop_clean":"进口食品折扣超市","unit_name":"枚","observations":"3","first_price":"4.82","source_file":"mc_taobao_s2_b03.csv","keyword":"咖啡液 18ml","collected_at":"2026-12-14 16:05:49","review_status":"待核默认规格、优惠门槛及结算价","title":"临期特价 菲诺浓缩咖啡液意式黑咖72ml(18ml*4枚)办公提神冲饮品"},{"brand":"菲诺","spec_value":"18.0","spec_unit":"ml","unit_count":"4.0","total_ml":"72.0","links":"2","min_price":"4.82","max_price":"5.88","spread_ratio":"1.22","item_id":"1097136744681","price":"5.88","price_per_100ml":"8.17","shop_clean":"5号店折扣超市","unit_name":"颗","observations":"2","first_price":"5.88","source_file":"mc_taobao_s2_b03.csv","keyword":"咖啡液 18ml","collected_at":"2026-12-14 16:05:49","review_status":"待核默认规格、优惠门槛及结算价","title":"临期特价菲诺浓缩咖啡液意式黑咖0蔗糖0脂肪速溶18ml*4粒办公提神"},{"brand":"瑞幸","spec_value":"18.0","spec_unit":"ml","unit_count":"2.0","total_ml":"36.0","links":"2","min_price":"5.25","max_price":"5.98","spread_ratio":"1.14","item_id":"1091779160933","price":"5.25","price_per_100ml":"14.58","shop_clean":"","unit_name":"颗","observations":"13","first_price":"5.25","source_file":"mc_taobao_d1.csv","keyword":"咖啡液","collected_at":"2026-12-14 15:31:07","review_status":"待核默认规格、优惠门槛及结算价","title":"瑞幸咖啡即享浓缩咖啡液意式黑咖18ml*2颗尝鲜装0糖0脂速溶黑咖啡"},{"brand":"瑞幸","spec_value":"18.0","spec_unit":"ml","unit_count":"2.0","total_ml":"36.0","links":"2","min_price":"5.25","max_price":"5.98","spread_ratio":"1.14","item_id":"944438063708","price":"5.98","price_per_100ml":"16.61","shop_clean":"吃点什么","unit_name":"颗","observations":"2","first_price":"5.98","source_file":"mc_taobao_s2_b03.csv","keyword":"咖啡液 18ml","collected_at":"2026-12-14 16:05:49","review_status":"待核默认规格、优惠门槛及结算价","title":"瑞幸咖啡浓缩液 醇香浓缩咖啡液意式黑咖生椰18ML*2颗"},{"brand":"京东京造","spec_value":"25.0","spec_unit":"ml","unit_count":"10.0","total_ml":"250.0","links":"2","min_price":"38.71","max_price":"39.11","spread_ratio":"1.01","item_id":"1098251185183","price":"38.71","price_per_100ml":"15.48","shop_clean":"京造","unit_name":"袋","observations":"2","first_price":"38.71","source_file":"mc_taobao_s2_b03.csv","keyword":"咖啡液 25ml","collected_at":"2026-12-14 16:05:21","review_status":"待核默认规格、优惠门槛及结算价","title":"京东京造美式冷萃咖啡液10杯装0糖0脂速溶深烘黑咖啡25ml*10袋"},{"brand":"京东京造","spec_value":"25.0","spec_unit":"ml","unit_count":"10.0","total_ml":"250.0","links":"2","min_price":"38.71","max_price":"39.11","spread_ratio":"1.01","item_id":"918513392147","price":"39.11","price_per_100ml":"15.64","shop_clean":"京造食品","unit_name":"","observations":"7","first_price":"39.11","source_file":"mc_taobao_d1.csv","keyword":"冷萃咖啡液","collected_at":"2026-12-14 15:31:23","review_status":"待核默认规格、优惠门槛及结算价","title":"京东京造加浓美式冷萃咖啡液0糖0脂速溶深烘黑咖啡25ml*10/盒"},{"brand":"TAG泰阁","spec_value":"30.0","spec_unit":"ml","unit_count":"12.0","total_ml":"360.0","links":"2","min_price":"25.9","max_price":"25.9","spread_ratio":"1.0","item_id":"1000711591298","price":"25.9","price_per_100ml":"7.19","shop_clean":"TAGESPRESSO泰阁咖啡","unit_name":"包","observations":"1","first_price":"25.9","source_file":"mc_taobao_s2_b03.csv","keyword":"咖啡液 30ml","collected_at":"2026-12-14 16:05:31","review_status":"待核默认规格、优惠门槛及结算价","title":"TAG泰阁冷萃咖啡液经典美式黑咖啡浓缩防困提神醇香拿铁30ml*12包"},{"brand":"TAG泰阁","spec_value":"30.0","spec_unit":"ml","unit_count":"12.0","total_ml":"360.0","links":"2","min_price":"25.9","max_price":"25.9","spread_ratio":"1.0","item_id":"1028290059832","price":"25.9","price_per_100ml":"7.19","shop_clean":"TAGESPRESSO泰阁咖啡","unit_name":"包","observations":"1","first_price":"25.9","source_file":"mc_taobao_s2_b03.csv","keyword":"咖啡液 30ml","collected_at":"2026-12-14 16:05:31","review_status":"待核默认规格、优惠门槛及结算价","title":"TAG泰阁冷萃浓缩美式咖啡液0糖0脂黑咖啡拿铁提神防困30ml*12包"},{"brand":"连咖啡","spec_value":"8.0","spec_unit":"ml","unit_count":"3.0","total_ml":"24.0","links":"2","min_price":"9.9","max_price":"9.9","spread_ratio":"1.0","item_id":"1076926184669","price":"9.9","price_per_100ml":"41.25","shop_clean":"","unit_name":"","observations":"1","first_price":"9.9","source_file":"mc_taobao_s2_b06.csv","keyword":"咖啡液 阿拉比卡","collected_at":"2026-12-14 16:10:32","review_status":"待核默认规格、优惠门槛及结算价","title":"连咖啡脏脏咖啡液39倍浓缩黑咖拿铁美式0脂阿拉比卡8ml*3片"},{"brand":"连咖啡","spec_value":"8.0","spec_unit":"ml","unit_count":"3.0","total_ml":"24.0","links":"2","min_price":"9.9","max_price":"9.9","spread_ratio":"1.0","item_id":"1086644700960","price":"9.9","price_per_100ml":"41.25","shop_clean":"","unit_name":"","observations":"2","first_price":"9.9","source_file":"mc_taobao_s2_b03.csv","keyword":"咖啡液 200ml","collected_at":"2026-12-14 16:06:07","review_status":"待核默认规格、优惠门槛及结算价","title":"连咖啡脏脏咖啡液39倍浓缩黑咖啡阿拉比卡8ml*3片"}],"threshold":[{"口径":"首次展示价","链接数":"893","低于20元":"443","等于20元":"0","高于20元":"450","低于20元占比%":"49.61","中位价":"20.3","0-10元":"196","10-20元":"247","20-30元":"169","30-50元":"164","50-100元":"70","100元以上":"47"},{"口径":"链接中位价","链接数":"893","低于20元":"448","等于20元":"0","高于20元":"445","低于20元占比%":"50.17","中位价":"19.98","0-10元":"198","10-20元":"250","20-30元":"167","30-50元":"163","50-100元":"69","100元以上":"46"},{"口径":"剔除任一质量标记","链接数":"815","低于20元":"396","等于20元":"0","高于20元":"419","低于20元占比%":"48.59","中位价":"21.0","0-10元":"165","10-20元":"231","20-30元":"156","30-50元":"154","50-100元":"66","100元以上":"43"},{"口径":"再剔除临期及首次为广告位","链接数":"611","低于20元":"304","等于20元":"0","高于20元":"307","低于20元占比%":"49.75","中位价":"20.1","0-10元":"128","10-20元":"176","20-30元":"119","30-50元":"114","50-100元":"46","100元以上":"28"},{"口径":"仅首次为非广告位","链接数":"668","低于20元":"339","等于20元":"0","高于20元":"329","低于20元占比%":"50.75","中位价":"19.9","0-10元":"147","10-20元":"192","20-30元":"129","30-50元":"122","50-100元":"48","100元以上":"30"}],"forms":[{"淘宝形态":"即饮瓶罐装","情景":"整件量可算","形态总链接数":"142","有效链接数":"57","覆盖率%":"40.14","链接价格中位":"28.8","标称整件毫升中位":"1000.0","每100ml中位":"1.88"},{"淘宝形态":"即饮瓶罐装","情景":"再剔除质量标记","形态总链接数":"142","有效链接数":"49","覆盖率%":"34.51","链接价格中位":"29.9","标称整件毫升中位":"1000.0","每100ml中位":"2.39"},{"淘宝形态":"即饮瓶罐装","情景":"仅件数明确","形态总链接数":"142","有效链接数":"11","覆盖率%":"7.75","链接价格中位":"29.9","标称整件毫升中位":"2700.0","每100ml中位":"1.33"},{"淘宝形态":"即饮瓶罐装","情景":"仅推定单件","形态总链接数":"142","有效链接数":"46","覆盖率%":"32.39","链接价格中位":"24.135","标称整件毫升中位":"1000.0","每100ml中位":"2.55"},{"淘宝形态":"商用大包装","情景":"整件量可算","形态总链接数":"122","有效链接数":"40","覆盖率%":"32.79","链接价格中位":"31.9","标称整件毫升中位":"1000.0","每100ml中位":"3.295"},{"淘宝形态":"商用大包装","情景":"再剔除质量标记","形态总链接数":"122","有效链接数":"32","覆盖率%":"26.23","链接价格中位":"31.9","标称整件毫升中位":"1000.0","每100ml中位":"3.295"},{"淘宝形态":"商用大包装","情景":"仅件数明确","形态总链接数":"122","有效链接数":"5","覆盖率%":"4.1","链接价格中位":"45.7","标称整件毫升中位":"200.0","每100ml中位":"22.85"},{"淘宝形态":"商用大包装","情景":"仅推定单件","形态总链接数":"122","有效链接数":"35","覆盖率%":"28.69","链接价格中位":"31.9","标称整件毫升中位":"1000.0","每100ml中位":"3.19"},{"淘宝形态":"未判定","情景":"整件量可算","形态总链接数":"355","有效链接数":"13","覆盖率%":"3.66","链接价格中位":"36.0","标称整件毫升中位":"1000.0","每100ml中位":"3.6"},{"淘宝形态":"未判定","情景":"再剔除质量标记","形态总链接数":"355","有效链接数":"9","覆盖率%":"2.54","链接价格中位":"36.0","标称整件毫升中位":"1000.0","每100ml中位":"3.6"},{"淘宝形态":"未判定","情景":"仅件数明确","形态总链接数":"355","有效链接数":"0","覆盖率%":"0.0","链接价格中位":"","标称整件毫升中位":"","每100ml中位":""},{"淘宝形态":"未判定","情景":"仅推定单件","形态总链接数":"355","有效链接数":"13","覆盖率%":"3.66","链接价格中位":"36.0","标称整件毫升中位":"1000.0","每100ml中位":"3.6"},{"淘宝形态":"浓缩小包装","情景":"整件量可算","形态总链接数":"274","有效链接数":"99","覆盖率%":"36.13","链接价格中位":"21.96","标称整件毫升中位":"225.0","每100ml中位":"10.76"},{"淘宝形态":"浓缩小包装","情景":"再剔除质量标记","形态总链接数":"274","有效链接数":"87","覆盖率%":"31.75","链接价格中位":"22.9","标称整件毫升中位":"225.0","每100ml中位":"9.95"},{"淘宝形态":"浓缩小包装","情景":"仅件数明确","形态总链接数":"274","有效链接数":"99","覆盖率%":"36.13","链接价格中位":"21.96","标称整件毫升中位":"225.0","每100ml中位":"10.76"},{"淘宝形态":"浓缩小包装","情景":"仅推定单件","形态总链接数":"274","有效链接数":"0","覆盖率%":"0.0","链接价格中位":"","标称整件毫升中位":"","每100ml中位":""}],"weights":[{"口径":"全部链接","定义":"每个链接等权","商品数":"893","首次批次数":"13","点估计(元)":"19.98","商品层CI95下":"19.7","商品层CI95上":"21.97","分层批次CI95下":"18.9","分层批次CI95上":"23.9","分层区间宽度":"5.0","说明":"基线供给结构"},{"口径":"有付款文案","定义":"含 0 人付款，链接等权","商品数":"731","首次批次数":"13","点估计(元)":"19.9","商品层CI95下":"19.31","商品层CI95上":"21.9","分层批次CI95下":"18.66","分层批次CI95上":"23.41","分层区间宽度":"4.75","说明":"观察覆盖差异"},{"口径":"正权重等权","定义":"N \u003e 0，链接等权","商品数":"718","首次批次数":"13","点估计(元)":"19.9","商品层CI95下":"19.0","商品层CI95上":"21.5","分层批次CI95下":"17.99","分层批次CI95上":"22.9","分层区间宽度":"4.91","说明":"以下两项的同样本对照"},{"口径":"按 N 加权","定义":"N \u003e 0，权重 N","商品数":"718","首次批次数":"13","点估计(元)":"16.8","商品层CI95下":"13.35","商品层CI95上":"19.9","分层批次CI95下":"12.8","分层批次CI95上":"19.9","分层区间宽度":"7.1","说明":"付款文案的显示值，周期未知"},{"口径":"按 P×N 加权","定义":"N \u003e 0，权重 P×N","商品数":"718","首次批次数":"13","点估计(元)":"37.38","商品层CI95下":"27.73","商品层CI95上":"57.9","分层批次CI95下":"23.8","分层批次CI95上":"86.63","分层区间宽度":"62.83","说明":"高价权重压力测试"},{"口径":"不带加号","定义":"N \u003e 0 且无 +","商品数":"399","首次批次数":"12","点估计(元)":"19.98","商品层CI95下":"16.9","商品层CI95上":"23.89","分层批次CI95下":"16.4","分层批次CI95上":"24.81","分层区间宽度":"8.41","说明":"子集改变"},{"口径":"带加号翻倍","定义":"仅有 + 的权重乘 2","商品数":"718","首次批次数":"13","点估计(元)":"16.7","商品层CI95下":"13.2","商品层CI95上":"19.9","分层批次CI95下":"12.6","分层批次CI95上":"19.9","分层区间宽度":"7.3","说明":"假设情景，无上下界含义"},{"口径":"仅带加号","定义":"仅保留带 + 的链接","商品数":"319","首次批次数":"13","点估计(元)":"16.67","商品层CI95下":"13.2","商品层CI95上":"19.9","分层批次CI95下":"12.6","分层批次CI95上":"19.9","分层区间宽度":"7.3","说明":"子集改变"}],"bands":[{"价格带":"0-10元","商品数":"198","商品数占比%":"22.17","有付款文案商品数":"152","付款文案覆盖率%":"76.77","正权重链接数":"152","N合计":"99936","N权重占比%":"30.76","P×N合计":"849868.58","P×N权重占比%":"9.72"},{"价格带":"10-20元","商品数":"250","商品数占比%":"28.0","有付款文案商品数":"219","付款文案覆盖率%":"87.6","正权重链接数":"218","N合计":"109987","N权重占比%":"33.86","P×N合计":"1789730.09","P×N权重占比%":"20.48"},{"价格带":"20-30元","商品数":"167","商品数占比%":"18.7","有付款文案商品数":"139","付款文案覆盖率%":"83.23","正权重链接数":"136","N合计":"49002","N权重占比%":"15.08","P×N合计":"1263107.34","P×N权重占比%":"14.45"},{"价格带":"30-50元","商品数":"163","商品数占比%":"18.25","有付款文案商品数":"126","付款文案覆盖率%":"77.3","正权重链接数":"121","N合计":"35435","N权重占比%":"10.91","P×N合计":"1467537.68","P×N权重占比%":"16.79"},{"价格带":"50-100元","商品数":"69","商品数占比%":"7.73","有付款文案商品数":"56","付款文案覆盖率%":"81.16","正权重链接数":"53","N合计":"19088","N权重占比%":"5.88","P×N合计":"1296255.56","P×N权重占比%":"14.83"},{"价格带":"100元以上","商品数":"46","商品数占比%":"5.15","有付款文案商品数":"39","付款文案覆盖率%":"84.78","正权重链接数":"38","N合计":"11396","N权重占比%":"3.51","P×N合计":"2074107.52","P×N权重占比%":"23.73"}],"waves":[{"平台":"淘宝","采样日":"12-14","标签":"12-14 16:33","批次文件":"mc_taobao_20261214_cron01.csv","首条时间":"2026-12-14 16:33:19","末条时间":"2026-12-14 16:35:14","观测行数":"579","唯一商品数":"364","品类内商品数":"237","链接价格中位":"18.975","品类内链接价格中位":"19.56","价格中位":"17.6","品类内价格中位":"17.8","广告位占比%":"38.9"},{"平台":"淘宝","采样日":"12-15","标签":"12-15 11:42","批次文件":"mc_taobao_20261215_cron01.csv","首条时间":"2026-12-15 11:42:35","末条时间":"2026-12-15 11:44:19","观测行数":"579","唯一商品数":"347","品类内商品数":"236","链接价格中位":"17.8","品类内链接价格中位":"18.705","价格中位":"15.8","品类内价格中位":"16.58","广告位占比%":"47.3"},{"平台":"淘宝","采样日":"12-15","标签":"12-15 12:23","批次文件":"mc_taobao_20261215_cron02.csv","首条时间":"2026-12-15 12:23:36","末条时间":"2026-12-15 12:25:33","观测行数":"576","唯一商品数":"342","品类内商品数":"222","链接价格中位":"17.555","品类内链接价格中位":"17.9","价格中位":"15.7","品类内价格中位":"16.58","广告位占比%":"50.3"},{"平台":"淘宝","采样日":"12-17","标签":"12-17 15:31","批次文件":"mc_taobao_20261217_cron01.csv","首条时间":"2026-12-17 15:31:27","末条时间":"2026-12-17 15:33:42","观测行数":"580","唯一商品数":"327","品类内商品数":"222","链接价格中位":"20.9","品类内链接价格中位":"22.225","价格中位":"20.8","品类内价格中位":"20.9","广告位占比%":"66.9"},{"平台":"淘宝","采样日":"12-18","标签":"12-18 16:08","批次文件":"mc_taobao_20261218_cron01.csv","首条时间":"2026-12-18 16:08:31","末条时间":"2026-12-18 16:10:12","观测行数":"580","唯一商品数":"307","品类内商品数":"202","链接价格中位":"17.39","品类内链接价格中位":"16.975","价格中位":"16.33","品类内价格中位":"16.33","广告位占比%":"65.9"},{"平台":"淘宝","采样日":"12-19","标签":"12-19 15:39","批次文件":"mc_taobao_20261219_cron01.csv","首条时间":"2026-12-19 15:39:01","末条时间":"2026-12-19 15:40:48","观测行数":"580","唯一商品数":"323","品类内商品数":"199","链接价格中位":"16.8","品类内链接价格中位":"17.74","价格中位":"16.74","品类内价格中位":"17.74","广告位占比%":"61.0"},{"平台":"淘宝","采样日":"12-23","标签":"12-23 11:22","批次文件":"mc_taobao_20261223_cron01.csv","首条时间":"2026-12-23 11:22:17","末条时间":"2026-12-23 11:24:18","观测行数":"577","唯一商品数":"352","品类内商品数":"230","链接价格中位":"18.285","品类内链接价格中位":"19.05","价格中位":"17.98","品类内价格中位":"18.9","广告位占比%":"64.8"},{"平台":"京东","采样日":"12-15","标签":"12-15 11:44","批次文件":"mc_jd_20261215_cron01.csv","首条时间":"2026-12-15 11:44:32","末条时间":"2026-12-15 11:47:07","观测行数":"360","唯一商品数":"120","品类内商品数":"86","链接价格中位":"35.9","品类内链接价格中位":"35.0","价格中位":"35.9","品类内价格中位":"35.0","广告位占比%":"18.6"},{"平台":"京东","采样日":"12-17","标签":"12-17 15:33","批次文件":"mc_jd_20261217_cron01.csv","首条时间":"2026-12-17 15:33:59","末条时间":"2026-12-17 15:36:34","观测行数":"360","唯一商品数":"122","品类内商品数":"90","链接价格中位":"31.945","品类内链接价格中位":"29.9135","价格中位":"30.41","品类内价格中位":"29.9","广告位占比%":"21.1"},{"平台":"京东","采样日":"12-18","标签":"12-18 16:10","批次文件":"mc_jd_20261218_cron01.csv","首条时间":"2026-12-18 16:10:38","末条时间":"2026-12-18 16:13:14","观测行数":"360","唯一商品数":"122","品类内商品数":"86","链接价格中位":"41.41","品类内链接价格中位":"35.9","价格中位":"35.9","品类内价格中位":"33.25","广告位占比%":"19.7"},{"平台":"京东","采样日":"12-19","标签":"12-19 15:41","批次文件":"mc_jd_20261219_cron01.csv","首条时间":"2026-12-19 15:41:08","末条时间":"2026-12-19 15:43:45","观测行数":"360","唯一商品数":"121","品类内商品数":"89","链接价格中位":"35.9","品类内链接价格中位":"29.9","价格中位":"35.9","品类内价格中位":"35.9","广告位占比%":"21.7"},{"平台":"京东","采样日":"12-22","标签":"12-22 10:03","批次文件":"mc_jd_20261222_cron01.csv","首条时间":"2026-12-22 10:03:13","末条时间":"2026-12-22 10:05:49","观测行数":"360","唯一商品数":"116","品类内商品数":"81","链接价格中位":"46.9","品类内链接价格中位":"45.9","价格中位":"40.0","品类内价格中位":"39.0","广告位占比%":"21.9"},{"平台":"京东","采样日":"12-23","标签":"12-23 11:24","批次文件":"mc_jd_20261223_cron01.csv","首条时间":"2026-12-23 11:24:42","末条时间":"2026-12-23 11:28:29","观测行数":"360","唯一商品数":"122","品类内商品数":"82","链接价格中位":"47.65","品类内链接价格中位":"46.4","价格中位":"43.9","品类内价格中位":"40.0","广告位占比%":"20.6"}],"pairs":[{"对照号":"TB-01","前侧":"12-14 16:33","后侧":"12-15 11:42","平台":"淘宝","同天":"否","词数":"12","复现率（前侧为基数）":"57.4","复现率（后侧为基数）":"60.2"},{"对照号":"TB-02","前侧":"12-14 16:33","后侧":"12-15 12:23","平台":"淘宝","同天":"否","词数":"12","复现率（前侧为基数）":"59.3","复现率（后侧为基数）":"63.2"},{"对照号":"TB-03","前侧":"12-14 16:33","后侧":"12-17 15:31","平台":"淘宝","同天":"否","词数":"12","复现率（前侧为基数）":"28.6","复现率（后侧为基数）":"31.8"},{"对照号":"TB-04","前侧":"12-14 16:33","后侧":"12-18 16:08","平台":"淘宝","同天":"否","词数":"12","复现率（前侧为基数）":"27.5","复现率（后侧为基数）":"32.6"},{"对照号":"TB-05","前侧":"12-14 16:33","后侧":"12-19 15:39","平台":"淘宝","同天":"否","词数":"12","复现率（前侧为基数）":"23.1","复现率（后侧为基数）":"26.0"},{"对照号":"TB-06","前侧":"12-14 16:33","后侧":"12-23 11:22","平台":"淘宝","同天":"否","词数":"12","复现率（前侧为基数）":"27.7","复现率（后侧为基数）":"28.7"},{"对照号":"TB-07","前侧":"12-15 11:42","后侧":"12-15 12:23","平台":"淘宝","同天":"是","词数":"12","复现率（前侧为基数）":"91.4","复现率（后侧为基数）":"92.7"},{"对照号":"TB-08","前侧":"12-15 11:42","后侧":"12-17 15:31","平台":"淘宝","同天":"否","词数":"12","复现率（前侧为基数）":"29.7","复现率（后侧为基数）":"31.5"},{"对照号":"TB-09","前侧":"12-15 11:42","后侧":"12-18 16:08","平台":"淘宝","同天":"否","词数":"12","复现率（前侧为基数）":"31.7","复现率（后侧为基数）":"35.8"},{"对照号":"TB-10","前侧":"12-15 11:42","后侧":"12-19 15:39","平台":"淘宝","同天":"否","词数":"12","复现率（前侧为基数）":"30.3","复现率（后侧为基数）":"32.5"},{"对照号":"TB-11","前侧":"12-15 11:42","后侧":"12-23 11:22","平台":"淘宝","同天":"否","词数":"12","复现率（前侧为基数）":"31.1","复现率（后侧为基数）":"30.7"},{"对照号":"TB-12","前侧":"12-15 12:23","后侧":"12-17 15:31","平台":"淘宝","同天":"否","词数":"12","复现率（前侧为基数）":"30.4","复现率（后侧为基数）":"31.8"},{"对照号":"TB-13","前侧":"12-15 12:23","后侧":"12-18 16:08","平台":"淘宝","同天":"否","词数":"12","复现率（前侧为基数）":"32.7","复现率（后侧为基数）":"36.5"},{"对照号":"TB-14","前侧":"12-15 12:23","后侧":"12-19 15:39","平台":"淘宝","同天":"否","词数":"12","复现率（前侧为基数）":"30.4","复现率（后侧为基数）":"32.2"},{"对照号":"TB-15","前侧":"12-15 12:23","后侧":"12-23 11:22","平台":"淘宝","同天":"否","词数":"12","复现率（前侧为基数）":"30.7","复现率（后侧为基数）":"29.8"},{"对照号":"TB-16","前侧":"12-17 15:31","后侧":"12-18 16:08","平台":"淘宝","同天":"否","词数":"12","复现率（前侧为基数）":"68.2","复现率（后侧为基数）":"72.6"},{"对照号":"TB-17","前侧":"12-17 15:31","后侧":"12-19 15:39","平台":"淘宝","同天":"否","词数":"12","复现率（前侧为基数）":"57.5","复现率（后侧为基数）":"58.2"},{"对照号":"TB-18","前侧":"12-17 15:31","后侧":"12-23 11:22","平台":"淘宝","同天":"否","词数":"12","复现率（前侧为基数）":"68.5","复现率（后侧为基数）":"63.6"},{"对照号":"TB-19","前侧":"12-18 16:08","后侧":"12-19 15:39","平台":"淘宝","同天":"否","词数":"12","复现率（前侧为基数）":"65.5","复现率（后侧为基数）":"62.2"},{"对照号":"TB-20","前侧":"12-18 16:08","后侧":"12-23 11:22","平台":"淘宝","同天":"否","词数":"12","复现率（前侧为基数）":"72.6","复现率（后侧为基数）":"63.4"},{"对照号":"TB-21","前侧":"12-19 15:39","后侧":"12-23 11:22","平台":"淘宝","同天":"否","词数":"12","复现率（前侧为基数）":"61.3","复现率（后侧为基数）":"56.2"},{"对照号":"JD-01","前侧":"12-15 11:44","后侧":"12-17 15:33","平台":"京东","同天":"否","词数":"6","复现率（前侧为基数）":"59.2","复现率（后侧为基数）":"58.2"},{"对照号":"JD-02","前侧":"12-15 11:44","后侧":"12-18 16:10","平台":"京东","同天":"否","词数":"6","复现率（前侧为基数）":"58.3","复现率（后侧为基数）":"57.4"},{"对照号":"JD-03","前侧":"12-15 11:44","后侧":"12-19 15:41","平台":"京东","同天":"否","词数":"6","复现率（前侧为基数）":"65.0","复现率（后侧为基数）":"64.5"},{"对照号":"JD-04","前侧":"12-15 11:44","后侧":"12-22 10:03","平台":"京东","同天":"否","词数":"6","复现率（前侧为基数）":"61.7","复现率（后侧为基数）":"63.8"},{"对照号":"JD-05","前侧":"12-15 11:44","后侧":"12-23 11:24","平台":"京东","同天":"否","词数":"6","复现率（前侧为基数）":"54.2","复现率（后侧为基数）":"53.3"},{"对照号":"JD-06","前侧":"12-17 15:33","后侧":"12-18 16:10","平台":"京东","同天":"否","词数":"6","复现率（前侧为基数）":"65.6","复现率（后侧为基数）":"65.6"},{"对照号":"JD-07","前侧":"12-17 15:33","后侧":"12-19 15:41","平台":"京东","同天":"否","词数":"6","复现率（前侧为基数）":"63.9","复现率（后侧为基数）":"64.5"},{"对照号":"JD-08","前侧":"12-17 15:33","后侧":"12-22 10:03","平台":"京东","同天":"否","词数":"6","复现率（前侧为基数）":"59.8","复现率（后侧为基数）":"62.9"},{"对照号":"JD-09","前侧":"12-17 15:33","后侧":"12-23 11:24","平台":"京东","同天":"否","词数":"6","复现率（前侧为基数）":"54.1","复现率（后侧为基数）":"54.1"},{"对照号":"JD-10","前侧":"12-18 16:10","后侧":"12-19 15:41","平台":"京东","同天":"否","词数":"6","复现率（前侧为基数）":"60.7","复现率（后侧为基数）":"61.2"},{"对照号":"JD-11","前侧":"12-18 16:10","后侧":"12-22 10:03","平台":"京东","同天":"否","词数":"6","复现率（前侧为基数）":"61.5","复现率（后侧为基数）":"64.7"},{"对照号":"JD-12","前侧":"12-18 16:10","后侧":"12-23 11:24","平台":"京东","同天":"否","词数":"6","复现率（前侧为基数）":"60.7","复现率（后侧为基数）":"60.7"},{"对照号":"JD-13","前侧":"12-19 15:41","后侧":"12-22 10:03","平台":"京东","同天":"否","词数":"6","复现率（前侧为基数）":"66.1","复现率（后侧为基数）":"69.0"},{"对照号":"JD-14","前侧":"12-19 15:41","后侧":"12-23 11:24","平台":"京东","同天":"否","词数":"6","复现率（前侧为基数）":"62.0","复现率（后侧为基数）":"61.5"},{"对照号":"JD-15","前侧":"12-22 10:03","后侧":"12-23 11:24","平台":"京东","同天":"否","词数":"6","复现率（前侧为基数）":"71.6","复现率（后侧为基数）":"68.0"}],"comparisons":[{"对照号":"TB-01","组别":"D","平台":"淘宝","前侧":"12-14 16:33","后侧":"12-15 11:42","范围":"完整结果页","前侧ID数":"364","后侧ID数":"347","共同ID数":"209","仅前侧ID数":"155","仅后侧ID数":"138","全前中位":"18.975","共同前中位":"17.61","共同后中位":"16.16","全后中位":"17.8","仅前侧中位":"20.73","仅后侧中位":"19.85","全前到共同前":"-1.365","共同前到共同后":"-1.45","共同后到全后":"1.64","总中位差":"-1.175","共同ID逐项差中位":"0.0","展示价变动ID数":"66","展示价上升ID数":"15","展示价下降ID数":"51","绝对变化超30%ID数":"25"},{"对照号":"TB-01","组别":"D","平台":"淘宝","前侧":"12-14 16:33","后侧":"12-15 11:42","范围":"标题含咖啡液","前侧ID数":"237","后侧ID数":"236","共同ID数":"145","仅前侧ID数":"92","仅后侧ID数":"91","全前中位":"19.56","共同前中位":"17.61","共同后中位":"16.36","全后中位":"18.705","仅前侧中位":"28.03","仅后侧中位":"24.73","全前到共同前":"-1.95","共同前到共同后":"-1.25","共同后到全后":"2.345","总中位差":"-0.855","共同ID逐项差中位":"0.0","展示价变动ID数":"43","展示价上升ID数":"12","展示价下降ID数":"31","绝对变化超30%ID数":"19"},{"对照号":"TB-02","组别":"H","平台":"淘宝","前侧":"12-14 16:33","后侧":"12-15 12:23","范围":"完整结果页","前侧ID数":"364","后侧ID数":"342","共同ID数":"216","仅前侧ID数":"148","仅后侧ID数":"126","全前中位":"18.975","共同前中位":"17.85","共同后中位":"16.47","全后中位":"17.555","仅前侧中位":"19.85","仅后侧中位":"19.03","全前到共同前":"-1.125","共同前到共同后":"-1.38","共同后到全后":"1.085","总中位差":"-1.42","共同ID逐项差中位":"0.0","展示价变动ID数":"63","展示价上升ID数":"17","展示价下降ID数":"46","绝对变化超30%ID数":"22"},{"对照号":"TB-02","组别":"H","平台":"淘宝","前侧":"12-14 16:33","后侧":"12-15 12:23","范围":"标题含咖啡液","前侧ID数":"237","后侧ID数":"222","共同ID数":"147","仅前侧ID数":"90","仅后侧ID数":"75","全前中位":"19.56","共同前中位":"17.9","共同后中位":"16.8","全后中位":"17.9","仅前侧中位":"21.45","仅后侧中位":"22.35","全前到共同前":"-1.66","共同前到共同后":"-1.1","共同后到全后":"1.1","总中位差":"-1.66","共同ID逐项差中位":"0.0","展示价变动ID数":"41","展示价上升ID数":"13","展示价下降ID数":"28","绝对变化超30%ID数":"16"},{"对照号":"TB-03","组别":"E","平台":"淘宝","前侧":"12-14 16:33","后侧":"12-17 15:31","范围":"完整结果页","前侧ID数":"364","后侧ID数":"327","共同ID数":"104","仅前侧ID数":"260","仅后侧ID数":"223","全前中位":"18.975","共同前中位":"17.8","共同后中位":"16.09","全后中位":"20.9","仅前侧中位":"19.23","仅后侧中位":"25.0","全前到共同前":"-1.175","共同前到共同后":"-1.71","共同后到全后":"4.81","总中位差":"1.925","共同ID逐项差中位":"0.0","展示价变动ID数":"46","展示价上升ID数":"10","展示价下降ID数":"36","绝对变化超30%ID数":"14"},{"对照号":"TB-03","组别":"E","平台":"淘宝","前侧":"12-14 16:33","后侧":"12-17 15:31","范围":"标题含咖啡液","前侧ID数":"237","后侧ID数":"222","共同ID数":"66","仅前侧ID数":"171","仅后侧ID数":"156","全前中位":"19.56","共同前中位":"22.225","共同后中位":"17.85","全后中位":"22.225","仅前侧中位":"19.31","仅后侧中位":"24.665","全前到共同前":"2.665","共同前到共同后":"-4.375","共同后到全后":"4.375","总中位差":"2.665","共同ID逐项差中位":"0.0","展示价变动ID数":"26","展示价上升ID数":"7","展示价下降ID数":"19","绝对变化超30%ID数":"9"},{"对照号":"TB-04","组别":"TB-04","平台":"淘宝","前侧":"12-14 16:33","后侧":"12-18 16:08","范围":"完整结果页","前侧ID数":"364","后侧ID数":"307","共同ID数":"100","仅前侧ID数":"264","仅后侧ID数":"207","全前中位":"18.975","共同前中位":"15.3","共同后中位":"13.7","全后中位":"17.39","仅前侧中位":"19.9","仅后侧中位":"19.7","全前到共同前":"-3.675","共同前到共同后":"-1.6","共同后到全后":"3.69","总中位差":"-1.585","共同ID逐项差中位":"0.0","展示价变动ID数":"45","展示价上升ID数":"10","展示价下降ID数":"35","绝对变化超30%ID数":"14"},{"对照号":"TB-04","组别":"TB-04","平台":"淘宝","前侧":"12-14 16:33","后侧":"12-18 16:08","范围":"标题含咖啡液","前侧ID数":"237","后侧ID数":"202","共同ID数":"61","仅前侧ID数":"176","仅后侧ID数":"141","全前中位":"19.56","共同前中位":"16.16","共同后中位":"15.52","全后中位":"16.975","仅前侧中位":"19.9","仅后侧中位":"19.32","全前到共同前":"-3.4","共同前到共同后":"-0.64","共同后到全后":"1.455","总中位差":"-2.585","共同ID逐项差中位":"0.0","展示价变动ID数":"25","展示价上升ID数":"7","展示价下降ID数":"18","绝对变化超30%ID数":"10"},{"对照号":"TB-05","组别":"TB-05","平台":"淘宝","前侧":"12-14 16:33","后侧":"12-19 15:39","范围":"完整结果页","前侧ID数":"364","后侧ID数":"323","共同ID数":"84","仅前侧ID数":"280","仅后侧ID数":"239","全前中位":"18.975","共同前中位":"14.395","共同后中位":"13.65","全后中位":"16.8","仅前侧中位":"19.9","仅后侧中位":"19.55","全前到共同前":"-4.58","共同前到共同后":"-0.745","共同后到全后":"3.15","总中位差":"-2.175","共同ID逐项差中位":"0.0","展示价变动ID数":"34","展示价上升ID数":"10","展示价下降ID数":"24","绝对变化超30%ID数":"12"},{"对照号":"TB-05","组别":"TB-05","平台":"淘宝","前侧":"12-14 16:33","后侧":"12-19 15:39","范围":"标题含咖啡液","前侧ID数":"237","后侧ID数":"199","共同ID数":"57","仅前侧ID数":"180","仅后侧ID数":"142","全前中位":"19.56","共同前中位":"16.58","共同后中位":"15.6","全后中位":"17.74","仅前侧中位":"19.9","仅后侧中位":"19.75","全前到共同前":"-2.98","共同前到共同后":"-0.98","共同后到全后":"2.14","总中位差":"-1.82","共同ID逐项差中位":"0.0","展示价变动ID数":"22","展示价上升ID数":"8","展示价下降ID数":"14","绝对变化超30%ID数":"9"},{"对照号":"TB-06","组别":"TB-06","平台":"淘宝","前侧":"12-14 16:33","后侧":"12-23 11:22","范围":"完整结果页","前侧ID数":"364","后侧ID数":"352","共同ID数":"101","仅前侧ID数":"263","仅后侧ID数":"251","全前中位":"18.975","共同前中位":"16.58","共同后中位":"14.12","全后中位":"18.285","仅前侧中位":"19.8","仅后侧中位":"20.0","全前到共同前":"-2.395","共同前到共同后":"-2.46","共同后到全后":"4.165","总中位差":"-0.69","共同ID逐项差中位":"0.0","展示价变动ID数":"50","展示价上升ID数":"10","展示价下降ID数":"40","绝对变化超30%ID数":"13"},{"对照号":"TB-06","组别":"TB-06","平台":"淘宝","前侧":"12-14 16:33","后侧":"12-23 11:22","范围":"标题含咖啡液","前侧ID数":"237","后侧ID数":"230","共同ID数":"64","仅前侧ID数":"173","仅后侧ID数":"166","全前中位":"19.56","共同前中位":"16.735","共同后中位":"16.285","全后中位":"19.05","仅前侧中位":"19.9","仅后侧中位":"20.4","全前到共同前":"-2.825","共同前到共同后":"-0.45","共同后到全后":"2.765","总中位差":"-0.51","共同ID逐项差中位":"0.0","展示价变动ID数":"29","展示价上升ID数":"8","展示价下降ID数":"21","绝对变化超30%ID数":"9"},{"对照号":"TB-07","组别":"A","平台":"淘宝","前侧":"12-15 11:42","后侧":"12-15 12:23","范围":"完整结果页","前侧ID数":"347","后侧ID数":"342","共同ID数":"317","仅前侧ID数":"30","仅后侧ID数":"25","全前中位":"17.8","共同前中位":"17.5","共同后中位":"17.5","全后中位":"17.555","仅前侧中位":"31.5","仅后侧中位":"20.9","全前到共同前":"-0.3","共同前到共同后":"0.0","共同后到全后":"0.055","总中位差":"-0.245","共同ID逐项差中位":"0.0","展示价变动ID数":"17","展示价上升ID数":"12","展示价下降ID数":"5","绝对变化超30%ID数":"13"},{"对照号":"TB-07","组别":"A","平台":"淘宝","前侧":"12-15 11:42","后侧":"12-15 12:23","范围":"标题含咖啡液","前侧ID数":"236","后侧ID数":"222","共同ID数":"212","仅前侧ID数":"24","仅后侧ID数":"10","全前中位":"18.705","共同前中位":"17.9","共同后中位":"17.9","全后中位":"17.9","仅前侧中位":"31.5","仅后侧中位":"30.265","全前到共同前":"-0.805","共同前到共同后":"0.0","共同后到全后":"0.0","总中位差":"-0.805","共同ID逐项差中位":"0.0","展示价变动ID数":"15","展示价上升ID数":"10","展示价下降ID数":"5","绝对变化超30%ID数":"13"},{"对照号":"TB-08","组别":"F","平台":"淘宝","前侧":"12-15 11:42","后侧":"12-17 15:31","范围":"完整结果页","前侧ID数":"347","后侧ID数":"327","共同ID数":"103","仅前侧ID数":"244","仅后侧ID数":"224","全前中位":"17.8","共同前中位":"15.52","共同后中位":"13.93","全后中位":"20.9","仅前侧中位":"18.705","仅后侧中位":"25.8","全前到共同前":"-2.28","共同前到共同后":"-1.59","共同后到全后":"6.97","总中位差":"3.1","共同ID逐项差中位":"0.0","展示价变动ID数":"30","展示价上升ID数":"11","展示价下降ID数":"19","绝对变化超30%ID数":"13"},{"对照号":"TB-08","组别":"F","平台":"淘宝","前侧":"12-15 11:42","后侧":"12-17 15:31","范围":"标题含咖啡液","前侧ID数":"236","后侧ID数":"222","共同ID数":"65","仅前侧ID数":"171","仅后侧ID数":"157","全前中位":"18.705","共同前中位":"17.8","共同后中位":"16.8","全后中位":"22.225","仅前侧中位":"19.32","仅后侧中位":"25.21","全前到共同前":"-0.905","共同前到共同后":"-1.0","共同后到全后":"5.425","总中位差":"3.52","共同ID逐项差中位":"0.0","展示价变动ID数":"17","展示价上升ID数":"7","展示价下降ID数":"10","绝对变化超30%ID数":"7"},{"对照号":"TB-09","组别":"TB-09","平台":"淘宝","前侧":"12-15 11:42","后侧":"12-18 16:08","范围":"完整结果页","前侧ID数":"347","后侧ID数":"307","共同ID数":"110","仅前侧ID数":"237","仅后侧ID数":"197","全前中位":"17.8","共同前中位":"15.11","共同后中位":"15.56","全后中位":"17.39","仅前侧中位":"19.13","仅后侧中位":"19.9","全前到共同前":"-2.69","共同前到共同后":"0.45","共同后到全后":"1.83","总中位差":"-0.41","共同ID逐项差中位":"0.0","展示价变动ID数":"29","展示价上升ID数":"13","展示价下降ID数":"16","绝对变化超30%ID数":"11"},{"对照号":"TB-09","组别":"TB-09","平台":"淘宝","前侧":"12-15 11:42","后侧":"12-18 16:08","范围":"标题含咖啡液","前侧ID数":"236","后侧ID数":"202","共同ID数":"64","仅前侧ID数":"172","仅后侧ID数":"138","全前中位":"18.705","共同前中位":"16.54","共同后中位":"16.54","全后中位":"16.975","仅前侧中位":"19.9","仅后侧中位":"17.805","全前到共同前":"-2.165","共同前到共同后":"0.0","共同后到全后":"0.435","总中位差":"-1.73","共同ID逐项差中位":"0.0","展示价变动ID数":"18","展示价上升ID数":"10","展示价下降ID数":"8","绝对变化超30%ID数":"8"},{"对照号":"TB-10","组别":"TB-10","平台":"淘宝","前侧":"12-15 11:42","后侧":"12-19 15:39","范围":"完整结果页","前侧ID数":"347","后侧ID数":"323","共同ID数":"105","仅前侧ID数":"242","仅后侧ID数":"218","全前中位":"17.8","共同前中位":"12.88","共同后中位":"13.1","全后中位":"16.8","仅前侧中位":"19.9","仅后侧中位":"20.345","全前到共同前":"-4.92","共同前到共同后":"0.22","共同后到全后":"3.7","总中位差":"-1.0","共同ID逐项差中位":"0.0","展示价变动ID数":"30","展示价上升ID数":"20","展示价下降ID数":"10","绝对变化超30%ID数":"12"},{"对照号":"TB-10","组别":"TB-10","平台":"淘宝","前侧":"12-15 11:42","后侧":"12-19 15:39","范围":"标题含咖啡液","前侧ID数":"236","后侧ID数":"199","共同ID数":"69","仅前侧ID数":"167","仅后侧ID数":"130","全前中位":"18.705","共同前中位":"14.81","共同后中位":"15.6","全后中位":"17.74","仅前侧中位":"20.9","仅后侧中位":"20.1","全前到共同前":"-3.895","共同前到共同后":"0.79","共同后到全后":"2.14","总中位差":"-0.965","共同ID逐项差中位":"0.0","展示价变动ID数":"19","展示价上升ID数":"12","展示价下降ID数":"7","绝对变化超30%ID数":"8"},{"对照号":"TB-11","组别":"TB-11","平台":"淘宝","前侧":"12-15 11:42","后侧":"12-23 11:22","范围":"完整结果页","前侧ID数":"347","后侧ID数":"352","共同ID数":"108","仅前侧ID数":"239","仅后侧ID数":"244","全前中位":"17.8","共同前中位":"14.52","共同后中位":"13.85","全后中位":"18.285","仅前侧中位":"19.13","仅后侧中位":"21.0","全前到共同前":"-3.28","共同前到共同后":"-0.67","共同后到全后":"4.435","总中位差":"0.485","共同ID逐项差中位":"0.0","展示价变动ID数":"32","展示价上升ID数":"9","展示价下降ID数":"23","绝对变化超30%ID数":"7"},{"对照号":"TB-11","组别":"TB-11","平台":"淘宝","前侧":"12-15 11:42","后侧":"12-23 11:22","范围":"标题含咖啡液","前侧ID数":"236","后侧ID数":"230","共同ID数":"63","仅前侧ID数":"173","仅后侧ID数":"167","全前中位":"18.705","共同前中位":"16.67","共同后中位":"17.15","全后中位":"19.05","仅前侧中位":"19.9","仅后侧中位":"20.8","全前到共同前":"-2.035","共同前到共同后":"0.48","共同后到全后":"1.9","总中位差":"0.345","共同ID逐项差中位":"0.0","展示价变动ID数":"17","展示价上升ID数":"8","展示价下降ID数":"9","绝对变化超30%ID数":"4"},{"对照号":"TB-12","组别":"G","平台":"淘宝","前侧":"12-15 12:23","后侧":"12-17 15:31","范围":"完整结果页","前侧ID数":"342","后侧ID数":"327","共同ID数":"104","仅前侧ID数":"238","仅后侧ID数":"223","全前中位":"17.555","共同前中位":"16.4","共同后中位":"14.235","全后中位":"20.9","仅前侧中位":"17.9","仅后侧中位":"25.8","全前到共同前":"-1.155","共同前到共同后":"-2.165","共同后到全后":"6.665","总中位差":"3.345","共同ID逐项差中位":"0.0","展示价变动ID数":"33","展示价上升ID数":"10","展示价下降ID数":"23","绝对变化超30%ID数":"14"},{"对照号":"TB-12","组别":"G","平台":"淘宝","前侧":"12-15 12:23","后侧":"12-17 15:31","范围":"标题含咖啡液","前侧ID数":"222","后侧ID数":"222","共同ID数":"64","仅前侧ID数":"158","仅后侧ID数":"158","全前中位":"17.9","共同前中位":"17.8","共同后中位":"16.855","全后中位":"22.225","仅前侧中位":"18.51","仅后侧中位":"25.055","全前到共同前":"-0.1","共同前到共同后":"-0.945","共同后到全后":"5.37","总中位差":"4.325","共同ID逐项差中位":"0.0","展示价变动ID数":"19","展示价上升ID数":"6","展示价下降ID数":"13","绝对变化超30%ID数":"8"},{"对照号":"TB-13","组别":"TB-13","平台":"淘宝","前侧":"12-15 12:23","后侧":"12-18 16:08","范围":"完整结果页","前侧ID数":"342","后侧ID数":"307","共同ID数":"112","仅前侧ID数":"230","仅后侧ID数":"195","全前中位":"17.555","共同前中位":"15.71","共同后中位":"15.56","全后中位":"17.39","仅前侧中位":"18.78","仅后侧中位":"19.9","全前到共同前":"-1.845","共同前到共同后":"-0.15","共同后到全后":"1.83","总中位差":"-0.165","共同ID逐项差中位":"0.0","展示价变动ID数":"30","展示价上升ID数":"10","展示价下降ID数":"20","绝对变化超30%ID数":"9"},{"对照号":"TB-13","组别":"TB-13","平台":"淘宝","前侧":"12-15 12:23","后侧":"12-18 16:08","范围":"标题含咖啡液","前侧ID数":"222","后侧ID数":"202","共同ID数":"66","仅前侧ID数":"156","仅后侧ID数":"136","全前中位":"17.9","共同前中位":"16.91","共同后中位":"16.625","全后中位":"16.975","仅前侧中位":"19.85","仅后侧中位":"17.71","全前到共同前":"-0.99","共同前到共同后":"-0.285","共同后到全后":"0.35","总中位差":"-0.925","共同ID逐项差中位":"0.0","展示价变动ID数":"17","展示价上升ID数":"7","展示价下降ID数":"10","绝对变化超30%ID数":"6"},{"对照号":"TB-14","组别":"TB-14","平台":"淘宝","前侧":"12-15 12:23","后侧":"12-19 15:39","范围":"完整结果页","前侧ID数":"342","后侧ID数":"323","共同ID数":"104","仅前侧ID数":"238","仅后侧ID数":"219","全前中位":"17.555","共同前中位":"13.2","共同后中位":"13.645","全后中位":"16.8","仅前侧中位":"19.155","仅后侧中位":"19.9","全前到共同前":"-4.355","共同前到共同后":"0.445","共同后到全后":"3.155","总中位差":"-0.755","共同ID逐项差中位":"0.0","展示价变动ID数":"29","展示价上升ID数":"17","展示价下降ID数":"12","绝对变化超30%ID数":"10"},{"对照号":"TB-14","组别":"TB-14","平台":"淘宝","前侧":"12-15 12:23","后侧":"12-19 15:39","范围":"标题含咖啡液","前侧ID数":"222","后侧ID数":"199","共同ID数":"69","仅前侧ID数":"153","仅后侧ID数":"130","全前中位":"17.9","共同前中位":"15.52","共同后中位":"16.5","全后中位":"17.74","仅前侧中位":"20.1","仅后侧中位":"19.85","全前到共同前":"-2.38","共同前到共同后":"0.98","共同后到全后":"1.24","总中位差":"-0.16","共同ID逐项差中位":"0.0","展示价变动ID数":"18","展示价上升ID数":"10","展示价下降ID数":"8","绝对变化超30%ID数":"6"},{"对照号":"TB-15","组别":"TB-15","平台":"淘宝","前侧":"12-15 12:23","后侧":"12-23 11:22","范围":"完整结果页","前侧ID数":"342","后侧ID数":"352","共同ID数":"105","仅前侧ID数":"237","仅后侧ID数":"247","全前中位":"17.555","共同前中位":"15.52","共同后中位":"14.9","全后中位":"18.285","仅前侧中位":"18.66","仅后侧中位":"20.95","全前到共同前":"-2.035","共同前到共同后":"-0.62","共同后到全后":"3.385","总中位差":"0.73","共同ID逐项差中位":"0.0","展示价变动ID数":"35","展示价上升ID数":"10","展示价下降ID数":"25","绝对变化超30%ID数":"10"},{"对照号":"TB-15","组别":"TB-15","平台":"淘宝","前侧":"12-15 12:23","后侧":"12-23 11:22","范围":"标题含咖啡液","前侧ID数":"222","后侧ID数":"230","共同ID数":"61","仅前侧ID数":"161","仅后侧ID数":"169","全前中位":"17.9","共同前中位":"17.15","共同后中位":"17.8","全后中位":"19.05","仅前侧中位":"19.8","仅后侧中位":"20.0","全前到共同前":"-0.75","共同前到共同后":"0.65","共同后到全后":"1.25","总中位差":"1.15","共同ID逐项差中位":"0.0","展示价变动ID数":"19","展示价上升ID数":"8","展示价下降ID数":"11","绝对变化超30%ID数":"7"},{"对照号":"TB-16","组别":"TB-16","平台":"淘宝","前侧":"12-17 15:31","后侧":"12-18 16:08","范围":"完整结果页","前侧ID数":"327","后侧ID数":"307","共同ID数":"223","仅前侧ID数":"104","仅后侧ID数":"84","全前中位":"20.9","共同前中位":"16.8","共同后中位":"17.5","全后中位":"17.39","仅前侧中位":"33.255","仅后侧中位":"16.38","全前到共同前":"-4.1","共同前到共同后":"0.7","共同后到全后":"-0.11","总中位差":"-3.51","共同ID逐项差中位":"0.0","展示价变动ID数":"52","展示价上升ID数":"31","展示价下降ID数":"21","绝对变化超30%ID数":"19"},{"对照号":"TB-16","组别":"TB-16","平台":"淘宝","前侧":"12-17 15:31","后侧":"12-18 16:08","范围":"标题含咖啡液","前侧ID数":"222","后侧ID数":"202","共同ID数":"152","仅前侧ID数":"70","仅后侧ID数":"50","全前中位":"22.225","共同前中位":"17.71","共同后中位":"17.8","全后中位":"16.975","仅前侧中位":"33.285","仅后侧中位":"14.9","全前到共同前":"-4.515","共同前到共同后":"0.09","共同后到全后":"-0.825","总中位差":"-5.25","共同ID逐项差中位":"0.0","展示价变动ID数":"32","展示价上升ID数":"20","展示价下降ID数":"12","绝对变化超30%ID数":"12"},{"对照号":"TB-17","组别":"TB-17","平台":"淘宝","前侧":"12-17 15:31","后侧":"12-19 15:39","范围":"完整结果页","前侧ID数":"327","后侧ID数":"323","共同ID数":"188","仅前侧ID数":"139","仅后侧ID数":"135","全前中位":"20.9","共同前中位":"17.8","共同后中位":"18.85","全后中位":"16.8","仅前侧中位":"29.9","仅后侧中位":"13.79","全前到共同前":"-3.1","共同前到共同后":"1.05","共同后到全后":"-2.05","总中位差":"-4.1","共同ID逐项差中位":"0.0","展示价变动ID数":"45","展示价上升ID数":"31","展示价下降ID数":"14","绝对变化超30%ID数":"20"},{"对照号":"TB-17","组别":"TB-17","平台":"淘宝","前侧":"12-17 15:31","后侧":"12-19 15:39","范围":"标题含咖啡液","前侧ID数":"222","后侧ID数":"199","共同ID数":"137","仅前侧ID数":"85","仅后侧ID数":"62","全前中位":"22.225","共同前中位":"18.8","共同后中位":"19.51","全后中位":"17.74","仅前侧中位":"30.5","仅后侧中位":"13.5","全前到共同前":"-3.425","共同前到共同后":"0.71","共同后到全后":"-1.77","总中位差":"-4.485","共同ID逐项差中位":"0.0","展示价变动ID数":"26","展示价上升ID数":"16","展示价下降ID数":"10","绝对变化超30%ID数":"11"},{"对照号":"TB-18","组别":"TB-18","平台":"淘宝","前侧":"12-17 15:31","后侧":"12-23 11:22","范围":"完整结果页","前侧ID数":"327","后侧ID数":"352","共同ID数":"224","仅前侧ID数":"103","仅后侧ID数":"128","全前中位":"20.9","共同前中位":"17.85","共同后中位":"19.355","全后中位":"18.285","仅前侧中位":"30.5","仅后侧中位":"16.75","全前到共同前":"-3.05","共同前到共同后":"1.505","共同后到全后":"-1.07","总中位差":"-2.615","共同ID逐项差中位":"0.0","展示价变动ID数":"73","展示价上升ID数":"34","展示价下降ID数":"39","绝对变化超30%ID数":"21"},{"对照号":"TB-18","组别":"TB-18","平台":"淘宝","前侧":"12-17 15:31","后侧":"12-23 11:22","范围":"标题含咖啡液","前侧ID数":"222","后侧ID数":"230","共同ID数":"148","仅前侧ID数":"74","仅后侧ID数":"82","全前中位":"22.225","共同前中位":"18.4","共同后中位":"20.35","全后中位":"19.05","仅前侧中位":"29.77","仅后侧中位":"14.85","全前到共同前":"-3.825","共同前到共同后":"1.95","共同后到全后":"-1.3","总中位差":"-3.175","共同ID逐项差中位":"0.0","展示价变动ID数":"50","展示价上升ID数":"24","展示价下降ID数":"26","绝对变化超30%ID数":"16"},{"对照号":"TB-19","组别":"TB-19","平台":"淘宝","前侧":"12-18 16:08","后侧":"12-19 15:39","范围":"完整结果页","前侧ID数":"307","后侧ID数":"323","共同ID数":"201","仅前侧ID数":"106","仅后侧ID数":"122","全前中位":"17.39","共同前中位":"16.5","共同后中位":"16.8","全后中位":"16.8","仅前侧中位":"18.9","仅后侧中位":"16.855","全前到共同前":"-0.89","共同前到共同后":"0.3","共同后到全后":"0.0","总中位差":"-0.59","共同ID逐项差中位":"0.0","展示价变动ID数":"46","展示价上升ID数":"30","展示价下降ID数":"16","绝对变化超30%ID数":"21"},{"对照号":"TB-19","组别":"TB-19","平台":"淘宝","前侧":"12-18 16:08","后侧":"12-19 15:39","范围":"标题含咖啡液","前侧ID数":"202","后侧ID数":"199","共同ID数":"139","仅前侧ID数":"63","仅后侧ID数":"60","全前中位":"16.975","共同前中位":"16.8","共同后中位":"17.71","全后中位":"17.74","仅前侧中位":"17.71","仅后侧中位":"20.0","全前到共同前":"-0.175","共同前到共同后":"0.91","共同后到全后":"0.03","总中位差":"0.765","共同ID逐项差中位":"0.0","展示价变动ID数":"27","展示价上升ID数":"15","展示价下降ID数":"12","绝对变化超30%ID数":"11"},{"对照号":"TB-20","组别":"TB-20","平台":"淘宝","前侧":"12-18 16:08","后侧":"12-23 11:22","范围":"完整结果页","前侧ID数":"307","后侧ID数":"352","共同ID数":"223","仅前侧ID数":"84","仅后侧ID数":"129","全前中位":"17.39","共同前中位":"16.8","共同后中位":"17.71","全后中位":"18.285","仅前侧中位":"17.745","仅后侧中位":"20.58","全前到共同前":"-0.59","共同前到共同后":"0.91","共同后到全后":"0.575","总中位差":"0.895","共同ID逐项差中位":"0.0","展示价变动ID数":"77","展示价上升ID数":"35","展示价下降ID数":"42","绝对变化超30%ID数":"23"},{"对照号":"TB-20","组别":"TB-20","平台":"淘宝","前侧":"12-18 16:08","后侧":"12-23 11:22","范围":"标题含咖啡液","前侧ID数":"202","后侧ID数":"230","共同ID数":"149","仅前侧ID数":"53","仅后侧ID数":"81","全前中位":"16.975","共同前中位":"16.8","共同后中位":"17.8","全后中位":"19.05","仅前侧中位":"17.71","仅后侧中位":"21.0","全前到共同前":"-0.175","共同前到共同后":"1.0","共同后到全后":"1.25","总中位差":"2.075","共同ID逐项差中位":"0.0","展示价变动ID数":"57","展示价上升ID数":"27","展示价下降ID数":"30","绝对变化超30%ID数":"19"},{"对照号":"TB-21","组别":"TB-21","平台":"淘宝","前侧":"12-19 15:39","后侧":"12-23 11:22","范围":"完整结果页","前侧ID数":"323","后侧ID数":"352","共同ID数":"198","仅前侧ID数":"125","仅后侧ID数":"154","全前中位":"16.8","共同前中位":"17.85","共同后中位":"17.8","全后中位":"18.285","仅前侧中位":"13.53","仅后侧中位":"19.07","全前到共同前":"1.05","共同前到共同后":"-0.05","共同后到全后":"0.485","总中位差":"1.485","共同ID逐项差中位":"0.0","展示价变动ID数":"71","展示价上升ID数":"22","展示价下降ID数":"49","绝对变化超30%ID数":"22"},{"对照号":"TB-21","组别":"TB-21","平台":"淘宝","前侧":"12-19 15:39","后侧":"12-23 11:22","范围":"标题含咖啡液","前侧ID数":"199","后侧ID数":"230","共同ID数":"132","仅前侧ID数":"67","仅后侧ID数":"98","全前中位":"17.74","共同前中位":"17.8","共同后中位":"17.9","全后中位":"19.05","仅前侧中位":"14.81","仅后侧中位":"20.255","全前到共同前":"0.06","共同前到共同后":"0.1","共同后到全后":"1.15","总中位差":"1.31","共同ID逐项差中位":"0.0","展示价变动ID数":"43","展示价上升ID数":"18","展示价下降ID数":"25","绝对变化超30%ID数":"15"},{"对照号":"JD-01","组别":"JD","平台":"京东","前侧":"12-15 11:44","后侧":"12-17 15:33","范围":"完整结果页","前侧ID数":"120","后侧ID数":"122","共同ID数":"71","仅前侧ID数":"49","仅后侧ID数":"51","全前中位":"35.9","共同前中位":"35.9","共同后中位":"35.9","全后中位":"31.945","仅前侧中位":"35.9","仅后侧中位":"29.9","全前到共同前":"0.0","共同前到共同后":"0.0","共同后到全后":"-3.955","总中位差":"-3.955","共同ID逐项差中位":"0.0","展示价变动ID数":"6","展示价上升ID数":"4","展示价下降ID数":"2","绝对变化超30%ID数":"1"},{"对照号":"JD-01","组别":"JD","平台":"京东","前侧":"12-15 11:44","后侧":"12-17 15:33","范围":"标题含咖啡液","前侧ID数":"86","后侧ID数":"90","共同ID数":"52","仅前侧ID数":"34","仅后侧ID数":"38","全前中位":"35.0","共同前中位":"35.45","共同后中位":"35.45","全后中位":"29.9135","仅前侧中位":"35.0","仅后侧中位":"29.9","全前到共同前":"0.45","共同前到共同后":"0.0","共同后到全后":"-5.5365","总中位差":"-5.0865","共同ID逐项差中位":"0.0","展示价变动ID数":"4","展示价上升ID数":"3","展示价下降ID数":"1","绝对变化超30%ID数":"1"},{"对照号":"JD-02","组别":"JD-02","平台":"京东","前侧":"12-15 11:44","后侧":"12-18 16:10","范围":"完整结果页","前侧ID数":"120","后侧ID数":"122","共同ID数":"70","仅前侧ID数":"50","仅后侧ID数":"52","全前中位":"35.9","共同前中位":"35.9","共同后中位":"35.9","全后中位":"41.41","仅前侧中位":"37.9","仅后侧中位":"54.4","全前到共同前":"0.0","共同前到共同后":"0.0","共同后到全后":"5.51","总中位差":"5.51","共同ID逐项差中位":"0.0","展示价变动ID数":"14","展示价上升ID数":"1","展示价下降ID数":"13","绝对变化超30%ID数":"1"},{"对照号":"JD-02","组别":"JD-02","平台":"京东","前侧":"12-15 11:44","后侧":"12-18 16:10","范围":"标题含咖啡液","前侧ID数":"86","后侧ID数":"86","共同ID数":"49","仅前侧ID数":"37","仅后侧ID数":"37","全前中位":"35.0","共同前中位":"31.89","共同后中位":"31.89","全后中位":"35.9","仅前侧中位":"35.9","仅后侧中位":"50.25","全前到共同前":"-3.11","共同前到共同后":"0.0","共同后到全后":"4.01","总中位差":"0.9","共同ID逐项差中位":"0.0","展示价变动ID数":"7","展示价上升ID数":"1","展示价下降ID数":"6","绝对变化超30%ID数":"1"},{"对照号":"JD-03","组别":"JD-03","平台":"京东","前侧":"12-15 11:44","后侧":"12-19 15:41","范围":"完整结果页","前侧ID数":"120","后侧ID数":"121","共同ID数":"78","仅前侧ID数":"42","仅后侧ID数":"43","全前中位":"35.9","共同前中位":"35.9","共同后中位":"35.9","全后中位":"35.9","仅前侧中位":"39.45","仅后侧中位":"45.0","全前到共同前":"0.0","共同前到共同后":"0.0","共同后到全后":"0.0","总中位差":"0.0","共同ID逐项差中位":"0.0","展示价变动ID数":"20","展示价上升ID数":"4","展示价下降ID数":"16","绝对变化超30%ID数":"1"},{"对照号":"JD-03","组别":"JD-03","平台":"京东","前侧":"12-15 11:44","后侧":"12-19 15:41","范围":"标题含咖啡液","前侧ID数":"86","后侧ID数":"89","共同ID数":"59","仅前侧ID数":"27","仅后侧ID数":"30","全前中位":"35.0","共同前中位":"29.9","共同后中位":"29.9","全后中位":"29.9","仅前侧中位":"35.9","仅后侧中位":"29.85","全前到共同前":"-5.1","共同前到共同后":"0.0","共同后到全后":"0.0","总中位差":"-5.1","共同ID逐项差中位":"0.0","展示价变动ID数":"13","展示价上升ID数":"4","展示价下降ID数":"9","绝对变化超30%ID数":"1"},{"对照号":"JD-04","组别":"JD-04","平台":"京东","前侧":"12-15 11:44","后侧":"12-22 10:03","范围":"完整结果页","前侧ID数":"120","后侧ID数":"116","共同ID数":"74","仅前侧ID数":"46","仅后侧ID数":"42","全前中位":"35.9","共同前中位":"39.95","共同后中位":"39.95","全后中位":"46.9","仅前侧中位":"34.4","仅后侧中位":"67.05","全前到共同前":"4.05","共同前到共同后":"0.0","共同后到全后":"6.95","总中位差":"11.0","共同ID逐项差中位":"0.0","展示价变动ID数":"25","展示价上升ID数":"3","展示价下降ID数":"22","绝对变化超30%ID数":"1"},{"对照号":"JD-04","组别":"JD-04","平台":"京东","前侧":"12-15 11:44","后侧":"12-22 10:03","范围":"标题含咖啡液","前侧ID数":"86","后侧ID数":"81","共同ID数":"51","仅前侧ID数":"35","仅后侧ID数":"30","全前中位":"35.0","共同前中位":"39.0","共同后中位":"39.0","全后中位":"45.9","仅前侧中位":"29.9","仅后侧中位":"61.72","全前到共同前":"4.0","共同前到共同后":"0.0","共同后到全后":"6.9","总中位差":"10.9","共同ID逐项差中位":"0.0","展示价变动ID数":"15","展示价上升ID数":"3","展示价下降ID数":"12","绝对变化超30%ID数":"1"},{"对照号":"JD-05","组别":"JD-05","平台":"京东","前侧":"12-15 11:44","后侧":"12-23 11:24","范围":"完整结果页","前侧ID数":"120","后侧ID数":"122","共同ID数":"65","仅前侧ID数":"55","仅后侧ID数":"57","全前中位":"35.9","共同前中位":"41.9","共同后中位":"40.0","全后中位":"47.65","仅前侧中位":"33.9","仅后侧中位":"55.9","全前到共同前":"6.0","共同前到共同后":"-1.9","共同后到全后":"7.65","总中位差":"11.75","共同ID逐项差中位":"0.0","展示价变动ID数":"21","展示价上升ID数":"3","展示价下降ID数":"18","绝对变化超30%ID数":"0"},{"对照号":"JD-05","组别":"JD-05","平台":"京东","前侧":"12-15 11:44","后侧":"12-23 11:24","范围":"标题含咖啡液","前侧ID数":"86","后侧ID数":"82","共同ID数":"45","仅前侧ID数":"41","仅后侧ID数":"37","全前中位":"35.0","共同前中位":"40.0","共同后中位":"40.0","全后中位":"46.4","仅前侧中位":"29.9","仅后侧中位":"54.9","全前到共同前":"5.0","共同前到共同后":"0.0","共同后到全后":"6.4","总中位差":"11.4","共同ID逐项差中位":"0.0","展示价变动ID数":"12","展示价上升ID数":"3","展示价下降ID数":"9","绝对变化超30%ID数":"0"},{"对照号":"JD-06","组别":"JD-06","平台":"京东","前侧":"12-17 15:33","后侧":"12-18 16:10","范围":"完整结果页","前侧ID数":"122","后侧ID数":"122","共同ID数":"80","仅前侧ID数":"42","仅后侧ID数":"42","全前中位":"31.945","共同前中位":"31.945","共同后中位":"31.945","全后中位":"41.41","仅前侧中位":"31.9135","仅后侧中位":"58.35","全前到共同前":"0.0","共同前到共同后":"0.0","共同后到全后":"9.465","总中位差":"9.465","共同ID逐项差中位":"0.0","展示价变动ID数":"17","展示价上升ID数":"2","展示价下降ID数":"15","绝对变化超30%ID数":"0"},{"对照号":"JD-06","组别":"JD-06","平台":"京东","前侧":"12-17 15:33","后侧":"12-18 16:10","范围":"标题含咖啡液","前侧ID数":"90","后侧ID数":"86","共同ID数":"60","仅前侧ID数":"30","仅后侧ID数":"26","全前中位":"29.9135","共同前中位":"29.96","共同后中位":"29.96","全后中位":"35.9","仅前侧中位":"29.9135","仅后侧中位":"68.15","全前到共同前":"0.0465","共同前到共同后":"0.0","共同后到全后":"5.94","总中位差":"5.9865","共同ID逐项差中位":"0.0","展示价变动ID数":"9","展示价上升ID数":"0","展示价下降ID数":"9","绝对变化超30%ID数":"0"},{"对照号":"JD-07","组别":"JD-07","平台":"京东","前侧":"12-17 15:33","后侧":"12-19 15:41","范围":"完整结果页","前侧ID数":"122","后侧ID数":"121","共同ID数":"78","仅前侧ID数":"44","仅后侧ID数":"43","全前中位":"31.945","共同前中位":"33.9","共同后中位":"33.9","全后中位":"35.9","仅前侧中位":"30.41","仅后侧中位":"45.0","全前到共同前":"1.955","共同前到共同后":"0.0","共同后到全后":"2.0","总中位差":"3.955","共同ID逐项差中位":"0.0","展示价变动ID数":"18","展示价上升ID数":"2","展示价下降ID数":"16","绝对变化超30%ID数":"0"},{"对照号":"JD-07","组别":"JD-07","平台":"京东","前侧":"12-17 15:33","后侧":"12-19 15:41","范围":"标题含咖啡液","前侧ID数":"90","后侧ID数":"89","共同ID数":"55","仅前侧ID数":"35","仅后侧ID数":"34","全前中位":"29.9135","共同前中位":"27.9","共同后中位":"27.9","全后中位":"29.9","仅前侧中位":"30.8","仅后侧中位":"40.45","全前到共同前":"-2.0135","共同前到共同后":"0.0","共同后到全后":"2.0","总中位差":"-0.0135","共同ID逐项差中位":"0.0","展示价变动ID数":"9","展示价上升ID数":"0","展示价下降ID数":"9","绝对变化超30%ID数":"0"},{"对照号":"JD-08","组别":"JD-08","平台":"京东","前侧":"12-17 15:33","后侧":"12-22 10:03","范围":"完整结果页","前侧ID数":"122","后侧ID数":"116","共同ID数":"73","仅前侧ID数":"49","仅后侧ID数":"43","全前中位":"31.945","共同前中位":"39.0","共同后中位":"37.05","全后中位":"46.9","仅前侧中位":"29.9","仅后侧中位":"69.2","全前到共同前":"7.055","共同前到共同后":"-1.95","共同后到全后":"9.85","总中位差":"14.955","共同ID逐项差中位":"0.0","展示价变动ID数":"22","展示价上升ID数":"2","展示价下降ID数":"20","绝对变化超30%ID数":"1"},{"对照号":"JD-08","组别":"JD-08","平台":"京东","前侧":"12-17 15:33","后侧":"12-22 10:03","范围":"标题含咖啡液","前侧ID数":"90","后侧ID数":"81","共同ID数":"53","仅前侧ID数":"37","仅后侧ID数":"28","全前中位":"29.9135","共同前中位":"35.9","共同后中位":"32.9","全后中位":"45.9","仅前侧中位":"29.9","仅后侧中位":"69.9","全前到共同前":"5.9865","共同前到共同后":"-3.0","共同后到全后":"13.0","总中位差":"15.9865","共同ID逐项差中位":"0.0","展示价变动ID数":"12","展示价上升ID数":"1","展示价下降ID数":"11","绝对变化超30%ID数":"1"},{"对照号":"JD-09","组别":"JD-09","平台":"京东","前侧":"12-17 15:33","后侧":"12-23 11:24","范围":"完整结果页","前侧ID数":"122","后侧ID数":"122","共同ID数":"66","仅前侧ID数":"56","仅后侧ID数":"56","全前中位":"31.945","共同前中位":"35.9","共同后中位":"35.9","全后中位":"47.65","仅前侧中位":"29.9","仅后侧中位":"59.35","全前到共同前":"3.955","共同前到共同后":"0.0","共同后到全后":"11.75","总中位差":"15.705","共同ID逐项差中位":"0.0","展示价变动ID数":"22","展示价上升ID数":"3","展示价下降ID数":"19","绝对变化超30%ID数":"0"},{"对照号":"JD-09","组别":"JD-09","平台":"京东","前侧":"12-17 15:33","后侧":"12-23 11:24","范围":"标题含咖啡液","前侧ID数":"90","后侧ID数":"82","共同ID数":"44","仅前侧ID数":"46","仅后侧ID数":"38","全前中位":"29.9135","共同前中位":"30.895","共同后中位":"30.895","全后中位":"46.4","仅前侧中位":"29.9135","仅后侧中位":"57.4","全前到共同前":"0.9815","共同前到共同后":"0.0","共同后到全后":"15.505","总中位差":"16.4865","共同ID逐项差中位":"0.0","展示价变动ID数":"11","展示价上升ID数":"2","展示价下降ID数":"9","绝对变化超30%ID数":"0"},{"对照号":"JD-10","组别":"JD-10","平台":"京东","前侧":"12-18 16:10","后侧":"12-19 15:41","范围":"完整结果页","前侧ID数":"122","后侧ID数":"121","共同ID数":"74","仅前侧ID数":"48","仅后侧ID数":"47","全前中位":"41.41","共同前中位":"32.45","共同后中位":"32.45","全后中位":"35.9","仅前侧中位":"52.9","仅后侧中位":"45.0","全前到共同前":"-8.96","共同前到共同后":"0.0","共同后到全后":"3.45","总中位差":"-5.51","共同ID逐项差中位":"0.0","展示价变动ID数":"8","展示价上升ID数":"1","展示价下降ID数":"7","绝对变化超30%ID数":"0"},{"对照号":"JD-10","组别":"JD-10","平台":"京东","前侧":"12-18 16:10","后侧":"12-19 15:41","范围":"标题含咖啡液","前侧ID数":"86","后侧ID数":"89","共同ID数":"52","仅前侧ID数":"34","仅后侧ID数":"37","全前中位":"35.9","共同前中位":"26.085","共同后中位":"26.085","全后中位":"29.9","仅前侧中位":"70.155","仅后侧中位":"49.9","全前到共同前":"-9.815","共同前到共同后":"0.0","共同后到全后":"3.815","总中位差":"-6.0","共同ID逐项差中位":"0.0","展示价变动ID数":"5","展示价上升ID数":"0","展示价下降ID数":"5","绝对变化超30%ID数":"0"},{"对照号":"JD-11","组别":"JD-11","平台":"京东","前侧":"12-18 16:10","后侧":"12-22 10:03","范围":"完整结果页","前侧ID数":"122","后侧ID数":"116","共同ID数":"75","仅前侧ID数":"47","仅后侧ID数":"41","全前中位":"41.41","共同前中位":"39.0","共同后中位":"39.0","全后中位":"46.9","仅前侧中位":"43.6","仅后侧中位":"52.28","全前到共同前":"-2.41","共同前到共同后":"0.0","共同后到全后":"7.9","总中位差":"5.49","共同ID逐项差中位":"0.0","展示价变动ID数":"16","展示价上升ID数":"4","展示价下降ID数":"12","绝对变化超30%ID数":"1"},{"对照号":"JD-11","组别":"JD-11","平台":"京东","前侧":"12-18 16:10","后侧":"12-22 10:03","范围":"标题含咖啡液","前侧ID数":"86","后侧ID数":"81","共同ID数":"50","仅前侧ID数":"36","仅后侧ID数":"31","全前中位":"35.9","共同前中位":"35.9","共同后中位":"34.4","全后中位":"45.9","仅前侧中位":"35.9","仅后侧中位":"56.9","全前到共同前":"0.0","共同前到共同后":"-1.5","共同后到全后":"11.5","总中位差":"10.0","共同ID逐项差中位":"0.0","展示价变动ID数":"10","展示价上升ID数":"2","展示价下降ID数":"8","绝对变化超30%ID数":"1"},{"对照号":"JD-12","组别":"JD-12","平台":"京东","前侧":"12-18 16:10","后侧":"12-23 11:24","范围":"完整结果页","前侧ID数":"122","后侧ID数":"122","共同ID数":"74","仅前侧ID数":"48","仅后侧ID数":"48","全前中位":"41.41","共同前中位":"41.41","共同后中位":"36.475","全后中位":"47.65","仅前侧中位":"41.75","仅后侧中位":"56.9","全前到共同前":"0.0","共同前到共同后":"-4.935","共同后到全后":"11.175","总中位差":"6.24","共同ID逐项差中位":"0.0","展示价变动ID数":"22","展示价上升ID数":"6","展示价下降ID数":"16","绝对变化超30%ID数":"2"},{"对照号":"JD-12","组别":"JD-12","平台":"京东","前侧":"12-18 16:10","后侧":"12-23 11:24","范围":"标题含咖啡液","前侧ID数":"86","后侧ID数":"82","共同ID数":"46","仅前侧ID数":"40","仅后侧ID数":"36","全前中位":"35.9","共同前中位":"33.895","共同后中位":"32.395","全后中位":"46.4","仅前侧中位":"37.45","仅后侧中位":"56.9","全前到共同前":"-2.005","共同前到共同后":"-1.5","共同后到全后":"14.005","总中位差":"10.5","共同ID逐项差中位":"0.0","展示价变动ID数":"12","展示价上升ID数":"4","展示价下降ID数":"8","绝对变化超30%ID数":"0"},{"对照号":"JD-13","组别":"JD-13","平台":"京东","前侧":"12-19 15:41","后侧":"12-22 10:03","范围":"完整结果页","前侧ID数":"121","后侧ID数":"116","共同ID数":"80","仅前侧ID数":"41","仅后侧ID数":"36","全前中位":"35.9","共同前中位":"39.8","共同后中位":"40.275","全后中位":"46.9","仅前侧中位":"32.9","仅后侧中位":"62.05","全前到共同前":"3.9","共同前到共同后":"0.475","共同后到全后":"6.625","总中位差":"11.0","共同ID逐项差中位":"0.0","展示价变动ID数":"16","展示价上升ID数":"4","展示价下降ID数":"12","绝对变化超30%ID数":"1"},{"对照号":"JD-13","组别":"JD-13","平台":"京东","前侧":"12-19 15:41","后侧":"12-22 10:03","范围":"标题含咖啡液","前侧ID数":"89","后侧ID数":"81","共同ID数":"52","仅前侧ID数":"37","仅后侧ID数":"29","全前中位":"29.9","共同前中位":"33.895","共同后中位":"32.395","全后中位":"45.9","仅前侧中位":"29.8","仅后侧中位":"73.92","全前到共同前":"3.995","共同前到共同后":"-1.5","共同后到全后":"13.505","总中位差":"16.0","共同ID逐项差中位":"0.0","展示价变动ID数":"9","展示价上升ID数":"2","展示价下降ID数":"7","绝对变化超30%ID数":"1"},{"对照号":"JD-14","组别":"JD-14","平台":"京东","前侧":"12-19 15:41","后侧":"12-23 11:24","范围":"完整结果页","前侧ID数":"121","后侧ID数":"122","共同ID数":"75","仅前侧ID数":"46","仅后侧ID数":"47","全前中位":"35.9","共同前中位":"37.05","共同后中位":"37.05","全后中位":"47.65","仅前侧中位":"32.33","仅后侧中位":"56.9","全前到共同前":"1.15","共同前到共同后":"0.0","共同后到全后":"10.6","总中位差":"11.75","共同ID逐项差中位":"0.0","展示价变动ID数":"16","展示价上升ID数":"5","展示价下降ID数":"11","绝对变化超30%ID数":"0"},{"对照号":"JD-14","组别":"JD-14","平台":"京东","前侧":"12-19 15:41","后侧":"12-23 11:24","范围":"标题含咖啡液","前侧ID数":"89","后侧ID数":"82","共同ID数":"48","仅前侧ID数":"41","仅后侧ID数":"34","全前中位":"29.9","共同前中位":"30.895","共同后中位":"30.845","全后中位":"46.4","仅前侧中位":"29.9","仅后侧中位":"57.4","全前到共同前":"0.995","共同前到共同后":"-0.05","共同后到全后":"15.555","总中位差":"16.5","共同ID逐项差中位":"0.0","展示价变动ID数":"9","展示价上升ID数":"3","展示价下降ID数":"6","绝对变化超30%ID数":"0"},{"对照号":"JD-15","组别":"JD-15","平台":"京东","前侧":"12-22 10:03","后侧":"12-23 11:24","范围":"完整结果页","前侧ID数":"116","后侧ID数":"122","共同ID数":"83","仅前侧ID数":"33","仅后侧ID数":"39","全前中位":"46.9","共同前中位":"43.9","共同后中位":"43.9","全后中位":"47.65","仅前侧中位":"56.9","仅后侧中位":"55.9","全前到共同前":"-3.0","共同前到共同后":"0.0","共同后到全后":"3.75","总中位差":"0.75","共同ID逐项差中位":"0.0","展示价变动ID数":"8","展示价上升ID数":"3","展示价下降ID数":"5","绝对变化超30%ID数":"0"},{"对照号":"JD-15","组别":"JD-15","平台":"京东","前侧":"12-22 10:03","后侧":"12-23 11:24","范围":"标题含咖啡液","前侧ID数":"81","后侧ID数":"82","共同ID数":"55","仅前侧ID数":"26","仅后侧ID数":"27","全前中位":"45.9","共同前中位":"35.9","共同后中位":"35.9","全后中位":"46.4","仅前侧中位":"63.05","仅后侧中位":"56.9","全前到共同前":"-10.0","共同前到共同后":"0.0","共同后到全后":"10.5","总中位差":"0.5","共同ID逐项差中位":"0.0","展示价变动ID数":"6","展示价上升ID数":"2","展示价下降ID数":"4","绝对变化超30%ID数":"0"}],"diagnostics":[{"对照号":"TB-01","组别":"D","平台":"淘宝","前侧":"12-14 16:33","后侧":"12-15 11:42","前侧展示行数":"579","后侧展示行数":"579","前侧广告行%":"38.86","后侧广告行%":"47.32","后侧行等权下中位":"15.8","按前侧广告占比重加权下中位":"16.58","重加权差额":"0.78","逐词绝对漂移中位%":"12.46","词内ID去重后绝对漂移中位%":"12.46","仅第一页绝对漂移中位%":"12.46","仅第一页前侧ID数":"364","仅第一页后侧ID数":"347","仅第一页共同ID数":"209","标称规格一致ID数":"51","标称规格一致且展示价变化ID数":"17","其中件数明确ID数":"22","其中件数明确且展示价变化ID数":"4"},{"对照号":"TB-02","组别":"H","平台":"淘宝","前侧":"12-14 16:33","后侧":"12-15 12:23","前侧展示行数":"579","后侧展示行数":"576","前侧广告行%":"38.86","后侧广告行%":"50.35","后侧行等权下中位":"15.6","按前侧广告占比重加权下中位":"16.5","重加权差额":"0.9","逐词绝对漂移中位%":"8.14","词内ID去重后绝对漂移中位%":"8.14","仅第一页绝对漂移中位%":"8.14","仅第一页前侧ID数":"364","仅第一页后侧ID数":"342","仅第一页共同ID数":"216","标称规格一致ID数":"57","标称规格一致且展示价变化ID数":"15","其中件数明确ID数":"24","其中件数明确且展示价变化ID数":"4"},{"对照号":"TB-03","组别":"E","平台":"淘宝","前侧":"12-14 16:33","后侧":"12-17 15:31","前侧展示行数":"579","后侧展示行数":"580","前侧广告行%":"38.86","后侧广告行%":"66.9","后侧行等权下中位":"20.8","按前侧广告占比重加权下中位":"17.8","重加权差额":"-3.0","逐词绝对漂移中位%":"35.25","词内ID去重后绝对漂移中位%":"35.25","仅第一页绝对漂移中位%":"35.25","仅第一页前侧ID数":"364","仅第一页后侧ID数":"327","仅第一页共同ID数":"104","标称规格一致ID数":"27","标称规格一致且展示价变化ID数":"14","其中件数明确ID数":"6","其中件数明确且展示价变化ID数":"3"},{"对照号":"TB-04","组别":"TB-04","平台":"淘宝","前侧":"12-14 16:33","后侧":"12-18 16:08","前侧展示行数":"579","后侧展示行数":"580","前侧广告行%":"38.86","后侧广告行%":"65.86","后侧行等权下中位":"16.16","按前侧广告占比重加权下中位":"13.9","重加权差额":"-2.26","逐词绝对漂移中位%":"17.05","词内ID去重后绝对漂移中位%":"17.05","仅第一页绝对漂移中位%":"17.05","仅第一页前侧ID数":"364","仅第一页后侧ID数":"307","仅第一页共同ID数":"100","标称规格一致ID数":"22","标称规格一致且展示价变化ID数":"12","其中件数明确ID数":"7","其中件数明确且展示价变化ID数":"3"},{"对照号":"TB-05","组别":"TB-05","平台":"淘宝","前侧":"12-14 16:33","后侧":"12-19 15:39","前侧展示行数":"579","后侧展示行数":"580","前侧广告行%":"38.86","后侧广告行%":"61.03","后侧行等权下中位":"16.68","按前侧广告占比重加权下中位":"15.52","重加权差额":"-1.16","逐词绝对漂移中位%":"21.9","词内ID去重后绝对漂移中位%":"21.9","仅第一页绝对漂移中位%":"21.9","仅第一页前侧ID数":"364","仅第一页后侧ID数":"323","仅第一页共同ID数":"84","标称规格一致ID数":"17","标称规格一致且展示价变化ID数":"8","其中件数明确ID数":"4","其中件数明确且展示价变化ID数":"2"},{"对照号":"TB-06","组别":"TB-06","平台":"淘宝","前侧":"12-14 16:33","后侧":"12-23 11:22","前侧展示行数":"579","后侧展示行数":"577","前侧广告行%":"38.86","后侧广告行%":"64.82","后侧行等权下中位":"17.98","按前侧广告占比重加权下中位":"16.7","重加权差额":"-1.28","逐词绝对漂移中位%":"30.5","词内ID去重后绝对漂移中位%":"30.5","仅第一页绝对漂移中位%":"30.5","仅第一页前侧ID数":"364","仅第一页后侧ID数":"352","仅第一页共同ID数":"101","标称规格一致ID数":"28","标称规格一致且展示价变化ID数":"13","其中件数明确ID数":"8","其中件数明确且展示价变化ID数":"3"},{"对照号":"TB-07","组别":"A","平台":"淘宝","前侧":"12-15 11:42","后侧":"12-15 12:23","前侧展示行数":"579","后侧展示行数":"576","前侧广告行%":"47.32","后侧广告行%":"50.35","后侧行等权下中位":"15.6","按前侧广告占比重加权下中位":"15.9","重加权差额":"0.3","逐词绝对漂移中位%":"4.01","词内ID去重后绝对漂移中位%":"4.01","仅第一页绝对漂移中位%":"4.01","仅第一页前侧ID数":"347","仅第一页后侧ID数":"342","仅第一页共同ID数":"317","标称规格一致ID数":"77","标称规格一致且展示价变化ID数":"7","其中件数明确ID数":"33","其中件数明确且展示价变化ID数":"1"},{"对照号":"TB-08","组别":"F","平台":"淘宝","前侧":"12-15 11:42","后侧":"12-17 15:31","前侧展示行数":"579","后侧展示行数":"580","前侧广告行%":"47.32","后侧广告行%":"66.9","后侧行等权下中位":"20.8","按前侧广告占比重加权下中位":"18.9","重加权差额":"-1.9","逐词绝对漂移中位%":"55.37","词内ID去重后绝对漂移中位%":"55.37","仅第一页绝对漂移中位%":"55.37","仅第一页前侧ID数":"347","仅第一页后侧ID数":"327","仅第一页共同ID数":"103","标称规格一致ID数":"28","标称规格一致且展示价变化ID数":"9","其中件数明确ID数":"7","其中件数明确且展示价变化ID数":"2"},{"对照号":"TB-09","组别":"TB-09","平台":"淘宝","前侧":"12-15 11:42","后侧":"12-18 16:08","前侧展示行数":"579","后侧展示行数":"580","前侧广告行%":"47.32","后侧广告行%":"65.86","后侧行等权下中位":"16.16","按前侧广告占比重加权下中位":"14.24","重加权差额":"-1.92","逐词绝对漂移中位%":"14.95","词内ID去重后绝对漂移中位%":"14.95","仅第一页绝对漂移中位%":"14.95","仅第一页前侧ID数":"347","仅第一页后侧ID数":"307","仅第一页共同ID数":"110","标称规格一致ID数":"30","标称规格一致且展示价变化ID数":"10","其中件数明确ID数":"8","其中件数明确且展示价变化ID数":"2"},{"对照号":"TB-10","组别":"TB-10","平台":"淘宝","前侧":"12-15 11:42","后侧":"12-19 15:39","前侧展示行数":"579","后侧展示行数":"580","前侧广告行%":"47.32","后侧广告行%":"61.03","后侧行等权下中位":"16.68","按前侧广告占比重加权下中位":"15.6","重加权差额":"-1.08","逐词绝对漂移中位%":"10.62","词内ID去重后绝对漂移中位%":"10.62","仅第一页绝对漂移中位%":"10.62","仅第一页前侧ID数":"347","仅第一页后侧ID数":"323","仅第一页共同ID数":"105","标称规格一致ID数":"22","标称规格一致且展示价变化ID数":"5","其中件数明确ID数":"5","其中件数明确且展示价变化ID数":"0"},{"对照号":"TB-11","组别":"TB-11","平台":"淘宝","前侧":"12-15 11:42","后侧":"12-23 11:22","前侧展示行数":"579","后侧展示行数":"577","前侧广告行%":"47.32","后侧广告行%":"64.82","后侧行等权下中位":"17.98","按前侧广告占比重加权下中位":"17.38","重加权差额":"-0.6","逐词绝对漂移中位%":"33.92","词内ID去重后绝对漂移中位%":"33.92","仅第一页绝对漂移中位%":"33.92","仅第一页前侧ID数":"347","仅第一页后侧ID数":"352","仅第一页共同ID数":"108","标称规格一致ID数":"32","标称规格一致且展示价变化ID数":"10","其中件数明确ID数":"10","其中件数明确且展示价变化ID数":"1"},{"对照号":"TB-12","组别":"G","平台":"淘宝","前侧":"12-15 12:23","后侧":"12-17 15:31","前侧展示行数":"576","后侧展示行数":"580","前侧广告行%":"50.35","后侧广告行%":"66.9","后侧行等权下中位":"20.8","按前侧广告占比重加权下中位":"19.51","重加权差额":"-1.29","逐词绝对漂移中位%":"53.82","词内ID去重后绝对漂移中位%":"53.82","仅第一页绝对漂移中位%":"53.82","仅第一页前侧ID数":"342","仅第一页后侧ID数":"327","仅第一页共同ID数":"104","标称规格一致ID数":"29","标称规格一致且展示价变化ID数":"12","其中件数明确ID数":"7","其中件数明确且展示价变化ID数":"2"},{"对照号":"TB-13","组别":"TB-13","平台":"淘宝","前侧":"12-15 12:23","后侧":"12-18 16:08","前侧展示行数":"576","后侧展示行数":"580","前侧广告行%":"50.35","后侧广告行%":"65.86","后侧行等权下中位":"16.16","按前侧广告占比重加权下中位":"14.8","重加权差额":"-1.36","逐词绝对漂移中位%":"15.7","词内ID去重后绝对漂移中位%":"15.7","仅第一页绝对漂移中位%":"15.7","仅第一页前侧ID数":"342","仅第一页后侧ID数":"307","仅第一页共同ID数":"112","标称规格一致ID数":"32","标称规格一致且展示价变化ID数":"10","其中件数明确ID数":"9","其中件数明确且展示价变化ID数":"2"},{"对照号":"TB-14","组别":"TB-14","平台":"淘宝","前侧":"12-15 12:23","后侧":"12-19 15:39","前侧展示行数":"576","后侧展示行数":"580","前侧广告行%":"50.35","后侧广告行%":"61.03","后侧行等权下中位":"16.68","按前侧广告占比重加权下中位":"16.44","重加权差额":"-0.24","逐词绝对漂移中位%":"18.34","词内ID去重后绝对漂移中位%":"18.34","仅第一页绝对漂移中位%":"18.34","仅第一页前侧ID数":"342","仅第一页后侧ID数":"323","仅第一页共同ID数":"104","标称规格一致ID数":"25","标称规格一致且展示价变化ID数":"7","其中件数明确ID数":"6","其中件数明确且展示价变化ID数":"1"},{"对照号":"TB-15","组别":"TB-15","平台":"淘宝","前侧":"12-15 12:23","后侧":"12-23 11:22","前侧展示行数":"576","后侧展示行数":"577","前侧广告行%":"50.35","后侧广告行%":"64.82","后侧行等权下中位":"17.98","按前侧广告占比重加权下中位":"17.59","重加权差额":"-0.39","逐词绝对漂移中位%":"32.31","词内ID去重后绝对漂移中位%":"32.31","仅第一页绝对漂移中位%":"32.31","仅第一页前侧ID数":"342","仅第一页后侧ID数":"352","仅第一页共同ID数":"105","标称规格一致ID数":"32","标称规格一致且展示价变化ID数":"13","其中件数明确ID数":"10","其中件数明确且展示价变化ID数":"1"},{"对照号":"TB-16","组别":"TB-16","平台":"淘宝","前侧":"12-17 15:31","后侧":"12-18 16:08","前侧展示行数":"580","后侧展示行数":"580","前侧广告行%":"66.9","后侧广告行%":"65.86","后侧行等权下中位":"16.16","按前侧广告占比重加权下中位":"16.58","重加权差额":"0.42","逐词绝对漂移中位%":"26.74","词内ID去重后绝对漂移中位%":"26.74","仅第一页绝对漂移中位%":"26.74","仅第一页前侧ID数":"327","仅第一页后侧ID数":"307","仅第一页共同ID数":"223","标称规格一致ID数":"52","标称规格一致且展示价变化ID数":"17","其中件数明确ID数":"22","其中件数明确且展示价变化ID数":"7"},{"对照号":"TB-17","组别":"TB-17","平台":"淘宝","前侧":"12-17 15:31","后侧":"12-19 15:39","前侧展示行数":"580","后侧展示行数":"580","前侧广告行%":"66.9","后侧广告行%":"61.03","后侧行等权下中位":"16.68","按前侧广告占比重加权下中位":"16.8","重加权差额":"0.12","逐词绝对漂移中位%":"24.24","词内ID去重后绝对漂移中位%":"24.24","仅第一页绝对漂移中位%":"24.24","仅第一页前侧ID数":"327","仅第一页后侧ID数":"323","仅第一页共同ID数":"188","标称规格一致ID数":"39","标称规格一致且展示价变化ID数":"12","其中件数明确ID数":"15","其中件数明确且展示价变化ID数":"5"},{"对照号":"TB-18","组别":"TB-18","平台":"淘宝","前侧":"12-17 15:31","后侧":"12-23 11:22","前侧展示行数":"580","后侧展示行数":"577","前侧广告行%":"66.9","后侧广告行%":"64.82","后侧行等权下中位":"17.98","按前侧广告占比重加权下中位":"18.9","重加权差额":"0.92","逐词绝对漂移中位%":"5.47","词内ID去重后绝对漂移中位%":"5.47","仅第一页绝对漂移中位%":"5.47","仅第一页前侧ID数":"327","仅第一页后侧ID数":"352","仅第一页共同ID数":"224","标称规格一致ID数":"54","标称规格一致且展示价变化ID数":"18","其中件数明确ID数":"20","其中件数明确且展示价变化ID数":"7"},{"对照号":"TB-19","组别":"TB-19","平台":"淘宝","前侧":"12-18 16:08","后侧":"12-19 15:39","前侧展示行数":"580","后侧展示行数":"580","前侧广告行%":"65.86","后侧广告行%":"61.03","后侧行等权下中位":"16.68","按前侧广告占比重加权下中位":"16.8","重加权差额":"0.12","逐词绝对漂移中位%":"16.02","词内ID去重后绝对漂移中位%":"16.02","仅第一页绝对漂移中位%":"16.02","仅第一页前侧ID数":"307","仅第一页后侧ID数":"323","仅第一页共同ID数":"201","标称规格一致ID数":"46","标称规格一致且展示价变化ID数":"15","其中件数明确ID数":"21","其中件数明确且展示价变化ID数":"6"},{"对照号":"TB-20","组别":"TB-20","平台":"淘宝","前侧":"12-18 16:08","后侧":"12-23 11:22","前侧展示行数":"580","后侧展示行数":"577","前侧广告行%":"65.86","后侧广告行%":"64.82","后侧行等权下中位":"17.98","按前侧广告占比重加权下中位":"18.67","重加权差额":"0.69","逐词绝对漂移中位%":"30.21","词内ID去重后绝对漂移中位%":"30.21","仅第一页绝对漂移中位%":"30.21","仅第一页前侧ID数":"307","仅第一页后侧ID数":"352","仅第一页共同ID数":"223","标称规格一致ID数":"50","标称规格一致且展示价变化ID数":"13","其中件数明确ID数":"22","其中件数明确且展示价变化ID数":"4"},{"对照号":"TB-21","组别":"TB-21","平台":"淘宝","前侧":"12-19 15:39","后侧":"12-23 11:22","前侧展示行数":"580","后侧展示行数":"577","前侧广告行%":"61.03","后侧广告行%":"64.82","后侧行等权下中位":"17.98","按前侧广告占比重加权下中位":"17.8","重加权差额":"-0.18","逐词绝对漂移中位%":"31.23","词内ID去重后绝对漂移中位%":"31.23","仅第一页绝对漂移中位%":"31.23","仅第一页前侧ID数":"323","仅第一页后侧ID数":"352","仅第一页共同ID数":"198","标称规格一致ID数":"46","标称规格一致且展示价变化ID数":"13","其中件数明确ID数":"18","其中件数明确且展示价变化ID数":"4"},{"对照号":"JD-01","组别":"JD","平台":"京东","前侧":"12-15 11:44","后侧":"12-17 15:33","前侧展示行数":"360","后侧展示行数":"360","前侧广告行%":"18.61","后侧广告行%":"21.11","后侧行等权下中位":"30.02","按前侧广告占比重加权下中位":"30.02","重加权差额":"0.0","逐词绝对漂移中位%":"12.47","词内ID去重后绝对漂移中位%":"10.47","仅第一页绝对漂移中位%":"14.59","仅第一页前侧ID数":"119","仅第一页后侧ID数":"118","仅第一页共同ID数":"70","标称规格一致ID数":"29","标称规格一致且展示价变化ID数":"6","其中件数明确ID数":"28","其中件数明确且展示价变化ID数":"6"},{"对照号":"JD-02","组别":"JD-02","平台":"京东","前侧":"12-15 11:44","后侧":"12-18 16:10","前侧展示行数":"360","后侧展示行数":"360","前侧广告行%":"18.61","后侧广告行%":"19.72","后侧行等权下中位":"35.9","按前侧广告占比重加权下中位":"35.9","重加权差额":"0.0","逐词绝对漂移中位%":"5.84","词内ID去重后绝对漂移中位%":"5.84","仅第一页绝对漂移中位%":"8.39","仅第一页前侧ID数":"119","仅第一页后侧ID数":"119","仅第一页共同ID数":"69","标称规格一致ID数":"26","标称规格一致且展示价变化ID数":"8","其中件数明确ID数":"24","其中件数明确且展示价变化ID数":"6"},{"对照号":"JD-03","组别":"JD-03","平台":"京东","前侧":"12-15 11:44","后侧":"12-19 15:41","前侧展示行数":"360","后侧展示行数":"360","前侧广告行%":"18.61","后侧广告行%":"21.67","后侧行等权下中位":"35.9","按前侧广告占比重加权下中位":"35.9","重加权差额":"0.0","逐词绝对漂移中位%":"8.78","词内ID去重后绝对漂移中位%":"9.65","仅第一页绝对漂移中位%":"9.44","仅第一页前侧ID数":"119","仅第一页后侧ID数":"116","仅第一页共同ID数":"76","标称规格一致ID数":"30","标称规格一致且展示价变化ID数":"8","其中件数明确ID数":"30","其中件数明确且展示价变化ID数":"8"},{"对照号":"JD-04","组别":"JD-04","平台":"京东","前侧":"12-15 11:44","后侧":"12-22 10:03","前侧展示行数":"360","后侧展示行数":"360","前侧广告行%":"18.61","后侧广告行%":"21.94","后侧行等权下中位":"40.0","按前侧广告占比重加权下中位":"39.9","重加权差额":"-0.1","逐词绝对漂移中位%":"19.1","词内ID去重后绝对漂移中位%":"20.6","仅第一页绝对漂移中位%":"19.1","仅第一页前侧ID数":"119","仅第一页后侧ID数":"112","仅第一页共同ID数":"74","标称规格一致ID数":"27","标称规格一致且展示价变化ID数":"8","其中件数明确ID数":"25","其中件数明确且展示价变化ID数":"7"},{"对照号":"JD-05","组别":"JD-05","平台":"京东","前侧":"12-15 11:44","后侧":"12-23 11:24","前侧展示行数":"360","后侧展示行数":"360","前侧广告行%":"18.61","后侧广告行%":"20.56","后侧行等权下中位":"43.9","按前侧广告占比重加权下中位":"43.9","重加权差额":"0.0","逐词绝对漂移中位%":"25.97","词内ID去重后绝对漂移中位%":"26.64","仅第一页绝对漂移中位%":"26.36","仅第一页前侧ID数":"119","仅第一页后侧ID数":"115","仅第一页共同ID数":"65","标称规格一致ID数":"18","标称规格一致且展示价变化ID数":"6","其中件数明确ID数":"17","其中件数明确且展示价变化ID数":"6"},{"对照号":"JD-06","组别":"JD-06","平台":"京东","前侧":"12-17 15:33","后侧":"12-18 16:10","前侧展示行数":"360","后侧展示行数":"360","前侧广告行%":"21.11","后侧广告行%":"19.72","后侧行等权下中位":"35.9","按前侧广告占比重加权下中位":"35.9","重加权差额":"0.0","逐词绝对漂移中位%":"14.49","词内ID去重后绝对漂移中位%":"14.94","仅第一页绝对漂移中位%":"15.6","仅第一页前侧ID数":"118","仅第一页后侧ID数":"119","仅第一页共同ID数":"78","标称规格一致ID数":"35","标称规格一致且展示价变化ID数":"9","其中件数明确ID数":"34","其中件数明确且展示价变化ID数":"9"},{"对照号":"JD-07","组别":"JD-07","平台":"京东","前侧":"12-17 15:33","后侧":"12-19 15:41","前侧展示行数":"360","后侧展示行数":"360","前侧广告行%":"21.11","后侧广告行%":"21.67","后侧行等权下中位":"35.9","按前侧广告占比重加权下中位":"35.9","重加权差额":"0.0","逐词绝对漂移中位%":"16.09","词内ID去重后绝对漂移中位%":"22.84","仅第一页绝对漂移中位%":"17.16","仅第一页前侧ID数":"118","仅第一页后侧ID数":"116","仅第一页共同ID数":"76","标称规格一致ID数":"35","标称规格一致且展示价变化ID数":"8","其中件数明确ID数":"34","其中件数明确且展示价变化ID数":"8"},{"对照号":"JD-08","组别":"JD-08","平台":"京东","前侧":"12-17 15:33","后侧":"12-22 10:03","前侧展示行数":"360","后侧展示行数":"360","前侧广告行%":"21.11","后侧广告行%":"21.94","后侧行等权下中位":"40.0","按前侧广告占比重加权下中位":"40.0","重加权差额":"0.0","逐词绝对漂移中位%":"25.49","词内ID去重后绝对漂移中位%":"31.63","仅第一页绝对漂移中位%":"29.88","仅第一页前侧ID数":"118","仅第一页后侧ID数":"112","仅第一页共同ID数":"71","标称规格一致ID数":"33","标称规格一致且展示价变化ID数":"7","其中件数明确ID数":"33","其中件数明确且展示价变化ID数":"7"},{"对照号":"JD-09","组别":"JD-09","平台":"京东","前侧":"12-17 15:33","后侧":"12-23 11:24","前侧展示行数":"360","后侧展示行数":"360","前侧广告行%":"21.11","后侧广告行%":"20.56","后侧行等权下中位":"43.9","按前侧广告占比重加权下中位":"43.9","重加权差额":"0.0","逐词绝对漂移中位%":"29.14","词内ID去重后绝对漂移中位%":"35.28","仅第一页绝对漂移中位%":"29.56","仅第一页前侧ID数":"118","仅第一页后侧ID数":"115","仅第一页共同ID数":"63","标称规格一致ID数":"23","标称规格一致且展示价变化ID数":"7","其中件数明确ID数":"22","其中件数明确且展示价变化ID数":"7"},{"对照号":"JD-10","组别":"JD-10","平台":"京东","前侧":"12-18 16:10","后侧":"12-19 15:41","前侧展示行数":"360","后侧展示行数":"360","前侧广告行%":"19.72","后侧广告行%":"21.67","后侧行等权下中位":"35.9","按前侧广告占比重加权下中位":"35.9","重加权差额":"0.0","逐词绝对漂移中位%":"5.87","词内ID去重后绝对漂移中位%":"5.87","仅第一页绝对漂移中位%":"5.87","仅第一页前侧ID数":"119","仅第一页后侧ID数":"116","仅第一页共同ID数":"72","标称规格一致ID数":"28","标称规格一致且展示价变化ID数":"5","其中件数明确ID数":"27","其中件数明确且展示价变化ID数":"5"},{"对照号":"JD-11","组别":"JD-11","平台":"京东","前侧":"12-18 16:10","后侧":"12-22 10:03","前侧展示行数":"360","后侧展示行数":"360","前侧广告行%":"19.72","后侧广告行%":"21.94","后侧行等权下中位":"40.0","按前侧广告占比重加权下中位":"39.9","重加权差额":"-0.1","逐词绝对漂移中位%":"8.88","词内ID去重后绝对漂移中位%":"5.97","仅第一页绝对漂移中位%":"10.57","仅第一页前侧ID数":"119","仅第一页后侧ID数":"112","仅第一页共同ID数":"74","标称规格一致ID数":"27","标称规格一致且展示价变化ID数":"3","其中件数明确ID数":"26","其中件数明确且展示价变化ID数":"3"},{"对照号":"JD-12","组别":"JD-12","平台":"京东","前侧":"12-18 16:10","后侧":"12-23 11:24","前侧展示行数":"360","后侧展示行数":"360","前侧广告行%":"19.72","后侧广告行%":"20.56","后侧行等权下中位":"43.9","按前侧广告占比重加权下中位":"43.9","重加权差额":"0.0","逐词绝对漂移中位%":"9.2","词内ID去重后绝对漂移中位%":"6.3","仅第一页绝对漂移中位%":"13.17","仅第一页前侧ID数":"119","仅第一页后侧ID数":"115","仅第一页共同ID数":"72","标称规格一致ID数":"20","标称规格一致且展示价变化ID数":"5","其中件数明确ID数":"19","其中件数明确且展示价变化ID数":"5"},{"对照号":"JD-13","组别":"JD-13","平台":"京东","前侧":"12-19 15:41","后侧":"12-22 10:03","前侧展示行数":"360","后侧展示行数":"360","前侧广告行%":"21.67","后侧广告行%":"21.94","后侧行等权下中位":"40.0","按前侧广告占比重加权下中位":"40.0","重加权差额":"0.0","逐词绝对漂移中位%":"9.49","词内ID去重后绝对漂移中位%":"10.31","仅第一页绝对漂移中位%":"13.87","仅第一页前侧ID数":"116","仅第一页后侧ID数":"112","仅第一页共同ID数":"75","标称规格一致ID数":"31","标称规格一致且展示价变化ID数":"4","其中件数明确ID数":"31","其中件数明确且展示价变化ID数":"4"},{"对照号":"JD-14","组别":"JD-14","平台":"京东","前侧":"12-19 15:41","后侧":"12-23 11:24","前侧展示行数":"360","后侧展示行数":"360","前侧广告行%":"21.67","后侧广告行%":"20.56","后侧行等权下中位":"43.9","按前侧广告占比重加权下中位":"43.9","重加权差额":"0.0","逐词绝对漂移中位%":"14.0","词内ID去重后绝对漂移中位%":"14.0","仅第一页绝对漂移中位%":"14.36","仅第一页前侧ID数":"116","仅第一页后侧ID数":"115","仅第一页共同ID数":"71","标称规格一致ID数":"22","标称规格一致且展示价变化ID数":"2","其中件数明确ID数":"21","其中件数明确且展示价变化ID数":"2"},{"对照号":"JD-15","组别":"JD-15","平台":"京东","前侧":"12-22 10:03","后侧":"12-23 11:24","前侧展示行数":"360","后侧展示行数":"360","前侧广告行%":"21.94","后侧广告行%":"20.56","后侧行等权下中位":"43.9","按前侧广告占比重加权下中位":"43.9","重加权差额":"0.0","逐词绝对漂移中位%":"6.18","词内ID去重后绝对漂移中位%":"3.62","仅第一页绝对漂移中位%":"6.5","仅第一页前侧ID数":"112","仅第一页后侧ID数":"115","仅第一页共同ID数":"78","标称规格一致ID数":"28","标称规格一致且展示价变化ID数":"3","其中件数明确ID数":"27","其中件数明确且展示价变化ID数":"3"}],"audit":[{"分类器":"商品形态","类别":"【合计】","样本数":"50","正确数":"37","精确率":"0.74","召回率":"0.74","F1":"0.74"},{"分类器":"店铺类型","类别":"【合计】","样本数":"50","正确数":"27","精确率":"0.54","召回率":"0.54","F1":"0.54"},{"分类器":"品类边界","类别":"【合计】","样本数":"70","正确数":"36","精确率":"0.5143","召回率":"0.5143","F1":"0.5143"}],"h7":[{"折类型":"全样本","是否有效折":"—","H7_判定":"通过FDR","H7_FDR_q值":"0.0132","H7_效应量r_CI95下":"-0.3353","H7_效应量r_CI95上":"0.6343"},{"折类型":"留一","是否有效折":"否","H7_判定":"通过FDR","H7_FDR_q值":"0.0132","H7_效应量r_CI95下":"","H7_效应量r_CI95上":""},{"折类型":"留一","是否有效折":"是","H7_判定":"通过FDR","H7_FDR_q值":"0.0131","H7_效应量r_CI95下":"","H7_效应量r_CI95上":""},{"折类型":"留一","是否有效折":"是","H7_判定":"未通过FDR","H7_FDR_q值":"0.0930","H7_效应量r_CI95下":"","H7_效应量r_CI95上":""},{"折类型":"留一","是否有效折":"是","H7_判定":"未通过FDR","H7_FDR_q值":"0.1459","H7_效应量r_CI95下":"","H7_效应量r_CI95上":""},{"折类型":"留一","是否有效折":"是","H7_判定":"通过FDR","H7_FDR_q值":"0.0011","H7_效应量r_CI95下":"","H7_效应量r_CI95上":""},{"折类型":"留一","是否有效折":"是","H7_判定":"未通过FDR","H7_FDR_q值":"0.1033","H7_效应量r_CI95下":"","H7_效应量r_CI95上":""},{"折类型":"留一","是否有效折":"是","H7_判定":"通过FDR","H7_FDR_q值":"0.0006","H7_效应量r_CI95下":"","H7_效应量r_CI95上":""},{"折类型":"留一","是否有效折":"是","H7_判定":"通过FDR","H7_FDR_q值":"0.0063","H7_效应量r_CI95下":"","H7_效应量r_CI95上":""},{"折类型":"留一","是否有效折":"是","H7_判定":"通过FDR","H7_FDR_q值":"0.0021","H7_效应量r_CI95下":"","H7_效应量r_CI95上":""},{"折类型":"留一","是否有效折":"是","H7_判定":"通过FDR","H7_FDR_q值":"0.0001","H7_效应量r_CI95下":"","H7_效应量r_CI95上":""},{"折类型":"留一","是否有效折":"是","H7_判定":"通过FDR","H7_FDR_q值":"0.0027","H7_效应量r_CI95下":"","H7_效应量r_CI95上":""},{"折类型":"留一","是否有效折":"否","H7_判定":"通过FDR","H7_FDR_q值":"0.0132","H7_效应量r_CI95下":"","H7_效应量r_CI95上":""},{"折类型":"留一","是否有效折":"否","H7_判定":"通过FDR","H7_FDR_q值":"0.0132","H7_效应量r_CI95下":"","H7_效应量r_CI95上":""},{"折类型":"留一","是否有效折":"是","H7_判定":"未通过FDR","H7_FDR_q值":"0.0745","H7_效应量r_CI95下":"","H7_效应量r_CI95上":""},{"折类型":"留一","是否有效折":"是","H7_判定":"通过FDR","H7_FDR_q值":"0.0275","H7_效应量r_CI95下":"","H7_效应量r_CI95上":""}],"page":{"repeat":1046,"total":1080}};
+"use strict";
+const $ = (id) => document.getElementById(id);
+const text = (id, value) => { $(id).textContent = value; };
+const el = (tag, value, css) => {
+  const node = document.createElement(tag);
+  if (value !== undefined) node.textContent = value;
+  if (css) node.className = css;
+  return node;
+};
+const f = (n, digits=2) => n === "" || n == null ? "—" : Number(n).toFixed(digits);
+const price = (n) => n === "" ? "—" : Number(n).toLocaleString("zh-CN", {
+  minimumFractionDigits:2, maximumFractionDigits:4, useGrouping:false
+});
+const signed = (n) => n === "" ? "—" : (n > 0 ? "+" : n < 0 ? "−" : "") + price(Math.abs(n));
+const pct = (n, places=1) => n === "" ? "—" : f(n, places) + "%";
+function track(fraction) {
+  const node = el("span", undefined, "track");
+  const fill = el("i");
+  fill.style.width = Math.max(0, Math.min(1, fraction)) * 100 + "%";
+  node.append(fill);
+  node.setAttribute("aria-hidden", "true");
+  return node;
+}
+function options(id, entries, selected) {
+  const target = $(id);
+  target.replaceChildren(...entries.map(([key, label]) => new Option(label, key)));
+  if (selected !== undefined) target.value = selected;
+}
+const groups = new Map();
+const groupOf = r => `${r.brand} · ${+r.spec_value} ml × ${+r.unit_count}`;
+for (const r of DATA.items) {
+  const group = groupOf(r);
+  if (!groups.has(group)) groups.set(group, []);
+  groups.get(group).push(r);
+}
+const example = DATA.items.find(r => r.item_id === DATA.caseIds[0]);
+const exampleGroup = groupOf(example);
+const baseline = DATA.threshold.find(r => r.口径 === "链接中位价");
+const days = new Set(DATA.waves.map(w => w.采样日)).size;
+const notes = new Map();
+let active = example;
+const fields = Array.from(document.querySelectorAll("[data-entry]"));
 
-  // scroll progress
-  var bar = document.getElementById('progress');
-  function onScroll(){
-    var h = document.documentElement;
-    var max = h.scrollHeight - h.clientHeight;
-    bar.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + '%';
-  }
-  window.addEventListener('scroll', onScroll, {passive:true});
-  onScroll();
-
-  // reveal
-  var els = document.querySelectorAll('.reveal');
-  if (reduce || !('IntersectionObserver' in window)) {
-    els.forEach(function(e){ e.classList.add('in'); });
-  } else {
-    var io = new IntersectionObserver(function(entries){
-      entries.forEach(function(en){
-        if(en.isIntersecting){ en.target.classList.add('in'); io.unobserve(en.target); }
-      });
-    }, {threshold:0.12});
-    els.forEach(function(e){ io.observe(e); });
-  }
-
-  // price band chart
-  var bands = [
-    {name:'0–10 元', color:'#e3e9df', ink:'#3a4256', items:21.95, units:30.59, amount:9.69},
-    {name:'10–20 元', color:'#c8dbcf', ink:'#14171e', items:27.66, units:31.61, amount:18.97},
-    {name:'20–30 元', color:'#a6c5b4', ink:'#14171e', items:18.92, units:15.23, amount:14.58},
-    {name:'30–50 元', color:'#7ea795', ink:'#ffffff', items:18.37, units:13.03, amount:18.13},
-    {name:'50–100 元', color:'#558672', ink:'#ffffff', items:7.84, units:5.94, amount:14.86},
-    {name:'100 元以上', color:'#2f6f5e', ink:'#ffffff', items:5.26, units:3.60, amount:23.77}
+function intro() {
+  text("heroPrice", price(example.min_price));
+  text("tagPrice", "¥" + price(example.min_price));
+  text("introText", `${example.links} 个瑞幸链接都标称 18 ml × 32，展示价从 ${price(example.min_price)} 到 ${price(example.max_price)} 元。先查默认选项、店铺重复和优惠门槛，再决定是否跟价。`);
+  const stats = [
+    ["淘宝标题命中",baseline.链接数,"个链接"],
+    ["同标称规格",groups.size,"组"],
+    ["待核价清单",DATA.items.length,"个链接"],
+    ["同平台复检",DATA.pairs.length,"对"]
   ];
-  var rows = [
-    {id:'items', label:'商品数口径', sub:'19.98 元 · n=893', key:'items'},
-    {id:'units', label:'付款件数加权', sub:'16.80 元 · n=718 · 下界', key:'units'},
-    {id:'amount', label:'金额加权', sub:'37.38 元 · n=718 · 下界', key:'amount'}
-  ];
-  var rowsEl = document.getElementById('bandRows');
-  var legendEl = document.getElementById('bandLegend');
-  var readout = document.getElementById('bandReadout');
-  var html = '';
-  rows.forEach(function(r){
-    html += '<div class="band-row"><div class="rl"><b>' + r.label + '</b><span>' + r.sub + '</span></div><div class="stack">';
-    bands.forEach(function(b, i){
-      var w = b[r.key];
-      var txt = w >= 8 ? w.toFixed(1) + '%' : '';
-      html += '<div class="seg" data-band="' + i + '" style="width:' + w + '%;background:' + b.color + ';color:' + b.ink + '" title="' + b.name + ' · ' + r.label + ' ' + w + '%">' + txt + '</div>';
-    });
-    html += '</div></div>';
-  });
-  rowsEl.innerHTML = html;
-  var lhtml = '';
-  bands.forEach(function(b, i){
-    lhtml += '<button type="button" data-band="' + i + '"><i style="background:' + b.color + '"></i>' + b.name + '</button>';
-  });
-  legendEl.innerHTML = lhtml;
-  function showBand(idx){
-    var b = bands[idx];
-    if(!b) return;
-    document.querySelectorAll('.seg').forEach(function(s){
-      s.classList.toggle('dim', String(idx) !== s.getAttribute('data-band') && idx !== -1);
-    });
-    readout.innerHTML = '<b>' + b.name + '</b><span>占商品数 ' + b.items.toFixed(2) + '%　·　占付款件数下界 ' + b.units.toFixed(2) + '%　·　占金额下界 ' + b.amount.toFixed(2) + '%</span>';
+  for (const [name,n,unit] of stats) {
+    const stat = el("div",undefined,"stat");
+    const number = el("strong",n);
+    number.append(el("b",unit));
+    stat.append(el("small",name),number);
+    $("overview").append(stat);
   }
-  function clearBand(){
-    document.querySelectorAll('.seg').forEach(function(s){ s.classList.remove('dim'); });
-    readout.textContent = '悬停或点选任意价格带，查看它在三种口径里的占比。';
-  }
-  document.querySelectorAll('.seg, .band-legend button').forEach(function(el){
-    var idx = Number(el.getAttribute('data-band'));
-    el.addEventListener('mouseenter', function(){ showBand(idx); });
-    el.addEventListener('mouseleave', clearBand);
-    el.addEventListener('click', function(){ showBand(idx); });
-  });
+  options("group", [...groups].map(([key, rows]) => [key, `${key}　/　${rows.length} 个链接`]), exampleGroup);
+  selectGroup();
+}
 
-  // 3D wave chart
-  var waves = [
-    {label:'12-14', price:17.60, ad:38.9, items:364, c:['#2f6f5e','#275d50','#1f4c41','#79a99a']},
-    {label:'12-15 11:42', price:15.80, ad:47.3, items:347, c:['#4c8a77','#3f7564','#346155','#9ac0b2']},
-    {label:'12-15 12:23', price:15.70, ad:50.3, items:342, c:['#6f9f8d','#5d8878','#4d7365','#b1cdc1']},
-    {label:'12-17 15:31', price:20.80, ad:66.9, items:327, c:['#c97b3f','#ae6833','#92572b','#e3b48c']},
-    {label:'12-18 16:08', price:16.33, ad:65.9, items:307, c:['#5f7fa8','#516d92','#445c7c','#a3b8d2']},
-    {label:'12-19 15:39', price:16.74, ad:61.0, items:323, c:['#7a6aa8','#695990','#594c79','#b9aed6']},
-    {label:'12-23 11:22', price:17.98, ad:64.8, items:352, c:['#b06a8b','#985876','#7f4a65','#d5a8bf']}
+function selectGroup() {
+  const items = groups.get($("group").value);
+  const r = items[0];
+  text("range", `¥${price(r.min_price)} – ${price(r.max_price)}`);
+  $("range").append(el("span", `最高 / 最低　${f(r.spread_ratio)} 倍`));
+  const duplicate = items.some((a,i) => a.shop_clean && items.slice(0,i).some(b =>
+    a.shop_clean === b.shop_clean && a.title === b.title));
+  text("duplicate", duplicate ? "有不同 ID 的链接同店同标题。先排查重复，再统计独立竞品。" :
+       "同组仅代表标题解析结果接近。请先核口味、包装与购买条件。");
+  $("list").replaceChildren();
+  for (const item of items) {
+    const btn = el("button", undefined, "candidate");
+    btn.type = "button";
+    btn.title = item.title;
+    btn.dataset.id = item.item_id;
+    const identity = el("span");
+    identity.append(el("b",item.shop_clean || "店名未识别"), el("small",item.item_id.slice(-6)));
+    const bar = el("span",undefined,"barprice");
+    bar.append(track(item.price / r.max_price),el("span",price(item.price)));
+    btn.append(identity,bar,el("span",item.observations));
+    btn.setAttribute("aria-label", `${item.shop_clean || "店名未识别"}，商品 ID ${item.item_id}，展示价 ${price(item.price)} 元，观察 ${item.observations} 次`);
+    btn.addEventListener("click", () => selectItem(item));
+    $("list").append(btn);
+  }
+  $("list").scrollTop = 0;
+  selectItem(r);
+}
+
+function selectItem(item) {
+  active = item;
+  for (const btn of $("list").children) btn.setAttribute("aria-pressed", String(btn.dataset.id === item.item_id));
+  text("itemTitle", item.title);
+  text("detail", `ID ${item.item_id}　·　展示价 ${price(item.price)} 元　·　标称 ${+item.total_ml} ml　·　按标题换算 ${price(item.price_per_100ml)} 元 / 100 ml`);
+  text("source", `${item.source_file}　${item.collected_at}　关键词“${item.keyword}”　首次展示 ${price(item.first_price)} 元`);
+  const entry = notes.get(item.item_id);
+  for (const field of fields) field.value = entry?.[field.id] ?? (field.id === "state" ? "待核" : "");
+  showEntry();
+}
+
+function evaluate(item, record={}) {
+  const paid = Number(record.paid);
+  const count = Number(record.count);
+  const validPrice = Number.isFinite(paid) && paid > 0 && paid <= 10000000 &&
+      Math.abs(paid * 100 - Math.round(paid * 100)) < 1e-6;
+  const validCount = Number.isInteger(count) && count > 0 && count <= 100000;
+  const unit = validPrice && validCount ? price(paid / count) : "";
+  let state = record.state || "待核";
+  let hint = unit ? `按填写的到手价折算　${unit} 元 / 件` : "填写有效到手总价和实际件数后计算每件价。";
+  if (state === "同规格同条件") {
+    if (!unit) {
+      state = "待补价格或件数";
+    } else if (count !== Number(item.unit_count)) {
+      state = "件数不符";
+      hint = `实际件数与标称 ${+item.unit_count} 件不符，请复核后再比较。`;
+    } else if (!record.memo?.trim()) {
+      state = "待补复核依据";
+      hint += "，请补充时间、地区和证据。";
+    } else {
+      state = "人工标为可比";
+    }
+  } else if (state === "待核" && (record.paid || record.count || record.memo)) {
+    state = "待确认";
+  }
+  return {state,hint,unit,comparable:state === "人工标为可比"};
+}
+
+function showEntry() {
+  const result = evaluate(active,notes.get(active.item_id));
+  text("status", result.state);
+  $("status").classList.toggle("ready", result.comparable);
+  text("unit", result.hint);
+  for (const btn of $("list").children) {
+    btn.querySelector("small").textContent = btn.dataset.id.slice(-6) + (notes.has(btn.dataset.id) ? " · 已填" : "");
+  }
+  text("saved",`本页已填写 ${notes.size} / ${DATA.items.length} 条　·　导出前请复核记录`);
+}
+for (const field of fields) field.addEventListener("input", () => {
+  const record = Object.fromEntries(fields.map(x => [x.id, x.value]));
+  if (record.state === "待核" && !record.paid && !record.count && !record.memo) notes.delete(active.item_id);
+  else notes.set(active.item_id, record);
+  showEntry();
+});
+$("group").addEventListener("change",selectGroup);
+$("example").onclick = () => { $("group").value = exampleGroup; selectGroup(); };
+$("print").onclick = () => window.print();
+
+function csvCell(value) {
+  let raw = String(value ?? "");
+  if (/^[\s\u0000-\u001f]*[=+\-@＝＋－＠]/.test(raw)) raw = "'" + raw;
+  return '"' + raw.replace(/"/g,'""') + '"';
+}
+function exportCsv() {
+  const rows = [["标称规格","商品ID","店名线索","列表标题","展示价中位_元","展示次数","首次文件","首次时间",
+    "手填判断","手填到手总价_元","手填实际件数","按填写值折算每件_元","时间地区优惠及依据","核对状态","可比每件价_元"]];
+  for (const item of DATA.items) {
+    const entry = notes.get(item.item_id) || {};
+    const status = evaluate(item,entry);
+    rows.push([groupOf(item), item.item_id, item.shop_clean, item.title, price(item.price), item.observations,
+      item.source_file, item.collected_at, entry.state || "待核", entry.paid, entry.count, status.unit,
+      entry.memo, status.state, status.comparable ? status.unit : ""]);
+  }
+  const csv = "\ufeff" + rows.map(row => row.map(csvCell).join(",")).join("\r\n");
+  const blob = new Blob([csv], {type:"text/csv;charset=utf-8"});
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = "咖啡液_竞品核价记录.csv";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 2000);
+}
+$("download").addEventListener("click",exportCsv);
+
+function showThreshold() {
+  const r = DATA.threshold.find(row => row.口径 === $("scenario").value);
+  text("scenarioName",r.口径);
+  text("share", pct(r["低于20元占比%"],2));
+  const fill = el("i");
+  fill.style.width = pct(r["低于20元占比%"],2);
+  $("scaleBar").replaceChildren(fill);
+  text("thresholdNote", `${r.链接数} 个链接中有 ${r.低于20元} 个低于 20 元，中位展示价为 ${price(r.中位价)} 元。`);
+  text("bandHint", `淘宝　·　${r.链接数} 个链接　·　含左端点，不含右端点`);
+  $("bandRows").replaceChildren();
+  const maximum = Math.max(...DATA.bands.map(d => Number(r[d.价格带])));
+  for (const band of DATA.bands) {
+    const row = el("div",undefined,"band");
+    const count = Number(r[band.价格带]);
+    row.append(el("span",band.价格带),track(count / maximum),el("b",count),el("span",pct(100*count/r.链接数)));
+    $("bandRows").append(row);
+  }
+}
+function table(id, heads, rows) {
+  const target = $(id);
+  target.replaceChildren();
+  const head = target.createTHead().insertRow();
+  for (const label of heads) head.append(el("th",label));
+  const body = target.createTBody();
+  for (const values of rows) {
+    const row = body.insertRow();
+    for (const value of values) row.insertCell().textContent = value;
+  }
+}
+function showForms() {
+  const rows = DATA.forms.filter(d => d.情景 === $("formFilter").value);
+  const first = el("div",undefined,"formsRow");
+  for (const label of ["形态","可换算 / 全组","每 100 ml","整件毫升中位"]) first.append(el("span",label));
+  $("forms").replaceChildren(first);
+  for (const name of ["浓缩小包装","即饮瓶罐装","商用大包装","未判定"]) {
+    const d = rows.find(r => r.淘宝形态 === name);
+    if (!d) continue;
+    const row = el("div",undefined,"formsRow");
+    const size = el("span");
+    size.append(track(d.有效链接数/d.形态总链接数),el("small",`${d.有效链接数} / ${d.形态总链接数}　${pct(d["覆盖率%"])}`));
+    row.append(el("b",name),size,el("b",price(d["每100ml中位"])),el("span",f(d.标称整件毫升中位,0)));
+    $("forms").append(row);
+  }
+}
+
+function distribution() {
+  options("scenario",DATA.threshold.map(row => [row.口径, row.口径]),baseline.口径);
+  $("scenario").onchange = showThreshold;
+  $("formFilter").onchange = showForms;
+  showThreshold();
+  showForms();
+  const n = (key) => DATA.weights.find(row => row.口径 === key).商品数;
+  text("weightNote",`${n("有付款文案")} 个链接显示付款文案，${n("按 N 加权")} 个为正。下表对正权重链接给出同样本等权对照。区间仅描述样本内重采样波动。`);
+  table("weightTable",["口径","链接数","中位价（元）","链接重采样 95%","首次批次重采样 95%"],
+    DATA.weights.map(r => [r.口径,r.商品数,price(r["点估计(元)"]),
+      `${price(r.商品层CI95下)} – ${price(r.商品层CI95上)}`,`${price(r.分层批次CI95下)} – ${price(r.分层批次CI95上)}`]));
+}
+
+
+let metric = "价格中位";
+function selectPlatform() {
+  const pairs = DATA.pairs.filter(r => r.平台 === $("platform").value);
+  const initial = pairs.find(r => r.对照号 === "TB-08") || pairs[0];
+  options("pair", pairs.map(r => [r.对照号, `${r.对照号}　${r.前侧} → ${r.后侧}`]), initial.对照号);
+  selectPair();
+}
+function selectPair() {
+  const pair = DATA.pairs.find(r => r.对照号 === $("pair").value);
+  const r = DATA.comparisons.find(c => c.对照号 === pair.对照号 && c.范围 === $("scope").value);
+  text("pairLabel", `${pair.平台}　/　${pair.词数} 个搜索词　/　${pair.前侧} → ${pair.后侧}　/　${r.范围}　·　单位为元`);
+  $("bridge").replaceChildren();
+  const steps = [
+    ["前次全部",r.全前中位,r.前侧ID数],
+    ["前次共同",r.共同前中位,r.共同ID数],
+    ["后次共同",r.共同后中位,r.共同ID数],
+    ["后次全部",r.全后中位,r.后侧ID数]
   ];
-  var metrics = {
-    price: {max:21, fmt:function(v){ return v.toFixed(2); }, unit:'元'},
-    ad: {max:70, fmt:function(v){ return v.toFixed(1) + '%'; }, unit:''},
-    items: {max:380, fmt:function(v){ return String(v); }, unit:'个'}
-  };
-  var currentMetric = 'price';
-  var barsEl = document.getElementById('bars');
-  var scene = document.getElementById('scene');
-  var stage = document.getElementById('stage');
-  function fitScene(){
-    var s = Math.min(1, Math.max(0.5, (stage.clientWidth - 16) / 540));
-    stage.style.setProperty('--sc', s.toFixed(3));
+  steps.forEach(([label,median,n],i) => {
+    const card = el("div",undefined,i === 1 || i === 2 ? "step shared" : "step");
+    card.append(el("span",label),el("b",price(median)),el("small",`${n} 个链接`));
+    $("bridge").append(card);
+  });
+  const retained = n => Number(n) ? pct(100*r.共同ID数/n) : "—";
+  const comparison = `有 ${r.共同ID数} 个链接两次都出现，占前次的 ${retained(r.前侧ID数)}、后次的 ${retained(r.后侧ID数)}。仅在前次出现 ${r.仅前侧ID数} 个，仅在后次出现 ${r.仅后侧ID数} 个。`;
+  text("matched", comparison + (Number(r.共同ID数)
+    ? `共同链接中，${r.展示价上升ID数} 个展示价上升，${r.展示价下降ID数} 个下降。逐个链接计算差额，中位数为 ${signed(r.共同ID逐项差中位)} 元。`
+    : "没有共同链接，无法作匹配比较。"));
+  text("components", Number(r.共同ID数)
+    ? `从左到右，三次中位价变化依次为 ${signed(r.全前到共同前)}、${signed(r.共同前到共同后)}、${signed(r.共同后到全后)} 元。两次全部链接的中位价相差 ${signed(r.总中位差)} 元。`
+    : `两次全部链接的中位价相差 ${signed(r.总中位差)} 元。`);
+  const d = DATA.diagnostics.find(row => row.对照号 === pair.对照号);
+  const adjusted = d.按前侧广告占比重加权下中位 === ""
+    ? "缺少可匹配的广告分层，无法重加权。"
+    : `后次按展示行等权的下中位价为 ${price(d.后侧行等权下中位)} 元，按前次广告比例重加权后为 ${price(d.按前侧广告占比重加权下中位)} 元。`;
+  text("diagnostic", `带广告标记的展示行占比从 ${pct(d["前侧广告行%"],2)} 变为 ${pct(d["后侧广告行%"],2)}。${adjusted}共同链接中 ${d.标称规格一致ID数} 个标称规格一致，其中 ${d.其中件数明确ID数} 个件数明确，后者有 ${d.其中件数明确且展示价变化ID数} 个展示价变化。`);
+  const deep = pair.平台 === "京东"
+    ? `京东全部定时波次中，第二页 ${DATA.page.total} 个词内去重 ID 中有 ${DATA.page.repeat} 个在同词第一页出现过。`
+    : "淘宝面板每词只采第一页。";
+  text("pageNote", `逐词中位价绝对变动率的中位数为 ${pct(d["逐词绝对漂移中位%"],2)}，在各词内按 ID 去重后为 ${pct(d["词内ID去重后绝对漂移中位%"],2)}，仅保留第一页为 ${pct(d["仅第一页绝对漂移中位%"],2)}。${deep}`);
+  renderWaves(pair);
+}
+function fitScene() {
+  const stage = $("stage");
+  stage.style.setProperty("--sc", Math.min(1, Math.max(.1, (stage.clientWidth - 16) / 580)));
+}
+function renderWaves(pair) {
+  const waves = DATA.waves.filter(r => r.平台 === pair.平台);
+  const maximum = Math.max(...waves.map(r => Number(r[metric])), 1);
+  const bars = $("bars");
+  const labels = $("waveLabels");
+  bars.replaceChildren();
+  labels.replaceChildren();
+  labels.style.setProperty("--n",waves.length);
+  for (const button of document.querySelectorAll("[data-metric]")) {
+    button.setAttribute("aria-pressed",String(button.dataset.metric === metric));
   }
-  function renderBars(){
-    var m = metrics[currentMetric];
-    var html = '';
-    var xs = [-243, -162, -81, 0, 81, 162, 243];
-    waves.forEach(function(w, i){
-      var val = w[currentMetric];
-      var h = Math.max(34, Math.round(val / m.max * 228));
-      var wd = 56, dp = 38;
-      var x = xs[i] - wd / 2;
-      var y = 118 - h;
-      html += '<div class="bar" style="--w:' + wd + 'px;--h:' + h + 'px;--d:' + dp + 'px;--c1:' + w.c[0] + ';--c2:' + w.c[1] + ';--c3:' + w.c[2] + ';--c4:' + w.c[3] + ';transform:translate3d(' + x + 'px,' + y + 'px,0)">'
-        + '<div class="face front"></div>'
-        + '<div class="face back"></div>'
-        + '<div class="face right"></div>'
-        + '<div class="face left"></div>'
-        + '<div class="face top"></div>'
-        + '</div>';
-    });
-    barsEl.innerHTML = html;
-    var wvs = document.querySelectorAll('#waveLabels .wv');
-    waves.forEach(function(w, i){ if (wvs[i]) { wvs[i].textContent = m.fmt(w[currentMetric]) + (m.unit ? ' ' + m.unit : ''); } });
-  }
+  waves.forEach((r,i) => {
+    const chosen = r.标签 === pair.前侧 || r.标签 === pair.后侧;
+    const colors = chosen ? ["#bf632f","#8b3e22","#9c4d25","#e9a269"] :
+        ["#29806a","#164b40","#1f5f50","#81b8a2"];
+    const height = 210 * Number(r[metric]) / maximum;
+    const bar = el("div",undefined,"bar");
+    bar.style.setProperty("--w","52px");
+    bar.style.setProperty("--h",height + "px");
+    bar.style.setProperty("--d","34px");
+    colors.forEach((color,i) => bar.style.setProperty("--c" + (i+1),color));
+    bar.style.transform = `translate3d(${(i-(waves.length-1)/2)*81-26}px,${110-height}px,0)`;
+    for (const side of ["front","back","left","right","top"]) bar.append(el("div",undefined,"face " + side));
+    bar.setAttribute("aria-hidden","true");
+    bars.append(bar);
+    const formatted = metric === "价格中位" ? price(r[metric]) + " 元" :
+        metric === "广告位占比%" ? pct(r[metric]) : r[metric] + " 个";
+    const label = el("div",undefined,chosen ? "highlight" : "");
+    label.append(el("b",formatted),el("br"),el("span",r.标签));
+    labels.append(label);
+  });
   fitScene();
-  renderBars();
-  window.addEventListener('resize', fitScene);
-  document.querySelectorAll('#metricTabs button').forEach(function(btn){
-    btn.addEventListener('click', function(){
-      document.querySelectorAll('#metricTabs button').forEach(function(b){ b.classList.remove('active'); });
-      btn.classList.add('active');
-      currentMetric = btn.getAttribute('data-metric');
-      renderBars();
-    });
-  });
-  var ry = -27, dragging = false, sx = 0, sy = 0;
-  function setRy(v){ ry = v; scene.style.setProperty('--ry', ry.toFixed(1) + 'deg'); }
-  setRy(ry);
-  stage.addEventListener('pointerdown', function(e){
-    dragging = true; sx = e.clientX; sy = e.clientY;
-    if(stage.setPointerCapture){ try{ stage.setPointerCapture(e.pointerId); }catch(err){} }
-    e.preventDefault();
-  });
-  window.addEventListener('pointermove', function(e){
-    if(!dragging) return;
-    var dx = e.clientX - sx;
-    setRy(ry + dx * 0.45);
-    sx = e.clientX; sy = e.clientY;
-  });
-  window.addEventListener('pointerup', function(){ dragging = false; });
-  window.addEventListener('pointercancel', function(){ dragging = false; });
-})();
+}
+function waveControls() {
+  $("platform").onchange = selectPlatform;
+  $("pair").onchange = $("scope").onchange = selectPair;
+  $("waveView").addEventListener("toggle", fitScene);
+  window.addEventListener("resize", fitScene);
+  for (const button of document.querySelectorAll("[data-metric]")) {
+    button.onclick = () => {metric = button.dataset.metric; selectPair();};
+  }
+  const stage = $("stage");
+  let angle = -27;
+  let start = 0;
+  function orient(degrees) {
+    angle = Math.min(50, Math.max(-50, degrees));
+    $("scene").style.setProperty("--ry", angle + "deg");
+  }
+  stage.onpointerdown = event => {
+    stage.setPointerCapture(event.pointerId);
+    start = angle - event.clientX * .4;
+  };
+  stage.onpointermove = event => {
+    if (stage.hasPointerCapture(event.pointerId)) orient(start + event.clientX * .4);
+  };
+  stage.onkeydown = event => {
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      event.preventDefault();
+      orient(angle + (event.key === "ArrowLeft" ? -5 : 5));
+    }
+  };
+  selectPlatform();
+}
+
+function audit() {
+  for (const r of DATA.audit) {
+    const row = el("div",undefined,"auditRow");
+    const ratio = r.正确数/r.样本数;
+    row.append(el("span",r.分类器 === "店铺类型" ? "品牌分层" : r.分类器), track(ratio),
+      el("b",`${r.正确数}/${r.样本数}`),el("span",pct(100*ratio)));
+    $("auditRows").append(row);
+  }
+  const all = DATA.h7.find(r => r.折类型 === "全样本");
+  const folds = DATA.h7.filter(r => r.折类型 === "留一");
+  const changed = folds.filter(r => r.是否有效折 === "是");
+  const failed = changed.filter(r => r.H7_判定 === "未通过FDR");
+  text("calendar",`${days} 个采样日，${DATA.waves.length} 个波次，组合出 ${DATA.pairs.length} 对。同一波次被重复使用，对照之间不独立。`);
+  text("robust",`入口词组价格差异属探索性结果。全样本 q = ${f(all.H7_FDR_q值,4)}，效应量 r 的批次重采样区间为 ${f(all.H7_效应量r_CI95下,4)} 至 ${f(all.H7_效应量r_CI95上,4)}。留一批次的 ${folds.length} 次复算中，${changed.length} 次改变了检验输入，其中 ${failed.length} 次未通过多重比较校正。`);
+}
+intro();
+distribution();
+waveControls();
+audit();
+const links = Array.from(document.querySelectorAll("nav a"));
+function markSection() {
+  const current = links.filter(link => $(link.hash.slice(1)).getBoundingClientRect().top < 165).pop();
+  links.forEach(link => link.classList.toggle("active",link === current));
+}
+window.addEventListener("scroll",markSection,{passive:true});
+markSection();
+
 </script>
 </body>
 </html>

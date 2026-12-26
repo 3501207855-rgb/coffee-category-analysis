@@ -158,14 +158,21 @@ def test_drift_caliber_crossday_row_is_named_d():
     assert not any(x.startswith("C 跨天") for x in names)
 
 
-def test_crossday_drift_is_larger_than_same_day_drift():
-    """本轮的核心发现：同口径下跨天漂移约为同日的 2-3 倍。"""
-    d = _read_tab("mc_drift_caliber.csv").set_index("口径")
-    s1b = float(d.loc[[i for i in d.index if i.startswith("S1b")][0], "漂移绝对值中位%"])
-    cross = float(d.loc[[i for i in d.index if i.startswith("D ")][0], "漂移绝对值中位%"])
-    assert cross > s1b, "跨天漂移应大于同日漂移"
-    ratio = cross / s1b
-    assert 1.5 < ratio < 5.0, "比值 %.2f 与文档写的 2-3 倍不符" % ratio
+def test_chronological_drift_matches_actual_timestamps_and_words():
+    detail = _read_tab("mc_drift_caliber_detail.csv")
+    first = _read_tab("mc_drift_caliber_firstlast.csv").set_index("搜索词")
+    assert (pd.to_datetime(detail["前侧时间"]) < pd.to_datetime(detail["后侧时间"])).all()
+    assert first.loc["咖啡液", "前侧批次"] == "mc_taobao_d1.csv"
+    assert first.loc["咖啡液", "后侧批次"] == "mc_taobao_20261214_cron01.csv"
+    d = _read_tab("mc_drift_caliber.csv")
+    same = d.loc[d["口径"].str.startswith("S1 ")].iloc[0]
+    over = detail["相对变化%"].abs() > 5
+    assert same["超5%的对照数"] == over.sum() == 19
+    assert same["漂移>5%的词数"] == detail.loc[over, "搜索词"].nunique() == 8
+    assert same["对照数"] == len(detail) == 41
+    assert same["漂移绝对值中位%"] == 4.66
+    assert round(first["相对变化%"].abs().median(), 2) == 5.40
+    assert d.loc[d["口径"].str.startswith("D "), "漂移绝对值中位%"].iloc[0] == 12.46
 
 
 def test_drift_caliber_word_list_is_the_crossday_panel():
@@ -212,14 +219,16 @@ def test_separation_time_gap_description_is_accurate():
 
 # ---------------------------------------------------------------- 规格归一
 
-def test_spec_normalization_filters_nothing_and_numbers_unchanged():
-    """规格归一过滤掉 0 个商品，归一前后数字必须完全相同。"""
-    d = _read_tab("mc_crossday_spec_normalized.csv")
-    base = d[d["口径"].astype(str).str.contains("全部商品")].iloc[0]
-    norm = d[d["口径"].astype(str).str.contains("规格归一")].iloc[0]
-    assert int(norm["可比商品数"]) == int(base["可比商品数"])
-    assert float(norm["价格变过的占比%"]) == float(base["价格变过的占比%"])
-    assert float(norm["漂移>30%的占比%"]) == float(base["漂移>30%的占比%"])
+def test_spec_normalization_excludes_unknown_and_separates_inferred_count():
+    d = _read_tab("mc_crossday_spec_normalized.csv").set_index("口径")
+    base = d.loc["对照口径：两日都出现的全部商品"]
+    norm = d.loc["规格归一口径：标称整件量和件数一致"]
+    rest = d.loc["规格缺失或不一致"]
+    strict = d.loc["其中件数明确且整件量一致"]
+    for key in ["可比商品数", "价格变过的数量", "漂移>30%的数量"]:
+        assert norm[key] + rest[key] == base[key]
+    assert (base["可比商品数"], norm["可比商品数"], strict["可比商品数"]) == (209, 51, 22)
+    assert (norm["价格变过的数量"], strict["价格变过的数量"]) == (17, 4)
 
 
 def test_scope_enrichment_is_reusable():

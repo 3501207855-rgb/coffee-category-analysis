@@ -94,7 +94,7 @@ def test_readme_does_not_overclaim_two_independent_annotators():
     p = os.path.join(ROOT, "README.md")
     assert os.path.exists(p), "README 不存在"
     text = io.open(p, encoding="utf-8").read()
-    assert "不是两个人各标一遍" in text
+    assert "两列读数来自同一人" in text
     assert "不构成任何形式的人际标注一致性证据" in text
     assert "分两次独立判读" not in text
 

@@ -111,11 +111,13 @@ def count_list_mismatches(lines):
 
 
 def main():
+    CHECKS.clear()
     proc = os.path.join(ROOT, "data", "processed")
     obs = read(os.path.join(proc, "mc_obs.csv"))
     sku = read(os.path.join(proc, "mc_sku.csv"))
     scope = read(os.path.join(proc, "mc_inscope.csv"))
-    obs = obs[obs["collected_at"] <= MC_CUTOFF].copy()
+    for name, data in [("obs", obs), ("sku", sku), ("scope", scope)]:
+        chk("截止时间", name + " 截止后或缺时刻记录", len(data) - len(config.slice_by_cutoff(data)), 0, 0)
 
     tb = scope[scope["platform"] == "taobao"]
     jd = scope[scope["platform"] == "jd"]
@@ -202,11 +204,11 @@ def main():
 
     # ---------------- 价格带 ----------------
     band = tb["price_band"].value_counts()
-    for b, v in [("0-10元", 196), ("10-20元", 247), ("20-30元", 169),
-                 ("30-50元", 164), ("50-100元", 70), ("100元以上", 47)]:
+    for b, v in [("0-10元", 198), ("10-20元", 250), ("20-30元", 167),
+                 ("30-50元", 163), ("50-100元", 69), ("100元以上", 46)]:
         chk("价格带", "淘宝 %s 商品数" % b, int(band.get(b, 0)), v)
-    chk("价格带", "淘宝 10-20元占比%", round(band.get("10-20元", 0) / len(tb) * 100, 1), 27.66)
-    chk("价格带", "淘宝 100元以上占比%", round(band.get("100元以上", 0) / len(tb) * 100, 1), 5.26)
+    chk("价格带", "淘宝 10-20元占比%", round(band.get("10-20元", 0) / len(tb) * 100, 2), 28.00, 0.001)
+    chk("价格带", "淘宝 100元以上占比%", round(band.get("100元以上", 0) / len(tb) * 100, 2), 5.15, 0.001)
 
     # ---------------- 质量标记 ----------------
     chk("质量标记", "观测级可疑数", int(obs["suspect_any"].sum()), 836)
@@ -232,8 +234,8 @@ def main():
     # ---------------- 店铺类型 / 临期促销 ----------------
     shop = read(os.path.join(ROOT, "output", "tables", "mc_official_dealer.csv"))
     sh = shop[shop["平台"] == "taobao"].set_index("店铺类型")
-    chk("店铺类型", "淘宝官方商品数", int(sh.loc["官方", "品类内商品数"]), 42)
-    chk("店铺类型", "淘宝经销商商品数", int(sh.loc["经销商", "品类内商品数"]), 567)
+    chk("店铺类型", "淘宝店名命中品牌及标识", int(sh.loc["店名命中品牌及官方类标识", "品类内商品数"]), 42)
+    chk("店铺类型", "淘宝其余可识别品牌链接数", int(sh.loc["其他已识别品牌链接", "品类内商品数"]), 567)
     chk("店铺类型", "淘宝未判定商品数", int(sh.loc["未判定", "品类内商品数"]), 284)
 
     ep = read(os.path.join(ROOT, "output", "tables", "mc_expiry_promo.csv"))
@@ -253,7 +255,7 @@ def main():
 
     # ---------------- 跨平台（线索） ----------------
     cross = read(os.path.join(ROOT, "output", "tables", "mc_matched_keyword_price.csv"))
-    chk("跨平台", "同关键词配对比值", float(cross["京东/淘宝"].iloc[0]), 2.626, 0.01)
+    chk("跨平台", "同关键词配对比值", float(cross["京东/淘宝"].iloc[0]), 2.671, 0.001)
     bykw = read(os.path.join(ROOT, "output", "tables", "mc_effect_fair_by_keyword.csv"))
     row = bykw[bykw["搜索词"] == "咖啡液"].iloc[0]
     jd_med = float(aq.bootstrap_median_ci(jd["price"].dropna())[0])
@@ -304,25 +306,28 @@ def main():
 
     # ---------------- 单位成本按商品形态分层 ----------------
     form = read(os.path.join(ROOT, "output", "tables", "mc_unit_cost_by_form.csv"))
-    fm = form.set_index("商品形态")
+    local = form[form["平台"] == "淘宝"].set_index("商品形态")
+    chk("形态分层", "淘宝浓缩小包装可算", local.loc["浓缩小包装", "每100ml可算样本"], 99, 0)
+    chk("形态分层", "淘宝浓缩小包装中位", local.loc["浓缩小包装", "每100ml中位"], 10.76, 0.001)
+    fm = form[form["平台"] == "两平台合并"].set_index("商品形态")
     chk("形态分层", "浓缩小包装商品数", int(fm.loc["浓缩小包装", "品类内商品数"]), 294)
     chk("形态分层", "浓缩小包装每100ml中位", float(fm.loc["浓缩小包装", "每100ml中位"]), 10.84, PRICE_TOL)
     chk("形态分层", "浓缩小包装每100ml样本量", int(fm.loc["浓缩小包装", "每100ml可算样本"]), 108)
     chk("形态分层", "即饮瓶罐装商品数", int(fm.loc["即饮瓶罐装", "品类内商品数"]), 142)
     chk("形态分层", "即饮瓶罐装每100ml中位", float(fm.loc["即饮瓶罐装", "每100ml中位"]), 1.88, PRICE_TOL)
     chk("形态分层", "即饮瓶罐装每100ml样本量", int(fm.loc["即饮瓶罐装", "每100ml可算样本"]), 57)
-    chk("形态分层", "商用大包装每100ml中位", float(fm.loc["商用大包装", "每100ml中位"]), 3.29, PRICE_TOL)
+    chk("形态分层", "商用大包装每100ml中位", float(fm.loc["商用大包装", "每100ml中位"]), 3.295, 1e-8)
 
     # ---------------- 品类边界审计 ----------------
     aud = read(os.path.join(ROOT, "output", "tables", "scope_boundary_audit.csv"))
     a_miss = aud[aud["方向"] == "漏检"].iloc[0]
     a_fp = aud[aud["口径"] == "品类内随机抽样"].iloc[0]
     chk("品类边界", "漏检候选抽样量", int(a_miss["抽样量"]), 40)
-    chk("品类边界", "漏检率宽松%", float(a_miss["误差率_宽松%"]), 65.0)
-    chk("品类边界", "漏检率严格%", float(a_miss["误差率_严格%"]), 75.0)
+    chk("品类边界", "漏检率宽松%", float(a_miss["样本内明确错分%"]), 65.0)
+    chk("品类边界", "漏检率严格%", float(a_miss["样本内含模糊错分%"]), 75.0)
     chk("品类边界", "多算随机抽样量", int(a_fp["抽样量"]), 30)
-    chk("品类边界", "多算率宽松%", float(a_fp["误差率_宽松%"]), 6.7)
-    chk("品类边界", "多算率严格%", float(a_fp["误差率_严格%"]), 13.3)
+    chk("品类边界", "多算率宽松%", float(a_fp["样本内明确错分%"]), 6.7)
+    chk("品类边界", "多算率严格%", float(a_fp["样本内含模糊错分%"]), 13.3)
     cand = read(os.path.join(ROOT, "output", "tables", "scope_boundary_candidates.csv"))
     chk("品类边界", "漏检候选总数", len(cand), 128)
 
@@ -331,15 +336,15 @@ def main():
     ss = ss.set_index("口径")
     chk("边界敏感性", "主口径商品数", int(ss.loc["主口径：标题含咖啡液", "淘宝品类内商品数"]), 893)
     chk("边界敏感性", "主口径价格中位", float(ss.loc["主口径：标题含咖啡液", "价格中位"]), 19.98, PRICE_TOL)
-    chk("边界敏感性", "扩展上限商品数", int(ss.loc["扩展上限：并入全部漏检候选", "淘宝品类内商品数"]), 1019)
-    chk("边界敏感性", "扩展上限价格中位", float(ss.loc["扩展上限：并入全部漏检候选", "价格中位"]), 20.1, PRICE_TOL)
-    chk("边界敏感性", "扩展下限商品数", int(ss.loc["扩展下限：并入抽样确认属品类的漏检", "淘宝品类内商品数"]), 917)
+    chk("边界敏感性", "全部候选情景商品数", int(ss.loc["并入全部漏检候选", "淘宝品类内商品数"]), 1019)
+    chk("边界敏感性", "全部候选情景价格中位", float(ss.loc["并入全部漏检候选", "价格中位"]), 20.1, PRICE_TOL)
+    chk("边界敏感性", "已标候选情景商品数", int(ss.loc["仅并入已标为属品类的漏检候选", "淘宝品类内商品数"]), 917)
     chk("边界敏感性", "主口径每100ml可算样本", int(ss.loc["主口径：标题含咖啡液", "每100ml可算样本"]), 209)
     chk("边界敏感性", "主口径每100ml中位", float(ss.loc["主口径：标题含咖啡液", "每100ml中位"]), 4.50, PRICE_TOL)
-    chk("边界敏感性", "扩展上限每100ml可算样本", int(ss.loc["扩展上限：并入全部漏检候选", "每100ml可算样本"]), 225)
-    chk("边界敏感性", "扩展上限每100ml中位", float(ss.loc["扩展上限：并入全部漏检候选", "每100ml中位"]), 4.34, PRICE_TOL)
-    chk("边界敏感性", "扩展下限价格中位", float(ss.loc["扩展下限：并入抽样确认属品类的漏检", "价格中位"]), 20.10, PRICE_TOL)
-    chk("边界敏感性", "扩展下限每100ml中位", float(ss.loc["扩展下限：并入抽样确认属品类的漏检", "每100ml中位"]), 4.44, PRICE_TOL)
+    chk("边界敏感性", "全部候选情景每100ml可算样本", int(ss.loc["并入全部漏检候选", "每100ml可算样本"]), 225)
+    chk("边界敏感性", "全部候选情景每100ml中位", float(ss.loc["并入全部漏检候选", "每100ml中位"]), 4.34, PRICE_TOL)
+    chk("边界敏感性", "已标候选情景价格中位", float(ss.loc["仅并入已标为属品类的漏检候选", "价格中位"]), 20.10, PRICE_TOL)
+    chk("边界敏感性", "已标候选情景每100ml中位", float(ss.loc["仅并入已标为属品类的漏检候选", "每100ml中位"]), 4.44, PRICE_TOL)
 
     # ---------------- 解析准确率：区间、可判定行数、词典基线 ----------------
     acc = read(os.path.join(ROOT, "output", "tables", "parse_accuracy_report.csv"))
@@ -369,22 +374,22 @@ def main():
     chk("价格稳定性", "品类内重复观测数", int(stv["重复观测商品数"]), 387)
     chk("价格稳定性", "品类内价格未变占比%", round(float(stv["价格未变占比"]) * 100, 1), 87.1)
 
-    # ---------------- 需求侧与子市场分段 ----------------
+    # ---------------- 文案权重与子市场分段 ----------------
     tab = os.path.join(ROOT, "output", "tables")
     dw = read(os.path.join(tab, "mc_demand_weighted.csv")).set_index("口径")
-    chk("需求侧", "件数加权中位", float(dw.loc["件数加权 · 付款件数下界", "点估计(元)"]), 16.8, PRICE_TOL)
-    chk("需求侧", "金额加权中位", float(dw.loc["金额加权 · 价格×付款件数下界", "点估计(元)"]), 37.38, PRICE_TOL)
-    chk("需求侧", "未加权(有付款文案子集)", float(dw.loc["未加权 · 仅有付款文案的商品", "点估计(元)"]), 19.9, PRICE_TOL)
-    chk("需求侧", "有付款文案商品数", int(dw.loc["未加权 · 仅有付款文案的商品", "商品数"]), 731)
-    chk("需求侧", "件数加权样本量", int(dw.loc["件数加权 · 付款件数下界", "商品数"]), 718)
-    chk("需求侧", "金额加权样本量", int(dw.loc["金额加权 · 价格×付款件数下界", "商品数"]), 718)
-    chk("需求侧", "金额加权分层区间宽度", float(dw.loc["金额加权 · 价格×付款件数下界", "分层区间宽度"]), 63.11, 0.05)
-    chk("需求侧", "未加权分层区间宽度", float(dw.loc["未加权 · 全部品类内商品", "分层区间宽度"]), 5.0, 0.05)
-    chk("需求侧", "件数加权分层区间宽度", float(dw.loc["件数加权 · 付款件数下界", "分层区间宽度"]), 7.0, 0.05)
+    chk("文案权重", "N加权中位", float(dw.loc["按 N 加权", "点估计(元)"]), 16.8, PRICE_TOL)
+    chk("文案权重", "P×N加权中位", float(dw.loc["按 P×N 加权", "点估计(元)"]), 37.38, PRICE_TOL)
+    chk("文案权重", "未加权(有付款文案子集)", float(dw.loc["有付款文案", "点估计(元)"]), 19.9, PRICE_TOL)
+    chk("文案权重", "有付款文案商品数", int(dw.loc["有付款文案", "商品数"]), 731)
+    chk("文案权重", "N加权样本量", int(dw.loc["按 N 加权", "商品数"]), 718)
+    chk("文案权重", "P×N加权样本量", int(dw.loc["按 P×N 加权", "商品数"]), 718)
+    chk("文案权重", "P×N加权分层区间宽度", float(dw.loc["按 P×N 加权", "分层区间宽度"]), 62.83, 0.01)
+    chk("文案权重", "未加权分层区间宽度", float(dw.loc["全部链接", "分层区间宽度"]), 5.0, 0.05)
+    chk("文案权重", "N加权分层区间宽度", float(dw.loc["按 N 加权", "分层区间宽度"]), 7.10, 0.01)
     pbd = read(os.path.join(tab, "mc_priceband_supply_vs_demand.csv")).set_index("价格带")
-    chk("需求侧", "100元以上金额占比%", float(pbd.loc["100元以上", "金额占比%"]), 23.77, TOL)
-    chk("需求侧", "0-10元件数占比%", float(pbd.loc["0-10元", "件数占比%"]), 30.59, TOL)
-    chk("需求侧", "0-10元商品数占比%", float(pbd.loc["0-10元", "商品数占比%"]), 21.95, TOL)
+    chk("文案权重", "100元以上P×N权重占比%", float(pbd.loc["100元以上", "P×N权重占比%"]), 23.73, 0.001)
+    chk("文案权重", "0-10元N权重占比%", float(pbd.loc["0-10元", "N权重占比%"]), 30.76, 0.001)
+    chk("文案权重", "0-10元商品数占比%", float(pbd.loc["0-10元", "商品数占比%"]), 22.17, 0.001)
     sf = read(os.path.join(tab, "mc_segment_form.csv")).set_index("商品形态")
     chk("分段", "浓缩小包装商品数", int(sf.loc["浓缩小包装", "商品数"]), 274)
     chk("分段", "即饮瓶罐装商品数", int(sf.loc["即饮瓶罐装", "商品数"]), 142)
@@ -392,20 +397,20 @@ def main():
     chk("分段", "未判定商品数", int(sf.loc["未判定", "商品数"]), 355)
     chk("分段", "浓缩小包装每100ml", float(sf.loc["浓缩小包装", "每100ml中位"]), 10.76, PRICE_TOL)
     chk("分段", "即饮瓶罐装每100ml", float(sf.loc["即饮瓶罐装", "每100ml中位"]), 1.88, PRICE_TOL)
-    chk("分段", "商用大包装每100ml", float(sf.loc["商用大包装", "每100ml中位"]), 3.29, PRICE_TOL)
+    chk("分段", "商用大包装每100ml", float(sf.loc["商用大包装", "每100ml中位"]), 3.295, 1e-8)
     kt = read(os.path.join(tab, "mc_segment_keyword_tiers.csv")).set_index("分段")
-    chk("分段", "低价入口件数占比%", float(kt.loc["低价入口", "付款件数下界占比%"]), 51.16, TOL)
-    chk("分段", "高价带金额占比%", float(kt.loc["高价带", "金额下界占比%"]), 36.14, TOL)
+    chk("分段", "低价入口N权重占比%", float(kt.loc["低价入口", "N权重占比%"]), 51.16, TOL)
+    chk("分段", "高价带P×N权重占比%", float(kt.loc["高价带", "P×N权重占比%"]), 36.14, TOL)
     st = read(os.path.join(tab, "mc_segment_tests.csv")).set_index("假设")
     chk("假设检验", "H1 判定", str(st.loc["H1", "判定"]), "未通过FDR")
     chk("假设检验", "H2 判定", str(st.loc["H2", "判定"]), "通过FDR")
     chk("假设检验", "H3 判定", str(st.loc["H3", "判定"]), "未通过FDR")
     chk("假设检验", "H7 判定", str(st.loc["H7", "判定"]), "通过FDR")
     hs = read(os.path.join(tab, "mc_demand_head_sensitivity.csv"))
-    h5 = hs[hs["情形"] == "去掉金额下界前 5 个商品"]
-    chk("需求侧", "去掉头部5个后金额加权中位", float(h5["金额加权中位(元)"].iloc[0]), 28.22, PRICE_TOL)
-    h20 = hs[hs["情形"] == "去掉金额下界前 20 个商品"]
-    chk("需求侧", "去掉头部20个后金额加权中位", float(h20["金额加权中位(元)"].iloc[0]), 23.6, PRICE_TOL)
+    h5 = hs[hs["情形"] == "去掉P×N权重前 5 个商品"]
+    chk("文案权重", "去掉头部5个后P×N加权中位", float(h5["P×N加权中位(元)"].iloc[0]), 28.22, PRICE_TOL)
+    h20 = hs[hs["情形"] == "去掉P×N权重前 20 个商品"]
+    chk("文案权重", "去掉头部20个后P×N加权中位", float(h20["P×N加权中位(元)"].iloc[0]), 23.6, PRICE_TOL)
 
     # ---------------- 两张效应表都必须自带「不可解释」说明（评审 M4/P1） ----------------
     # 为什么必须断言：mc_effect_comparison.csv 是读者最可能先打开的一张表，
@@ -459,8 +464,7 @@ def main():
         0.9725, 0.0001)
     chk("分类器审计", "店铺类型 kappa", round(float(ca.loc["店铺类型", "Cohen_kappa"]), 4),
         0.7348, 0.0001)
-    chk("分类器审计", "边界 kappa", round(float(ca.loc["品类边界", "Cohen_kappa"]), 4),
-        1.0, 0.0001)
+    chk("分类器审计", "单列边界标签禁止计算 kappa", int("品类边界" in ca.index), 0, 0)
     # 抽样条数必须够
     for classifier, n in [("商品形态", 50), ("店铺类型", 50)]:
         s = cm[(cm["分类器"] == classifier) & (cm["类别"] == "【合计】")]
@@ -493,8 +497,8 @@ def main():
     ci_lo = float(full["H7_效应量r_CI95下"].iloc[0])
     ci_hi = float(full["H7_效应量r_CI95上"].iloc[0])
     chk("H7稳健性", "效应量CI下界跨零", 1 if ci_lo < 0 < ci_hi else 0, 1, 0)
-    chk("H7稳健性", "效应量CI下界", round(ci_lo, 2), -0.19, 0.01)
-    chk("H7稳健性", "效应量CI上界", round(ci_hi, 2), 0.60, 0.01)
+    chk("H7稳健性", "效应量CI下界", ci_lo, -0.3353, 0.0001)
+    chk("H7稳健性", "效应量CI上界", ci_hi, 0.6343, 0.0001)
     # H7 必须在 mc_segment_tests.csv 里仍是「通过FDR」，但文档必须写明它不稳健
     seg_tests = read(os.path.join(tab, "mc_segment_tests.csv"))
     h7 = seg_tests[seg_tests["假设"] == "H7"]
@@ -509,7 +513,7 @@ def main():
         1 if any(i.startswith("D 跨天") for i in dc.index) else 0, 1)
     chk("同口径漂移", "跨天行不再占用缺批次的 C",
         1 if not any(i.startswith("C 跨天") for i in dc.index) else 0, 1)
-    chk("同口径漂移", "同日最早vs最晚 中位%", float(s1b["漂移绝对值中位%"]), 3.86, 0.01)
+    chk("同口径漂移", "同日最早vs最晚 中位%", float(s1b["漂移绝对值中位%"]), 5.40, 0.001)
     chk("同口径漂移", "同日近邻两批 中位%", float(s2r["漂移绝对值中位%"]), 4.01, 0.01)
     chk("同口径漂移", "跨天 中位%", float(cr["漂移绝对值中位%"]), 12.46, 0.01)
     chk("同口径漂移", "跨天 中位%", float(cr["漂移中位%"]), -12.46, 0.01)
@@ -676,299 +680,18 @@ def main():
     if len(spec_rows):
         base_row = sp[sp["口径"].astype(str).str.contains("全部商品")].iloc[0]
         norm_row = spec_rows.iloc[0]
-        chk("规格归一", "归一前后可比商品数相同",
-            int(norm_row["可比商品数"]), int(base_row["可比商品数"]), 0)
-        chk("规格归一", "归一前后价格变过占比相同",
-            round(float(norm_row["价格变过的占比%"]), 1),
-            round(float(base_row["价格变过的占比%"]), 1), 0)
-        chk("规格归一", "归一前后>30%占比相同",
-            round(float(norm_row["漂移>30%的占比%"]), 1),
-            round(float(base_row["漂移>30%的占比%"]), 1), 0)
+        chk("规格归一", "D 组共同链接", int(base_row["可比商品数"]), 209, 0)
+        chk("规格归一", "整件量与件数一致", int(norm_row["可比商品数"]), 51, 0)
+        chk("规格归一", "其中展示价变动", int(norm_row["价格变过的数量"]), 17, 0)
+        strict = sp[sp["口径"].str.contains("其中件数明确")].iloc[0]
+        chk("规格归一", "其中件数明确", int(strict["可比商品数"]), 22, 0)
+        chk("规格归一", "件数明确且展示价变化", int(strict["价格变过的数量"]), 4, 0)
 
-    # ---------------- 文档文本必须出现关键数字 ----------------
-    readme_path = os.path.join(ROOT, "README.md")
-    text = open(readme_path, encoding="utf-8").read()
-    summary_path = os.path.join(ROOT, "SUMMARY.md")
-    summary_text = open(summary_path, encoding="utf-8").read() if os.path.exists(summary_path) else ""
-
-    for needle in ["4367", "1340", "914", "893", "19.98", "4.50", "8.84", "1.0085",
-                   "0.1197", "99.22", "2.63", "2026-12-14 15:31",
-                   "10.76", "1.88", "81.25", "97.09", "65%", "6.7%", "20.10",
-                   "16.80", "37.38", "28.22", "未通过FDR", "57.4%", "60.2%",
-                   "已覆盖 7 个采样日", "不构成独立预注册",
-                   "计算可复现，采集不可复现", "供给侧", "四个必须先说清楚的边界", "四个最可靠的发现",
-                   "四点必须分清", "四条限定词", "19.98 变到 20.10", "4.50 变到 4.34",
-                   "12.80", "25.90", "18.90", "65.1%", "29.1%", "12-14 当天",
-                   "2.38×–3.16×", "主要不是同一批商品在普遍调价"]:
-        CHECKS.append(("文档引用", "README 含 [%s]" % needle, 1 if needle in text else 0, 1,
-                       needle in text))
-    for needle in ["4367", "914", "19.98", "4.50", "99.22", "10.76", "1.88", "81.25",
-                   "16.80", "37.38", "跨天复检已覆盖 7 个采样日", "2.38×–3.16×", "12.80",
-                   "25.90", "18.90", "有效 12 折", "4/12", "29.1%", "13 个跳变"]:
-        CHECKS.append(("文档引用", "SUMMARY 含 [%s]" % needle, 1 if needle in summary_text else 0, 1,
-                       needle in summary_text))
-    qa_path = os.path.join(ROOT, "docs", "INTERVIEW_QA.md")
-    qa_text = open(qa_path, encoding="utf-8").read() if os.path.exists(qa_path) else ""
-    for needle in ["10.76", "1.88", "81.25", "97.09", "65%", "13.3%", "20.10",
-                   "4 项基本一致 / 5 项小幅变化 / 5 项中等变化 / 4 项明显变化",
-                   "供给分布不是需求分布", "方法闭环、没有业务闭环",
-                   "已覆盖 7 个采样日", "不构成独立预注册", "2026-12-15 三个批次",
-                   "2026-12-17 两个批次", "2026-12-22 一个批次", "12-14 当天", "截至基线窗口",
-                   "2.38×–3.16×", "12.80", "25.90", "18.90", "29.1%", "68.2%"]:
-        CHECKS.append(("文档引用", "面试问答含 [%s]" % needle, 1 if needle in qa_text else 0, 1,
-                       needle in qa_text))
-    rp_path = os.path.join(ROOT, "docs", "RESUME_BULLETS.md")
-    rp_text = open(rp_path, encoding="utf-8").read() if os.path.exists(rp_path) else ""
-    for needle in ["15 个批次", "81.25", "99.22", "10.76", "1.88", "65%", "13.3%",
-                   "4 项基本一致 / 5 项小幅 / 5 项中等 / 4 项明显变化",
-                   "跨天复检"]:
-        CHECKS.append(("文档引用", "简历描述含 [%s]" % needle, 1 if needle in rp_text else 0, 1,
-                       needle in rp_text))
-
-    # 简历第 1 条写「单位成本口径」而不是「定价体制」；治理那条带分类器审计半句（评审 Q6）
-    for needle in ["单位成本口径", "形态 74%", "店铺类型 54%", "边界 51.4%",
-                   "下调品牌层与形态条数结论的可信度", "12.80", "25.90"]:
-        CHECKS.append(("简历口径", "简历描述含 [%s]" % needle, 1 if needle in rp_text else 0, 1,
-                       needle in rp_text))
-    CHECKS.append(("简历口径", "简历描述不再写「拆开定价体制」",
-                   1 if "拆开定价体制" not in rp_text else 0, 1,
-                   "拆开定价体制" not in rp_text))
-
-    # ---------------- 2.7 扩展口径结论句必须与同节敏感性表一致 ----------------
-    ss_main = ss.loc["主口径：标题含咖啡液"]
-    ss_ext = ss.loc["扩展上限：并入全部漏检候选"]
-    want_277 = "价格中枢从 %.2f 变到 %.2f，每 100ml 中位从 %.2f 变到 %.2f" % (
-        float(ss_main["价格中位"]), float(ss_ext["价格中位"]),
-        float(ss_main["每100ml中位"]), float(ss_ext["每100ml中位"]))
-    CHECKS.append(("文档引用", "README 2.7 结论句与扩展口径表一致 [%s]" % want_277,
-                   1 if want_277 in text else 0, 1, want_277 in text))
-    for bad in ["20.61", "4.39", "2.36×–2.98×", "2.36–2.98"]:
-        CHECKS.append(("文档引用", "README 不含错误数字 [%s]" % bad,
-                       1 if bad not in text else 0, 1, bad not in text))
-    for bad in ["20.61", "4.39", "2.36×–2.98×", "2.36–2.98"]:
-        for label__, body__ in [("SUMMARY", summary_text), ("面试问答", qa_text)]:
-            CHECKS.append(("文档引用", "%s 不含错误数字 [%s]" % (label__, bad),
-                           1 if bad not in body__ else 0, 1, bad not in body__))
-
-    # ---------------- 数量词标题必须与紧随清单条数一致 ----------------
-    # 背景：评审发现「两个边界」列 4 条、「三个最可靠的发现」列 4 条、
-    # 「三点」列 4 条、「三条限定词」列 4 条。数字校验锁不住这类编辑残留。
-    for rel__ in ["README.md", "SUMMARY.md", os.path.join("docs", "INTERVIEW_QA.md"),
-                  os.path.join("docs", "RESUME_BULLETS.md")]:
-        p__ = os.path.join(ROOT, rel__)
-        if not os.path.exists(p__):
-            continue
-        bad__ = count_list_mismatches(open(p__, encoding="utf-8").read().splitlines())
-        if not bad__:
-            CHECKS.append(("文档引用", "%s 数量词标题与清单条数一致" % rel__, 1, 1, True))
-        for ln__, claim__, cnt__, txt__ in bad__:
-            CHECKS.append(("文档引用", "%s:%d 声明 %d 条实际 %d 条 [%s]" % (rel__, ln__, claim__, cnt__, txt__),
-                           0, 1, False))
-
-    # ---------------- 批次数 / 时段数说法必须与 _batches.csv 一致（评审 Q2） ----------------
-    cn = {1: "一", 2: "两", 3: "三", 4: "四", 5: "五"}
-    date_phrases, slot_phrases = [], []
-    for dd in post_dates:
-        seq_d = [s for s in post_b if s[1].date() == dd]
-        ymd = dd.strftime("%Y-%m-%d")
-        md = dd.strftime("%m-%d")
-        date_phrases.append((ymd, "%s %s个批次" % (ymd, cn[len(seq_d)])))
-        slot_phrases.append((md, "%s %s个时段" % (md, cn[_count_slots(seq_d)])))
-    for label__, body__ in [("README", text), ("SUMMARY", summary_text), ("面试问答", qa_text)]:
-        for ymd, ph in date_phrases:
-            CHECKS.append(("批次联动", "%s 批次数与数据一致 [%s]" % (label__, ph),
-                           1 if ph in body__ else 0, 1, ph in body__))
-    for label__, body__ in [("README", text), ("SUMMARY", summary_text), ("面试问答", qa_text)]:
-        for md, ph in slot_phrases:
-            CHECKS.append(("批次联动", "%s 时段数与数据一致 [%s]" % (label__, ph),
-                           1 if ph in body__ else 0, 1, ph in body__))
-    missing_in_readme = [s[0] for s in starts if ("`%s`" % s[0]) not in text]
-    CHECKS.append(("批次联动", "README 2.1 清单覆盖 _batches.csv 全部批次",
-                   1 if not missing_in_readme else 0, 1, not missing_in_readme))
-
-    # ---------------- 文档内部计数必须一致（防止概述数字与自己的表对不上） ----------------
-    qa_count = len(re.findall(r"[*][*]Q[0-9]+[.]", qa_text))
-    m = re.search(r"([0-9]+) *条面试追问", summary_text)
-    summary_count = int(m.group(1)) if m else -1
-    chk("文档引用", "INTERVIEW_QA 问答条数", qa_count, 27, 0)
-    chk("文档引用", "SUMMARY 声明条数与问答条数一致", summary_count, qa_count, 0)
-
-    CHECKS.append(("文档引用", "README 声明数据截止时间", 1 if MC_CUTOFF in text else 0, 1,
-                   MC_CUTOFF in text))
-
-    # ---------------- H7 不得进入结论层与简历（评审 P6 的硬约束） ----------------
-    # 背景：H7 在留一法 15 折里有 4 折不通过 FDR、效应量区间跨零，
-    # 所以它是探索性观察。只要它出现在 SUMMARY 的结论表或简历描述里，
-    # 这个断言就会失败——防止「降级了但文案没跟着改」。
-    summary_rows = re.findall(r"^\|\s*(\d+)\s*\|", summary_text, flags=re.M)
-    concl_head = re.search(r"^##\s*([一二三四五六七八九十]+)条结论", summary_text, flags=re.M)
-    cn = {"一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9}
-    if concl_head:
-        want_n = cn.get(concl_head.group(1), -1)
-        chk("结论层", "SUMMARY 标题声明条数", want_n, len(summary_rows), 0)
-        chk("结论层", "SUMMARY 结论表行数与标题一致", len(summary_rows), want_n, 0)
-    # 取 SUMMARY 的结论表正文（从标题到下一个 ## 为止）
-    if concl_head:
-        tail = summary_text[concl_head.end():]
-        nxt = tail.find(chr(10) + "## ")
-        concl_body = tail[:nxt] if nxt >= 0 else tail
-        chk("结论层", "SUMMARY 结论层不含 H7", 1 if "H7" not in concl_body else 0, 1)
-    # 简历描述里同样不能出现 H7
-    rp_path = os.path.join(ROOT, "docs", "RESUME_BULLETS.md")
-    rp_all = open(rp_path, encoding="utf-8").read() if os.path.exists(rp_path) else ""
-    chk("结论层", "简历描述不含 H7", 1 if "H7" not in rp_all else 0, 1)
-    # 但 README 必须写明 H7 降级与留一法结果
-    for needle in ["留一法", "H7", "不进入结论层", "0.1459", "4 折"]:
-        CHECKS.append(("结论层", "README 含 H7 降级说明 [%s]" % needle,
-                       1 if needle in text else 0, 1, needle in text))
-    for needle in ["15 折 / 有效 12 折", "4/12", "是否有效折", "有效折是 12 折"]:
-        CHECKS.append(("结论层", "README 含 H7 有效折说明 [%s]" % needle,
-                       1 if needle in text else 0, 1, needle in text))
-    for needle in ["H7", "留一法"]:
-        CHECKS.append(("结论层", "SUMMARY 含 H7 降级说明 [%s]" % needle,
-                       1 if needle in summary_text else 0, 1, needle in summary_text))
-    for needle in ["有效 12 折", "4/12"]:
-        CHECKS.append(("结论层", "SUMMARY 含 H7 有效折口径 [%s]" % needle,
-                       1 if needle in summary_text else 0, 1, needle in summary_text))
-
-    # ---------------- README 必须与新产物表一致（评审 P5/P7/P9） ----------------
-    for needle in ["3.86", "5.14", "4.01", "12.46", "2–3 倍",
-                   "规格归一没有过滤掉任何一个商品", "多规格链接",
-                   "缺批次，尚未采集", "量级对照，不是统计推断",
-                   "同一个下午时段的两次近邻采样"]:
-        CHECKS.append(("跨天文档", "README 含 [%s]" % needle,
-                       1 if needle in text else 0, 1, needle in text))
-    for needle in ["12.46", "3.86%", "2–3 倍", "标注观测窗口"]:
-        CHECKS.append(("跨天文档", "SUMMARY 含 [%s]" % needle,
-                       1 if needle in summary_text else 0, 1, needle in summary_text))
-    for needle in ["91.4%", "92.7%", "57.4%", "60.2%", "317/347", "209/364",
-                   "只说明搜索结果集在重排，不等于价格或结论失效"]:
-        CHECKS.append(("跨天文档", "README 含复现率衰减 [%s]" % needle,
-                       1 if needle in text else 0, 1, needle in text))
-    for needle in ["91.4%", "92.7%", "不等于价格或结论失效"]:
-        CHECKS.append(("跨天文档", "SUMMARY 含复现率衰减 [%s]" % needle,
-                       1 if needle in summary_text else 0, 1, needle in summary_text))
-    for needle in ["3.9 七天固定 12 词面板", "35.25", "55.37", "53.82", "66.9%",
-                   "0.00%", "1.0 小时", "−12.47%", "京东同源", "12-17 一个时段",
-                   "68.2%", "−26.74%", "12-23 一个时段", "5.47%", "68.5%"]:
-        CHECKS.append(("跨天文档", "README 含七天面板 [%s]" % needle,
-                       1 if needle in text else 0, 1, needle in text))
-    for needle in ["七天固定 12 词面板", "35.25", "55.37", "29.7%–31.8%", "66.9%",
-                   "0.00%", "−12.47%", "12-17 一个时段", "68.2%", "12-23 一个时段",
-                   "68.5%", "5.47%"]:
-        CHECKS.append(("跨天文档", "SUMMARY 含七天面板 [%s]" % needle,
-                       1 if needle in summary_text else 0, 1, needle in summary_text))
-
-    # ---------------- 小节编号必须与文档顺序一致（避免「见 3.5」指错） ----------------
-    heads = re.findall(r"^###\s+(\d+\.\d+)\s", text, flags=re.M)
-    seq = [tuple(int(x) for x in h.split(".")) for h in heads]
-    ordered = all(seq[i] < seq[i + 1] for i in range(len(seq) - 1))
-    chk("文档引用", "README 小节编号递增且与顺序一致", 1 if ordered else 0, 1, ordered)
-    # 交叉引用「见 3.x」必须指向真实存在的小节
-    existing = set(heads)
-    bad_refs = []
-    for ref in re.findall(r"见\s*(\d+\.\d+)", text):
-        if ref not in existing:
-            bad_refs.append(ref)
-    chk("文档引用", "README 交叉引用都指向存在的小节",
-        1 if not bad_refs else 0, 1, not bad_refs)
-
-    # ---------------- 分类器审计的限定词必须留在文档里 ----------------
-    for needle in ["74.0%", "54.0%", "51.4%", "48.6%", "50.0%", "已知品牌",
-                   "不构成任何形式的人际标注一致性证据",
-                   "尚未完成"]:
-        CHECKS.append(("分类器审计", "README 含限定词 [%s]" % needle,
-                       1 if needle in text else 0, 1, needle in text))
-    for needle in ["51.4%", "74.0%", "54.0%"]:
-        CHECKS.append(("分类器审计", "SUMMARY 含 [%s]" % needle,
-                       1 if needle in summary_text else 0, 1, needle in summary_text))
-    for needle in ["仅限词典收录的品牌", "词典未收录品牌漏判见分类器审计"]:
-        CHECKS.append(("分类器审计", "SUMMARY 含品牌限定词 [%s]" % needle,
-                       1 if needle in summary_text else 0, 1, needle in summary_text))
-
-    # ---------------- 全库口径扫描（防止陈旧数字漏网） ----------------
-    # 背景：只看 README/SUMMARY 的数值是不够的——散文、源码注释、docstring
-    # 里也会留下旧口径（批次数量、窗口分钟数、「预注册」字样），
-    # 而且这些地方不会被 AUTO 表格覆盖，只靠人记必然反复漏网。
-    # 这里扫描全部 Markdown 与源码，命中与当前口径不一致的写法就报错。
-    stale_hits = []
-    scan_targets = [
-        os.path.join(ROOT, "README.md"),
-        os.path.join(ROOT, "SUMMARY.md"),
-        os.path.join(ROOT, "docs", "INTERVIEW_QA.md"),
-        os.path.join(ROOT, "docs", "RESUME_BULLETS.md"),
-    ]
-    src_dir = os.path.join(ROOT, "src")
-    for fn in sorted(os.listdir(src_dir)):
-        if fn.endswith(".py"):
-            scan_targets.append(os.path.join(src_dir, fn))
-    # 当前口径：批次数量、窗口分钟数由数据算出，不写死
-    n_waves = int(obs["wave"].nunique())
-    win_min = int(round(
-        (pd.to_datetime(obs["collected_at"].max()) -
-         pd.to_datetime(obs["collected_at"].min())).total_seconds() / 60))
-    # 允许出现的表述：这些数字是当前口径，不能误报
-    allow = {str(n_waves), str(win_min), str(len(obs)), str(len(sku)), str(len(scope))}
-    # 常见的历史口径写法（一旦出现即为陈旧）
-    stale_patterns = [
-        (r"共\s*14\s*个批次", "共 14 个批次（当前基线为 %d 个批次）" % n_waves),
-        (r"14\s*个批次", "14 个批次（当前基线为 %d 个批次）" % n_waves),
-        (r"55\s*分钟", "55 分钟（当前基线窗口为 %d 分钟）" % win_min),
-        (r"16:26", "16:26（基线窗口结束时间为 %s）" % str(obs["collected_at"].max())[:16]),
-        (r"891\s*个品类内商品", "891 个品类内商品（当前为 %d 个）" % len(scope)),
-        (r"912\s*个品类内", "912 个品类内（当前为 %d 个）" % len(scope)),
-        (r"3788\s*条观测", "3788 条观测（当前为 %d 条）" % len(obs)),
-        (r"1332\s*个商品", "1332 个商品（当前为 %d 个）" % len(sku)),
-        (r"每天\s*1\s*个时段", "每天 1 个时段（12-15 已不止一个时段）"),
-        (r"两个\s*12-15\s*批次", "两个 12-15 批次（12-15 已有三个批次）"),
-        (r"已完成\s*1\s*次复检", "已完成 1 次复检（已覆盖 7 个采样日）"),
-        (r"已完成\s*1\s*次跨天复检", "已完成 1 次跨天复检（已覆盖 7 个采样日）"),
-        (r"2\s*天\s*×\s*12\s*词", "2 天 × 12 词（现为 5 天 × 12 词 + 5 天 × 6 词）"),
-        (r"待 15:30 批次采集", "待 15:30 批次采集（12-15 15:30 缺批次）"),
-        (r"的\s*2\s*个定时批次", "的 2 个定时批次（12-15 三个 + 12-17 两个）"),
-        (r"1\s*次跨天复检", "1 次跨天复检（已覆盖 7 个采样日）"),
-        (r"2\.36\s*×?\s*[–~—-]\s*2\.98", "2.36–2.98（应为 2.38–3.16）"),
-        (r"变到\s*20\.61|变到\s*4\.39", "扩展口径错误数字（应为 19.98→20.10、4.50→4.34）"),
-        (r"不是同一批商品在调价", "「不是同一批商品在调价」（改为「主要不是同一批商品在普遍调价」）"),
-        (r"15\s*折中\s*4\s*折不通过", "15 折中 4 折（应为 15 折 / 有效 12 折，有效 12 折里 4 折不通过 4/12）"),
-        (r"(?<!当天)京东侧从\s*15:42\s*起持续", "京东限流未限定 12-14 当天"),
-        (r"预注册", "预注册（应改为「事先写在脚本里的假设 / 事后假设检验」）"),
-    ]
-    # 「正当提及」白名单：这些行里的旧数字不是陈旧口径，不该拦。
-    # 1) 明确否定或对照的说法（例：「基线窗口是 64 分钟，不是 55 分钟」）；
-    # 2) 具体某个历史批次自身的时间戳（例：某个批次 16:25:28–16:26:12 结束）；
-    # 3) 「不构成独立预注册」这类明确否定预注册的表述。
-    ALLOW_MARKERS = ["不是 55", "不是55", "不构成独立预注册", "独立预注册",
-                     "改为「事先写在脚本里的假设", "而非「事先预注册", "不是「事先预注册",
-                     "不能叫「预注册」", "不是独立预注册", "pre-registration"]
-    # 批次自身时间戳白名单：批次起止时间表里出现的 HH:MM
-    BATCH_TIME_ALLOW = re.compile(r"\|\s*\d{2}-\d{2}\s+\d{2}:\d{2}")
-    for path in scan_targets:
-        if not os.path.exists(path):
-            continue
-        # 扫描器自身的源码里含有全部模式串，扫描自己必然自我误报，排除。
-        if os.path.abspath(path) == os.path.abspath(__file__):
-            continue
-        rel = os.path.relpath(path, ROOT)
-        body = open(path, encoding="utf-8").read()
-        lines = body.splitlines()
-        for pat, msg in stale_patterns:
-            for m in re.finditer(pat, body):
-                line_no = body[:m.start()].count("\n") + 1
-                line = lines[line_no - 1] if line_no <= len(lines) else ""
-                if any(mk in line for mk in ALLOW_MARKERS):
-                    continue
-                # 批次清单表里的起止时间是各批次自身的事实，不是基线窗口口径
-                if pat == r"16:26" and BATCH_TIME_ALLOW.search(line):
-                    continue
-                stale_hits.append("%s:%d %s" % (rel, line_no, msg))
-    for hit in stale_hits:
-        CHECKS.append(("全库口径扫描", "陈旧口径 [%s]" % hit, 1, 0, False))
-
-    # ---------------- README 自动表格必须是最新的 ----------------
-    rebuilt = build_readme.render(text)
-    CHECKS.append(("自动表格", "README 表格与当前数据一致", 1 if rebuilt == text else 0, 1,
-                   rebuilt == text))
+    import verify_evidence
+    verify_evidence.check_data(chk, tb, obs, ROOT)
+    verify_evidence.check_documents(chk, ROOT, count_list_mismatches)
+    for filename, valid in build_readme.check_documents().items():
+        chk("文档生成", filename, int(valid), 1, 0)
 
     failed = [c for c in CHECKS if not c[4]]
     print("=" * 66)
@@ -982,9 +705,9 @@ def main():
                 cur = section
             print("  ✗ %s: 实际 %s / 文档写 %s" % (name, got, want))
         print()
-        print("请同步 README（可运行 python src/build_readme.py）并更新本文档里的期望值。")
+        print("请核对原始记录、计算逻辑和发布说明，确认变更原因后再调整快照。")
         return 1
-    print("全部一致。README 与 SUMMARY 的关键数字均可由仓库内数据重算。")
+    print("已登记的数据断言、文档生成块和表述约束通过。")
     return 0
 
 

@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>咖啡液 · 竞品核价工作台</title>
+<style>@@CSS@@</style>
+</head>
+<body>
+<a href="#main" class="skip">跳到正文</a>
+<header>
+<div class="shell mast">
+  <a class="brand" href="#main"><svg viewBox="0 0 40 40" width="32" height="32" aria-hidden="true"><rect width="40" height="40" fill="#145746" rx="12"/><ellipse transform="rotate(36 20 20)" cx="20" cy="20" rx="9" ry="14" fill="#f7efdf"/><path d="M28 8 C12 14 26 25 11 32" fill="none" stroke="#145746" stroke-width="2.5"/></svg>咖啡液研究</a>
+  <nav aria-label="报告目录"><a href="#review">竞品核价</a><a href="#structure">价格带</a><a href="#form">包装形态</a><a href="#time">跨天复检</a><a href="#audit">数据边界</a></nav>
+  <button class="outline" id="print" type="button">打印报告</button>
+</div>
+</header>
+<main id="main" class="shell">
+<noscript>交互需要 JavaScript。可在仓库根目录打开 SUMMARY.md 查看核心结果。</noscript>
+<section class="hero">
+ <div class="intro">
+  <p class="eyebrow"><span class="dot"></span>电商运营案例　/　淘宝 · 京东</p>
+  <h1>同样写着 32 杯，<br><em id="heroPrice"></em> 元能跟吗？</h1>
+  <p id="introText"></p>
+  <div class="quick"><a class="btn" href="#review">查看核价清单 <span>↓</span></a><a class="link" href="#time">复查跨天价格 ↘</a></div>
+ </div>
+ <div class="heroArt" aria-hidden="true">
+ <svg viewBox="0 0 480 330" width="480" height="330" fill="none">
+ <defs>
+  <linearGradient id="lid" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff5da"/><stop offset="1" stop-color="#d7be93"/></linearGradient>
+  <linearGradient id="pod"><stop stop-color="#0b392e"/><stop offset=".6" stop-color="#328367"/><stop offset="1" stop-color="#0f5544"/></linearGradient>
+  <pattern id="paper" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".7" fill="#945125" opacity=".36"/></pattern>
+ </defs>
+ <circle cx="236" cy="155" r="145" fill="#e5e5d3"/>
+ <circle cx="236" cy="155" r="137" stroke="#fffbee" stroke-width="1.5" stroke-dasharray="2 6"/>
+ <ellipse cx="248" cy="270" rx="175" ry="22" fill="#bdbba3" opacity=".52"/>
+ <g stroke="#214438" stroke-width="2" stroke-linejoin="round">
+  <path d="M139 62L237 32L387 79L287 112Z" fill="#ffe9bc"/>
+  <path d="M287 112L387 79V232L287 271Z" fill="#c9a578"/>
+  <path d="M287 112L387 79V232L287 271Z" fill="url(#paper)"/>
+  <path d="M139 62L287 112V271L139 215Z" fill="#f8d69a"/>
+  <path d="M139 161L287 214V271L139 215Z" fill="#145746"/>
+  <path d="M186 48L336 96L336 124" stroke-width="16" stroke="#bf592d"/>
+  <path d="M186 48L336 96" stroke-width="1.5" stroke-dasharray="5 3" stroke="#f7d6a9"/>
+  <path d="M367 144v59m-6-57v59m-10-56v59m-7-56v59m-5-57v59m-11-55v59m-3-58v59m-7-56v59" stroke-width="3"/>
+ </g>
+ <g transform="matrix(1 .35 0 1 157 98)" fill="#173e32">
+  <text font-family="Georgia,serif" font-size="30" font-weight="bold" y="19">Coffee</text>
+  <text font-family="Georgia,serif" font-size="27" font-style="italic" y="49">Extract</text>
+  <path d="M0 61H110" stroke="#174737"/>
+  <text font-family="Arial,sans-serif" font-size="15" letter-spacing="1" y="100" fill="#f8e9cc">18 mL × 32</text>
+ </g>
+ <g transform="rotate(-13 125 224)" stroke="#123f34" stroke-width="2">
+  <path d="M66 199L77 257C80 287 169 287 173 257L184 199Z" fill="url(#pod)"/>
+  <ellipse cx="125" cy="199" rx="63" ry="25" fill="url(#lid)"/>
+  <ellipse cx="125" cy="199" rx="51" ry="18" stroke="#b39567" stroke-dasharray="3 3"/>
+  <ellipse cx="125" cy="199" rx="21" ry="10" fill="#773e25" stroke="none"/>
+  <path d="M105 199C125 208 128 190 145 199" stroke="#f8d798"/>
+  <path d="M99 233L103 261m13-25 2 29m14-29 -1 29m15-32 -3 28" stroke="#92b69b" opacity=".72"/>
+ </g>
+ <g transform="rotate(12 370 251)">
+  <rect x="314" y="222" width="120" height="60" rx="7" fill="#fffaf0" stroke="#9a4823" stroke-width="2"/>
+  <circle cx="326" cy="251" r="4" fill="#d7bd93"/>
+  <path d="M324 251Q294 229 307 199" stroke="#9a4823" stroke-width="2"/>
+  <text x="378" y="263" text-anchor="middle" fill="#a34924" font-family="Georgia,serif" font-weight="bold" font-size="30" id="tagPrice"></text>
+ </g>
+ </svg>
+ <span>标称规格示意　·　默认选项待核</span>
+ </div>
+</section>
+<div class="overview" id="overview"></div>
+
+<section id="review" class="block">
+ <div class="sectionhead"><div><span class="label">01　/　核价清单</span><h2>哪些报价值得回查？</h2></div>
+  <div class="actions"><button type="button" id="example" class="outline">回到 32 杯案例</button><button type="button" id="download" class="btn">导出全部 CSV ↓</button></div>
+ </div>
+ <div class="desk">
+ <div class="queue">
+  <label for="group">筛选品牌与标称规格</label>
+  <select id="group"></select>
+  <div id="range" aria-live="polite"></div>
+  <div class="titles"><span>店名 / ID 尾号</span><span>展示价（元）</span><span>展示次数</span></div>
+  <div id="list" aria-label="选择待核链接"></div>
+  <p class="note" id="duplicate"></p>
+  <p class="micro">同一品牌、标称单件毫升量和件数相同的链接放在一组。口味、赠品、包装和资格仍需确认。条形长度按本组最高价缩放。</p>
+ </div>
+ <div class="inspect">
+  <div class="cap"><strong>单条复核</strong><span class="status" id="status"></span></div>
+  <h3 id="itemTitle"></h3>
+  <p class="meta" id="detail"></p>
+  <details id="record"><summary>核对最早一行数据</summary><p class="micro" id="source"></p></details>
+  <div class="formgrid">
+   <label class="wide">核对结果<select id="state" data-entry>
+    <option>待核</option><option>同规格同条件</option><option>规格不同</option><option>优惠条件不同</option><option>同店疑似重复</option><option>信息不足</option>
+   </select></label>
+   <label>到手总价（含运费，元）<input type="number" id="paid" min="0.01" step="0.01" inputmode="decimal" placeholder="待核实" data-entry></label>
+   <label>实际件数<input type="number" id="count" min="1" max="100000" step="1" inputmode="numeric" placeholder="待核实" data-entry></label>
+   <label class="wide">时间、地区、优惠条件和证据位置<textarea rows="2" id="memo" maxlength="600" data-entry placeholder="记录所选口味、规格、优惠资格和复核依据"></textarea></label>
+  </div>
+  <output id="unit" aria-live="polite"></output>
+  <p class="micro" id="saved" role="status"></p>
+ </div>
+ </div>
+ <p class="subtle">填写内容只保留在当前页面。切换链接会保留记录，刷新或关闭会清空。离开前请导出 CSV，勿填写账号或收货地址。</p>
+</section>
+
+<section id="structure" class="block">
+ <div class="sectionhead"><div><span class="label">02　/　价格带</span><h2>20 元上下，各有多少链接？</h2></div>
+ <label>选择统计口径<select id="scenario"></select></label></div>
+ <div class="split">
+  <div class="panel"><h3>六个价格带的链接数量</h3><p class="micro" id="bandHint"></p><div id="bandRows"></div></div>
+  <div class="panel tinted"><div class="cap"><strong>低于 20 元</strong><span class="status" id="scenarioName"></span></div>
+   <div id="share" aria-live="polite"></div>
+   <div id="scaleBar" class="scale"></div><div class="marks"><span>0%</span><span>50%</span><span>100%</span></div>
+   <p id="thresholdNote"></p><p class="note">价格带能帮助挑选核查对象。要判断活动机会，还需要流量、支付转化、退款、毛利和库存。</p>
+  </div>
+ </div>
+ <details class="more"><summary>看付款文案如何改变加权结果</summary>
+ <p class="micro" id="weightNote"></p><div class="scroll"><table id="weightTable"></table></div>
+ <p class="micro">N 是最早一行的“人付款”文案数值，P 是链接中位展示价。加号表示文案截断。统计周期未知，无法推算成交额。P×N 会额外增加高价链接权重，结果只作敏感性检查。</p>
+ </details>
+</section>
+
+<section id="form" class="block">
+ <div class="sectionhead"><div><span class="label">03　/　换算覆盖</span><h2>一盒多少钱，一杯又是多少钱？</h2></div>
+ <label>选择规格证据<select id="formFilter"><option>整件量可算</option><option>仅件数明确</option><option>仅推定单件</option><option>再剔除质量标记</option></select></label></div>
+ <p class="lede">先看可换算的分母。大包装可能由标题推定为单件，缺少浓度和冲调比例时，每 100 ml 展示价无法代表饮用一杯的成本。</p>
+ <div id="forms" class="panel" aria-live="polite"></div>
+ <p class="subtle">仅淘宝，单位为元。小样本保留点值供核查，不作报价依据。只含重量信息的包装另按克计算，不做克与毫升之间的换算。</p>
+</section>
+
+<section id="time" class="block">
+ <div class="sectionhead"><div><span class="label">04　/　跨天复检</span><h2>搜索页变贵，原来的链接也涨价吗？</h2></div></div>
+ <div class="controls"><label>平台<select id="platform"><option>淘宝</option><option>京东</option></select></label>
+ <label>两次采集<select id="pair"></select></label>
+ <label>链接范围<select id="scope"><option>完整结果页</option><option>标题含咖啡液</option></select></label></div>
+ <div class="panel">
+  <p id="pairLabel" class="micro"></p>
+  <div id="bridge"></div>
+  <div id="matched" aria-live="polite"></div>
+  <p id="components" class="note"></p>
+  <p class="micro">四栏按链接等权。三段相加只用于核对总差，无法识别换入链接、广告或真实调价各自的因果贡献。中间两栏比较两个中位数，逐个链接的差额中位另算。</p>
+ </div>
+ <details class="more"><summary>完整结果页的广告标记、页深与规格核查</summary>
+  <p id="diagnostic"></p><p id="pageNote" class="micro"></p>
+  <p class="micro">本栏始终使用完整结果页。广告行重加权只改变广告与非广告比例，前后均取累计权重首次达到 50% 的值。标题规格匹配仍需复核默认 SKU。</p>
+ </details>
+ <details class="more" id="waveView"><summary>逐波次查看展示价、广告占比和链接数</summary>
+  <div id="metricTabs" class="actions"><button type="button" data-metric="价格中位">展示行中位价</button><button type="button" data-metric="广告位占比%">广告标记占比</button><button type="button" data-metric="唯一商品数">去重链接数</button></div>
+  <p class="micro">可拖动或用左右方向键调整角度。数值以图下标签为准，所选对照的两次采集以橙色显示。</p>
+  <div class="stage" id="stage" tabindex="0" aria-label="按左右键旋转柱图"><div class="scene" id="scene"><div id="bars"></div></div></div>
+  <div id="waveLabels"></div>
+ </details>
+</section>
+
+<section id="audit" class="block">
+ <div class="sectionhead"><div><span class="label">05　/　证据边界</span><h2>哪些判断还要补证据？</h2></div></div>
+ <div class="split">
+  <article class="panel"><h3>标题与店名只能提供线索</h3><div id="auditRows"></div>
+  <p class="micro">形态及品牌分层是分层抽样，历史表头“店铺类型”指品牌分层。品类边界混合了候选抽样和标题命中抽样。样本内相符率不能当作总体准确率。</p></article>
+  <article class="panel" id="reproduce"><h3>跨天与统计推断</h3><p id="calendar"></p><p id="robust"></p>
+  <p class="micro">扩采计划为 12-19 → 01-08 共 21 个自然日，每天 15:00 一个时点。实际观测以登记清单为准。缺失批次不填零，单时点无法区分日期与时刻影响。</p></article>
+ </div>
+ <details class="more"><summary>追溯来源与复现</summary><p>基线来自 2026-12-14 15:31:07 至 16:35:14 的淘宝和京东搜索页。基线后的 12 批不进入基线。原始批次、静态表和计算脚本均在项目仓库。下载项目后在根目录运行以下命令。</p>
+ <pre>python -m pip install -r requirements.txt
+python run_pipeline.py --check</pre>
+ <p class="micro">关键表　mc_price_review.csv、mc_price_threshold.csv、mc_form_sensitivity.csv、mc_multiday_composition.csv、mc_multiday_sensitivity.csv。全部指标可在项目的 output/tables 目录查找。</p>
+ </details>
+</section>
+<footer><span>咖啡液竞品核价　/　公开搜索结果样本</span><a href="#main">返回顶部 ↑</a></footer>
+</main>
+<script>
+const DATA = @@DATA@@;
+@@JS@@
+</script>
+</body>
+</html>

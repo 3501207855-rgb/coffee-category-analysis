@@ -33,6 +33,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import analyze  # noqa: E402  复用阶段一解析口径与字体回退
 import pandas as pd
+import build_multichannel as bm
 import matplotlib
 
 matplotlib.use("Agg")
@@ -84,7 +85,7 @@ def load_processed():
     obs = pd.read_csv(OBS_CSV, dtype=str, encoding="utf-8-sig")
     for d in (sku, obs):
         for c in ["price", "sales_min", "price_per_100ml", "price_per_100g",
-                  "price_per_kg", "total_ml", "total_g", "is_promo", "is_ad",
+                  "price_per_kg", "unit_ml", "unit_count", "unit_g", "total_ml", "total_g", "is_promo", "is_ad",
                   "is_b2b", "in_scope", "keyword_hits", "slot_id", "hour"]:
             if c in d.columns:
                 d[c] = pd.to_numeric(d[c], errors="coerce")
@@ -284,21 +285,32 @@ def compute_effect_comparison(drift, sel):
         rows.append({"效应": "不可解释的原因", "度量": "为什么这个倍数不能当结论用",
                      "值": None,
                      "可比性说明": "① 样本单位不同（词 vs 批次）；② 采样时间因子的取值范围被压缩到 64 分钟，"
-                                   "测不到跨天差异；③ 咖啡液一词在这 64 分钟内的批次中位就从 11.36 涨到 15.06"
+                                   "测不到跨天差异；③ 咖啡液一词在这 64 分钟内的批次中位范围为 11.36 至 15.06"
                                    "（漂移 0.3048），与「时间效应很小」自相矛盾；"
                                    "④ 因此本项目不下「选词比选时重要」的结论，"
                                    "跨天数据积累到多天多时点后重算再定"})
     return pd.DataFrame(rows)
 
 
+def keyword_items(obs):
+    """每个词内独立按链接取中位价。同一链接可以出现在多个词下。"""
+    keys = ["platform", "keyword", "item_id"]
+    frame = obs.sort_values(["collected_at", "source_file", *keys])
+    first = frame.drop_duplicates(keys).set_index(keys)
+    first["price"] = frame.groupby(keys)["price"].median()
+    return first[first.in_scope.eq(1)].reset_index()
+
+
 def compute_matched_keyword_price(sku):
-    """同关键词配对的两平台价格比较"""
+    """入参为 keyword_items 生成的词内链接表。"""
     kw_med = (sku[sku["price"].notna()]
               .groupby(["platform", "keyword"])
               .agg(sku=("price", "size"), 价格中位=("price", "median"))
               .reset_index())
     piv = kw_med.pivot(index="keyword", columns="platform", values="价格中位")
     cnt = kw_med.pivot(index="keyword", columns="platform", values="sku")
+    if not {"taobao", "jd"} <= set(piv.columns):
+        return pd.DataFrame()
     common = piv.dropna()
     if set(["taobao", "jd"]).issubset(piv.columns):
         common = common[(cnt.loc[common.index, "taobao"] >= 3) & (cnt.loc[common.index, "jd"] >= 3)]
@@ -324,8 +336,7 @@ P1_INSCOPE = os.path.join(ROOT, "data", "processed", "coffee_inscope.csv")
 # 因此"阶段二 vs 阶段一"的指标变化里混着两股力：
 #   采样框变化（换搜索词） + 批次变化（同一批词反复采、结果集轮换）。
 # 复检表把两股力拆开：中间一列用"阶段二里同样这 12 个词"的样本，
-# 它与阶段一同框，因此同框列 vs 阶段一列 = 纯批次效应；
-# 全框列 vs 同框列 = 纯采样框效应。
+# 两段差值依赖观察顺序，同一链接可能跨词重复。不可解释为纯批次效应。
 P1_KEYWORDS = ["咖啡液", "咖啡液 1kg", "冷萃咖啡液", "咖啡液胶囊", "咖啡液商用", "意式咖啡液",
                "咖啡液 家用", "咖啡液 瓶装", "浓缩咖啡液", "加浓美式", "速溶咖啡液", "浓缩液"]
 
@@ -336,6 +347,8 @@ def _rel_change(v1, v2):
         a, b = float(v1), float(v2)
     except (TypeError, ValueError):
         return None
+    if pd.isna(a) or pd.isna(b):
+        return None
     if a == b:
         return 0.0
     base = max(abs(a), abs(b))
@@ -343,7 +356,7 @@ def _rel_change(v1, v2):
 
 
 def _grade(rel):
-    if rel is None:
+    if pd.isna(rel):
         return "不可比"
     if rel <= 0.05:
         return "基本一致"
@@ -367,10 +380,8 @@ def compute_phase1_recheck(mc_sku, mc_obs, p1_path=None):
     p2_all = mc_sku[mc_sku["platform"] == "taobao"].copy()
     # 同框样本必须从"观测级"取：商品级表的 keyword 是首次命中的搜索词，
     # 直接用 keyword 列过滤会漏掉那些先被别的词命中、后被这 12 个词命中的商品。
-    same_obs = mc_obs[(mc_obs["platform"] == "taobao")
-                      & (mc_obs["keyword"].isin(P1_KEYWORDS))
-                      & (mc_obs["in_scope"] == 1)]
-    p2_same = same_obs.drop_duplicates(subset=["item_id"]).copy()
+    same_obs = mc_obs[(mc_obs["platform"] == "taobao") & mc_obs.keyword.isin(P1_KEYWORDS)]
+    _, p2_same = bm.build_sku_scope(same_obs)
 
     rows = []
 
@@ -433,7 +444,7 @@ def compute_phase1_recheck(mc_sku, mc_obs, p1_path=None):
 
     add("独立小包装 SKU 数", small_pack(p1), small_pack(p2_same), small_pack(p2_all), "杯+条+颗")
     for w in ["阿拉比卡", "鲜萃", "冷萃", "0糖0脂", "进口", "榛果"]:
-        add("主张溢价[%s]" % w, claim_mult(p1, w), claim_mult(p2_same, w),
+        add("标题词价差[%s]" % w, claim_mult(p1, w), claim_mult(p2_same, w),
             claim_mult(p2_all, w), "价差倍数")
 
     df = pd.DataFrame(rows)
@@ -443,13 +454,9 @@ def compute_phase1_recheck(mc_sku, mc_obs, p1_path=None):
                      "每100g 可算样本", "100元以上 SKU 数", "独立小包装 SKU 数"}
     df["指标类型"] = df["指标"].map(lambda x: "规模类" if x in scale_metrics else "结论类")
     df["总变化幅度"] = df.apply(lambda r: _rel_change(r["阶段一_12词1批"], r["阶段二_48词全框"]), axis=1)
-    df["批次效应幅度"] = df.apply(lambda r: _rel_change(r["阶段一_12词1批"], r["阶段二_同12词多批"]), axis=1)
-    df["采样框效应幅度"] = df.apply(lambda r: _rel_change(r["阶段二_同12词多批"], r["阶段二_48词全框"]), axis=1)
+    df["同词多批相对差"] = df.apply(lambda r: _rel_change(r["阶段一_12词1批"], r["阶段二_同12词多批"]), axis=1)
+    df["扩词相对差"] = df.apply(lambda r: _rel_change(r["阶段二_同12词多批"], r["阶段二_48词全框"]), axis=1)
     df["总变化评级"] = df["总变化幅度"].map(_grade)
-    df["主导力量"] = df.apply(
-        lambda r: "不可比" if r["总变化幅度"] is None
-        else ("无法拆分" if (r["批次效应幅度"] is None or r["采样框效应幅度"] is None)
-              else ("批次效应" if r["批次效应幅度"] >= r["采样框效应幅度"] else "采样框效应")), axis=1)
     return df
 
 
@@ -496,6 +503,7 @@ def main():
     print(f"品类内商品级样本 {len(sku)}（{', '.join(label(p) for p in platforms)}）；"
           f"观测级样本 {len(obs)}；采样批次 {obs['wave'].nunique()}；时段 {obs['slot_id'].nunique()}")
 
+    per_keyword = keyword_items(obs)
     # ---------------- 1. 平台画像 ----------------
     rows = []
     for p in platforms:
@@ -507,13 +515,13 @@ def main():
         rows.append({
             "平台": label(p),
             "品类内SKU": len(sub),
-            "覆盖关键词数": sub["keyword"].nunique(),
+            "覆盖关键词数": per_keyword.loc[per_keyword.platform.eq(p), "keyword"].nunique(),
             "价格中位": round(sub["price"].median(), 2) if sub["price"].notna().any() else None,
             "价格均值": round(sub["price"].mean(), 2) if sub["price"].notna().any() else None,
             "价格下界": sub["price"].min(),
             "价格上界": sub["price"].max(),
-            "销量下界中位": sub["sales_min"].median(),
-            "推广位占比": round((sub["is_promo"] == 1).mean(), 3),
+            "付款文案数值中位": sub["sales_min"].median(),
+            "首次为广告位占比": round((sub["is_ad"] == 1).mean(), 3),
             "品牌层SKU": len(brands),
             "长尾店铺SKU": int((sub["brand_tier"] == "长尾店铺").sum()),
             "未识别SKU": int((sub["brand_tier"] == "未识别").sum()),
@@ -532,7 +540,7 @@ def main():
     print(summary.to_string(index=False))
 
     # ---------------- 2. 同关键词配对的价格对比 ----------------
-    matched = compute_matched_keyword_price(sku)
+    matched = compute_matched_keyword_price(per_keyword)
     if len(matched):
         save_csv(matched, "mc_matched_keyword_price.csv")
         print()
@@ -613,11 +621,11 @@ def main():
     print(conc.to_string(index=False) if len(conc) else "   样本不足")
 
     # ---------------- 5. 关键词覆盖 ----------------
-    kc = (sku.groupby(["platform", "keyword"])
+    kc = (per_keyword.groupby(["platform", "keyword"])
           .agg(SKU数=("price", "size"), 价格中位=("price", "median"),
-               销量下界中位=("sales_min", "median")).round(2).reset_index())
+               付款文案数值中位=("sales_min", "median")).round(2).reset_index())
     kc["平台"] = kc["platform"].map(label)
-    kc = kc[["平台", "platform", "keyword", "SKU数", "价格中位", "销量下界中位"]]
+    kc = kc[["平台", "platform", "keyword", "SKU数", "价格中位", "付款文案数值中位"]]
     save_csv(kc, "mc_keyword_coverage.csv")
 
     # ---------------- 6. 多时段稳定性 ----------------
@@ -716,13 +724,13 @@ def main():
             sub = sku[(sku["platform"] == p) & sku["price"].notna()]
             axes[0][0].hist(sub["price"], bins=25, alpha=0.55, label=label(p), color=colors.get(p))
         axes[0][0].set_title("价格分布（元，品类内）")
-        axes[0][0].set_xlabel("实付价")
+        axes[0][0].set_xlabel("展示价")
         axes[0][0].legend()
 
         if len(pb):
             pivpb = pb.pivot(index="价格带", columns="平台", values="占比").reindex(PRICE_BANDS)
-            pivpb.plot(kind="bar", stacked=True, ax=axes[0][1], colormap="YlOrBr")
-            axes[0][1].set_title("价格带结构（占比）")
+            pivpb.plot(kind="bar", ax=axes[0][1], color=[colors[p] for p in pivpb.columns])
+            axes[0][1].set_title("平台内价格带占比（分母分别计算）")
             axes[0][1].set_xlabel("")
             axes[0][1].tick_params(axis="x", rotation=25)
             axes[0][1].legend(title="平台", fontsize=8)

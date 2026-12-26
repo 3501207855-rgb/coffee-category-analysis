@@ -22,6 +22,7 @@ import sys
 import numpy as np
 import pandas as pd
 
+import build_multichannel as bm
 import audit_scope_boundary  # noqa: E402  品类边界候选规则与审计口径共用
 import quality  # noqa: E402  商品形态判定
 
@@ -49,7 +50,8 @@ def bootstrap_median_ci(values, n_boot=BOOT_N, seed=BOOT_SEED, alpha=0.05):
     v = np.sort(v)
     if len(v) < 5:
         # 返回 4 元组，与调用方的解包保持一致
-        return float("nan"), float("nan"), float("nan"), len(v)
+        med = float(np.median(v)) if len(v) else float("nan")
+        return med, float("nan"), float("nan"), len(v)
     rng = np.random.default_rng(seed)
     idx = rng.integers(0, len(v), size=(n_boot, len(v)))
     meds = np.median(v[idx], axis=1)
@@ -66,44 +68,16 @@ def load():
 
 
 def sku_level(df):
-    """商品层去重：同一商品取首次观测，用于中位数与 bootstrap。
-
-    保留标记列的"最坏值"：只要有一条观测可疑，该商品就算可疑。
-    """
-    # 价格类字段取「同一商品各次观测的中位数」，其余取最早一次观测的非空值。
-    # 规则必须与 build_multichannel 的商品层口径一致，否则两套口径会给出不同的商品级价格。
-    agg = {
-        "title": "first",
-        "unit_name": "first",
-        "spec_value": "median",
-        "spec_unit": "first",
-        "price": "median",
-        "price_per_100ml": "median",
-        "price_per_100g": "median",
-        "brand": "first",
-        "keyword": "first",
-        "total_ml": "median",
-        "total_g": "median",
-        "suspect_price": "max",
-        "suspect_unit_cost": "max",
-        "suspect_ad_low": "max",
-        "suspect_any": "max",
-        "is_expiry": "max",
-        "shop_type": "first",
-        "promo_state": "first",
-        "is_ad": "first",
-        "in_scope": "max",
-    }
-    cols = {k: v for k, v in agg.items() if k in df.columns}
-    out = df.sort_values("collected_at").groupby(["platform", "item_id"], as_index=False).agg(cols)
-    return out
+    """与主表和留一法共用唯一的链接聚合规则。"""
+    return bm.build_sku_scope(df)[0]
 
 
 def pct_bootstrap(values, n_boot=BOOT_N, seed=BOOT_SEED):
     """占比的 bootstrap 区间。"""
     v = np.asarray([1 if x else 0 for x in values], dtype=float)
     if len(v) < 5:
-        return float("nan"), float("nan"), float("nan"), len(v)
+        med = float(np.median(v)) if len(v) else float("nan")
+        return med, float("nan"), float("nan"), len(v)
     rng = np.random.default_rng(seed)
     idx = rng.integers(0, len(v), size=(n_boot, len(v)))
     means = v[idx].mean(axis=1)
@@ -148,7 +122,7 @@ def build_sensitivity(obs, sku):
                 "每100g中位": round(gmed, 2) if gn else None,
                 "每100g_CI95下": round(glo, 2) if gn else None,
                 "每100g_CI95上": round(ghi, 2) if gn else None,
-                "可信等级": "结论" if (plat == "taobao" and n >= 30) else "线索",
+                "样本提示": "淘宝 n≥30" if (plat == "taobao" and n >= 30) else "小样本",
             })
     return pd.DataFrame(rows)
 
@@ -191,7 +165,7 @@ def build_expiry_promo(sku):
                 "每100ml中位": round(med, 2) if n else None,
                 "每100ml_CI95下": round(lo, 2) if n else None,
                 "每100ml_CI95上": round(hi, 2) if n else None,
-                "可信等级": "结论" if n >= 30 else "线索",
+                "样本提示": "n≥30" if n >= 30 else "小样本",
             })
     return pd.DataFrame(rows)
 
@@ -201,7 +175,7 @@ def build_official_dealer(sku):
     ins = sku[sku["in_scope"] == 1].copy()
     rows = []
     for plat in ["taobao", "jd"]:
-        for stype in ["官方", "经销商", "未判定"]:
+        for stype in ["店名命中品牌及官方类标识", "其他已识别品牌链接", "未判定"]:
             sub = ins[(ins["platform"] == plat) & (ins["shop_type"] == stype)]
             if len(sub) == 0:
                 continue
@@ -216,7 +190,7 @@ def build_official_dealer(sku):
                 "每100ml中位": round(med, 2) if n else None,
                 "每100ml_CI95下": round(lo, 2) if n else None,
                 "每100ml_CI95上": round(hi, 2) if n else None,
-                "可信等级": "结论" if (plat == "taobao" and n >= 30) else "线索",
+                "样本提示": "淘宝 n≥30" if (plat == "taobao" and n >= 30) else "小样本",
             })
     return pd.DataFrame(rows)
 
@@ -247,7 +221,7 @@ def build_bootstrap_ci(sku):
             "区间宽度": round(hi - lo, 2) if n else None,
             "重采样次数": BOOT_N,
             "随机种子": BOOT_SEED,
-            "可信等级": "结论" if (plat == "taobao" and n >= 30) else "线索",
+            "样本提示": "淘宝 n≥30" if (plat == "taobao" and n >= 30) else "小样本",
         })
     return pd.DataFrame(rows)
 
@@ -332,7 +306,7 @@ def build_fair_effects(obs):
          "离散度均值": round(float(np.mean(time_disp)), 4),
          "离散度最小": round(float(np.min(time_disp)), 4),
          "离散度最大": round(float(np.max(time_disp)), 4),
-         "可比性说明": "12 个被重复采样的词，各 3-4 个批次"},
+         "可比性说明": f"{len(time_disp)} 个重复词，每词 {min(r['批次数'] for r in detail_time)}–{max(r['批次数'] for r in detail_time)} 个批次"},
         {"效应": "关键词选择效应",
          "定义": "同一批次内各搜索词价格中位的 (max-min)/median",
          "样本单位": "采样批次", "样本量n": len(word_disp),
@@ -352,7 +326,7 @@ def build_fair_effects(obs):
          "样本单位": "-", "样本量n": "-",
          "离散度中位": None, "离散度均值": None,
          "离散度最小": None, "离散度最大": None,
-         "可比性说明": "① 两个效应的样本单位不同（词 vs 批次），比的是中位数之比而非同一实验设计下的处理效应；② 「采样时间」因子的取值范围被压缩到 64 分钟，衡量的是分钟级波动而非时点选择；③ 咖啡液一词在这 64 分钟内的批次中位就从 11.36 涨到 15.06（漂移 0.3048），与「时间效应很小」自相矛盾；④ 因此本项目不下「选词比选时重要」的结论，跨天数据积累到多天多时点后重算再定"},
+         "可比性说明": "① 两个效应的样本单位不同（词 vs 批次），比的是中位数之比而非同一实验设计下的处理效应；② 「采样时间」因子的取值范围被压缩到 64 分钟，衡量的是分钟级波动而非时点选择；③ 咖啡液一词在这 64 分钟内的批次中位范围为 11.36 至 15.06（漂移 0.3048），与「时间效应很小」自相矛盾；④ 因此本项目不下「选词比选时重要」的结论，跨天数据积累到多天多时点后重算再定"},
     ]
     df = pd.DataFrame(rows)
     df.attrs["detail_time"] = pd.DataFrame(detail_time)
@@ -360,7 +334,7 @@ def build_fair_effects(obs):
     return df
 
 
-def build_unit_cost_by_form(sku):
+def _unit_cost_by_form(sku, platform):
     """单位成本按商品形态分层。
 
     即饮瓶罐装与浓缩小包装的每 100ml 成本不在一个量级，混算的中位数没有业务含义，
@@ -380,28 +354,32 @@ def build_unit_cost_by_form(sku):
         med, lo, hi, n = bootstrap_median_ci(uc)
         gmed, glo, ghi, gn = bootstrap_median_ci(ug)
         rows.append({
-            "商品形态": form, "品类内商品数": len(s),
+            "平台": platform, "商品形态": form, "品类内商品数": len(s),
             "价格中位": round(float(s["price"].median()), 2) if s["price"].notna().any() else None,
             "每100ml可算样本": n,
-            "每100ml中位": round(med, 2) if n else None,
+            "每100ml中位": round(med, 3) if n else None,
             "每100ml_CI95下": round(lo, 2) if n else None,
             "每100ml_CI95上": round(hi, 2) if n else None,
             "每100g可算样本": gn,
-            "每100g中位": round(gmed, 2) if gn else None,
+            "每100g中位": round(gmed, 3) if gn else None,
             "每100g_CI95下": round(glo, 2) if gn else None,
             "每100g_CI95上": round(ghi, 2) if gn else None,
-            "可信等级": "结论" if n >= 30 else "线索",
+            "每100ml覆盖率%": round(n / len(s) * 100, 1),
         })
     return pd.DataFrame(rows)
 
 
-def build_scope_sensitivity(sku):
-    """品类边界的扩展口径敏感性：把漏检候选并进来，价格带会怎么变。
+def build_unit_cost_by_form(sku):
+    """淘宝、京东和两平台合并逐一标明分母，禁止拿混合样本代替淘宝。"""
+    return pd.concat([
+        _unit_cost_by_form(sku[sku.platform == "taobao"], "淘宝"),
+        _unit_cost_by_form(sku[sku.platform == "jd"], "京东"),
+        _unit_cost_by_form(sku, "两平台合并"),
+    ], ignore_index=True)
 
-    主口径仍是「标题含咖啡液」（可复现、规则明确）；这里给出两个可计算的边界：
-      扩展上限 = 并入全部漏检候选（其中约三分之一并不是咖啡液，所以是上限）；
-      扩展下限 = 只并入人工抽样确认属于品类的那些。
-    """
+
+def build_scope_sensitivity(sku):
+    """对两种扩展情景重算中位数。两者均不保证是总体上限或下限。"""
     ins = sku[sku["in_scope"] == 1].copy()
     tb = ins[ins["platform"] == "taobao"]
     missed, _flagged, _ins = audit_scope_boundary.build_candidates(sku)
@@ -418,8 +396,8 @@ def build_scope_sensitivity(sku):
                           for a, b in zip(missed_tb["platform"], missed_tb["item_id"])]]
     rows = []
     for label, extra in [("主口径：标题含咖啡液", tb),
-                          ("扩展上限：并入全部漏检候选", pd.concat([tb, missed_tb], ignore_index=True)),
-                          ("扩展下限：并入抽样确认属品类的漏检", pd.concat([tb, confirmed], ignore_index=True))]:
+                          ("并入全部漏检候选", pd.concat([tb, missed_tb], ignore_index=True)),
+                          ("仅并入已标为属品类的漏检候选", pd.concat([tb, confirmed], ignore_index=True))]:
         uc = extra["price_per_100ml"].dropna()
         ug = extra["price_per_100g"].dropna()
         med, lo, hi, n = bootstrap_median_ci(uc)
@@ -431,7 +409,7 @@ def build_scope_sensitivity(sku):
             "每100ml_CI95下": round(lo, 2) if n else None,
             "每100ml_CI95上": round(hi, 2) if n else None,
             "每100g可算样本": gn, "每100g中位": round(gmed, 2) if gn else None,
-            "可信等级": "结论" if n >= 30 else "线索",
+            "每100ml覆盖率%": round(n / len(extra) * 100, 1),
         })
     return pd.DataFrame(rows)
 
@@ -463,14 +441,8 @@ def main():
     # 按数据截止时间切片：跨天采集仍在进行，新数据不进本轮分析表
     obs = config.slice_by_cutoff(obs)
     sku = config.slice_by_cutoff(sku)
-    sku_i = sku_level(obs)  # 商品层（全部商品），用于数据质量汇总
-    # 结论类表的商品口径统一到 data/processed/mc_inscope.csv：
-    # 同一 item_id 在不同批次偶发出现不同标题（采集端抓到热评文案），
-    # 商品层以首次观测为准判品类归属，与主分析口径保持一致，避免两套口径。
-    scope_keys = set(map(tuple, scope[["platform", "item_id"]].values))
-    in_scope_mask = [tuple(k) in scope_keys
-                    for k in zip(sku_i["platform"], sku_i["item_id"])]
-    scope_i = sku_i[in_scope_mask].copy().reset_index(drop=True)
+    sku_i = sku_level(obs)
+    scope_i = sku_i.loc[sku_i["in_scope"].eq(1)].reset_index(drop=True)
 
     # 1) 敏感性对比
     sens = build_sensitivity(obs, scope_i)

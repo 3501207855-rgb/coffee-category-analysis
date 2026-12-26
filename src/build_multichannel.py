@@ -11,10 +11,11 @@
 - 品牌分层：品牌 / 长尾店铺 / 未识别，规则见 analyze.parse_brand。
 - 规格与单位成本：只由"整件量"推出；容量口径与重量口径严格分开；
   不做 1kg 咖啡液 ≈ 1L 的密度假设。
-- 销量下界：两平台文案不同，分别解析，但都只是下界，不是真实成交件数。
+- 付款人数、看过人数、无单位计数分列，保留加号标记。
 - 时段 slot = 采集日期 + 小时；用于检验"结论是不是只是某个时刻的快照"。
 """
 import glob
+import numpy as np
 import os
 import sys
 
@@ -39,25 +40,28 @@ SLOT_GAP_MIN = 15
 import config  # noqa: E402  数据截止时间切片
 
 
-def parse_sales_mc(text, platform):
-    """两平台销量文案 -> 下界数值；解析不出按缺失处理。
+ITEM = ["platform", "item_id"]
+FLAGS = ["suspect_price", "suspect_unit_cost", "suspect_ad_low", "suspect_any", "is_expiry"]
 
-    淘宝 "1000+人付款" / "10万+人付款"；京东 "20万+" / "已售100万+"。
-    """
-    t = str(text).strip()
-    if not t:
-        return None
-    t = t.replace("人付款", "").replace("已售", "").replace("+", "").replace("件", "").strip()
-    mult = 1
-    for suffix, m in (("万", 10000), ("亿", 100000000)):
-        if t.endswith(suffix):
-            mult = m
-            t = t[:-1]
-            break
-    try:
-        return int(float(t) * mult)
-    except ValueError:
-        return None
+
+def validate_raw(df, name):
+    """必填标识、时间或价格有误时整批报错，不偷偷删行或填补。"""
+    missing = set(MC_COLUMNS) - set(df)
+    if missing or df.empty:
+        raise ValueError(f"{name} 为空或缺列 {sorted(missing)}")
+    for col in ("item_id", "title", "keyword", "platform"):
+        if df[col].str.strip().eq("").any():
+            raise ValueError(f"{name} 缺少 {col}")
+    if df.platform.nunique() != 1 or not df.platform.isin(["taobao", "jd"]).all():
+        raise ValueError(f"{name} 平台异常")
+    if not df.is_ad.isin(["0", "1"]).all() or not df.page.str.fullmatch(r"\d+").all():
+        raise ValueError(f"{name} 广告标记或页码非法")
+    price = pd.to_numeric(df.price, errors="coerce")
+    if not (np.isfinite(price) & price.gt(0)).all():
+        raise ValueError(f"{name} 含缺失或无效展示价")
+    config.observation_times(df["collected_at"])
+    if df.duplicated(ITEM + ["keyword", "page"]).any():
+        raise ValueError(f"{name} 同词同页商品 ID 重复，请先核查是否重复追加")
 
 
 def load_batch_manifest():
@@ -72,6 +76,10 @@ def load_batch_manifest():
     m = pd.read_csv(mpath, dtype=str, keep_default_na=False).fillna("")
     if "file" not in m.columns or "include" not in m.columns:
         raise SystemExit("_batches.csv 至少需要 file 与 include 两列")
+    if m.file.str.strip().eq("").any() or m.file.duplicated().any():
+        raise ValueError("_batches.csv 有空文件名或重复登记")
+    if not m.include.isin(["0", "1"]).all():
+        raise ValueError("_batches.csv 的 include 只能是 0 或 1")
     return m
 
 
@@ -85,6 +93,11 @@ def load_mc_raw():
     # 两者必须分开：被排除的文件同样是"已登记"，只是不计入。
     registered = {r["file"]: r for r in manifest.to_dict("records")}
     included = {k: v for k, v in registered.items() if v["include"] == "1"}
+    missing = sorted(name for name in included if not os.path.isfile(os.path.join(RAW_MC, name))
+                     or os.path.basename(name) != name or not name.endswith(".csv")
+                     or name == "_batches.csv")
+    if missing:
+        raise ValueError(f"已登记纳入但文件缺失或非法：{missing}")
     frames = []
     for path in sorted(glob.glob(os.path.join(RAW_MC, "*.csv"))):
         name = os.path.basename(path)
@@ -95,25 +108,42 @@ def load_mc_raw():
         if name not in included:
             continue
         df = pd.read_csv(path, dtype=str, keep_default_na=False).fillna("")
-        for col in MC_COLUMNS:
-            if col not in df.columns:
-                df[col] = ""
+        validate_raw(df, name)
         df = df[MC_COLUMNS]
         df["source_file"] = name
         df["batch_kind"] = registered[name].get("kind", "")
         frames.append(df)
     if not frames:
         raise SystemExit("批次清单里没有任何 include=1 的文件")
-    return pd.concat(frames, ignore_index=True)
+    rows = pd.concat(frames, ignore_index=True)
+    if rows.duplicated(ITEM + ["keyword", "page", "collected_at"]).any():
+        raise ValueError("多个批次含相同平台、商品、词、页和时间的重复记录")
+    return rows
+
+
+def derive_prices(frame):
+    """从当前行的展示价和规格一次性重算价格带与所有单位价。"""
+    frame["price_band"] = frame["price"].map(analyze.price_band)
+    for result, amount, scale in [
+        ("price_per_100ml", "total_ml", 100),
+        ("price_per_100g", "total_g", 100),
+        ("price_per_kg", "total_g", 1000),
+        ("price_per_100ml_unit", "unit_ml", 100),
+    ]:
+        if amount in frame:
+            denominator = pd.to_numeric(frame[amount], errors="coerce")
+            frame[result] = (frame["price"] / denominator.where(denominator > 0) * scale).round(2)
+    return frame
 
 
 def enrich(df):
     """加平台无关的派生字段（复用阶段一解析口径）。"""
     out = df.copy()
     out["price"] = pd.to_numeric(out["price"], errors="coerce")
-    out["sales_min"] = [parse_sales_mc(s, p) for s, p in zip(out["sales"], out["platform"])]
-    # 销量文案分两种，必须分开：「N+人付款」是成交侧信号，「N+人看过」是曝光侧信号。
+    # 仅明确标为“人付款”的文案进入 pay_min。
     detail = [quality.parse_sales_detail(s) for s in out["sales"]]
+    out["sales_min"] = [d[1] if d[0] == "付款" else None for d in detail]  # 兼容旧表
+    out["display_count"] = [d[1] for d in detail]
     out["sales_kind"] = [d[0] for d in detail]
     out["pay_min"] = [d[1] if d[0] == "付款" else None for d in detail]
     out["pay_censored"] = [d[2] if d[0] == "付款" else None for d in detail]
@@ -124,7 +154,6 @@ def enrich(df):
     out["shop_brand"] = [p[2] if p[2] else "" for p in parsed]
     spec = out["title"].map(analyze.parse_spec).apply(pd.Series)
     out = pd.concat([out, spec], axis=1)
-    out["price_band"] = out["price"].map(analyze.price_band)
     out["in_scope"] = out["title"].str.contains("咖啡液", na=False).astype(int)
     out["is_b2b"] = out["title"].apply(lambda t: int(any(k in str(t) for k in analyze.B2B_WORDS)))
     out["is_bigsize"] = out["title"].apply(lambda t: int(any(k in str(t) for k in analyze.BIGSIZE_WORDS)))
@@ -138,11 +167,8 @@ def enrich(df):
     out["brand_tier"] = "未识别"
     out.loc[out["brand"] != "未识别", "brand_tier"] = "品牌"
     out.loc[(out["brand"] == "未识别") & (out["shop_brand"] != ""), "brand_tier"] = "长尾店铺"
-    out["price_per_100ml"] = (out["price"] / out["total_ml"] * 100).round(2)
-    out["price_per_100g"] = (out["price"] / out["total_g"] * 100).round(2)
-    out["price_per_kg"] = (out["price"] / out["total_g"] * 1000).round(2)
-    out["price_per_100ml_unit"] = (out["price"] / out["unit_ml"] * 100).round(2)
-    ts = pd.to_datetime(out["collected_at"], errors="coerce")
+    derive_prices(out)
+    ts = config.observation_times(out["collected_at"])
     out["day"] = ts.dt.strftime("%Y-%m-%d")
     out["hour"] = ts.dt.hour
     out["slot"] = ts.dt.strftime("%Y-%m-%d %H时")
@@ -181,45 +207,31 @@ def assign_slots(obs):
 
 
 def build_sku_scope(obs):
-    """由观测级表生成商品级表与品类内商品级表。
+    """每个链接取最早一整行作为身份，价格用全部展示的中位数。
 
-    口径（唯一）：行身份取「最早一次观测」（显式排序，否则"首次"取决于批次清单登记顺序）；
-    价格类字段取「同一商品各次观测的中位数」。
-    为什么价格类要用中位数：最早的观测可能缺价格或规格，取 first 会把后面有效的值一起丢掉；
-    而且 pandas 的 agg("first") 会跳过空值、drop_duplicates(keep="first") 不会，
-    两条路径会给出不同的商品级价格（曾导致 README 表格里同时出现 20.1 与 20.30）。
-    analyze_quality.sku_level() 必须用同一条规则。
-
-    抽成独立函数的原因：留一法稳健性检查（src/analyze_h7_robustness.py）需要在
-    「去掉某个批次」之后重新聚合商品层。只在成品表上删行是错的——商品的价格中位数、
-    最早一次观测的身份、关键词归属都会因为少一个批次而改变，
-    所以每一折都必须从观测级表重新聚合。
+    标题、品类、规格、关键词与付款文案不跨行拼接。跨行规格有冲突时保留
+    最早的文本用于审计，禁用单位价。留一法的每一折必须重新调用本函数。
     """
-    sku = (obs.sort_values("collected_at")
-              .drop_duplicates(subset=["platform", "item_id"], keep="first")
-              .reset_index(drop=True))
-    num_cols = [c for c in ["price", "price_per_100ml", "price_per_100g",
-                            "total_ml", "total_g", "spec_value"] if c in obs.columns]
-    med = obs.groupby(["platform", "item_id"])[num_cols].median().reset_index()
-    med = med.rename(columns={c: c + "_med" for c in num_cols})
-    sku = sku.merge(med, on=["platform", "item_id"], how="left")
-    for c in num_cols:
-        sku[c] = sku[c + "_med"]
-    sku = sku.drop(columns=[c + "_med" for c in num_cols])
-    kw_hit = (obs.groupby(["platform", "item_id"])["keyword"].nunique()
-              .rename("keyword_hits").reset_index())
-    sku = sku.merge(kw_hit, on=["platform", "item_id"], how="left")
-
-    # 逐商品的质量标记汇总：任一观测命中即为该商品可疑。
-    sus = obs.groupby(["platform", "item_id"])[
-        ["suspect_price", "suspect_unit_cost", "suspect_ad_low", "suspect_any",
-         "is_expiry"]
-    ].max().reset_index()
-    sus.columns = ["platform", "item_id", "suspect_price", "suspect_unit_cost",
-                    "suspect_ad_low", "suspect_any", "is_expiry"]
-    sku = sku.merge(sus, on=["platform", "item_id"], how="left")
-    scope = sku[sku["in_scope"] == 1].copy().reset_index(drop=True)
-    return sku, scope
+    order = [c for c in ["collected_at", "source_file", "keyword", "page", *ITEM] if c in obs]
+    first = obs.sort_values(order, kind="stable").drop_duplicates(ITEM).set_index(ITEM)
+    grouped = obs.groupby(ITEM, sort=False)
+    first["first_price"] = first["price"]
+    first["price"] = grouped["price"].median()
+    first["keyword_hits"] = grouped["keyword"].nunique()
+    first["observations"] = grouped.size()
+    fields = [c for c in ["total_ml", "total_g", "unit_ml", "unit_g", "unit_count"] if c in obs]
+    if fields:
+        first["spec_conflict"] = grouped[fields].nunique(dropna=False).gt(1).any(axis=1)
+    else:
+        first["spec_conflict"] = False
+    first["scope_conflict"] = grouped["in_scope"].nunique().gt(1)
+    for col in FLAGS:
+        if col in obs:
+            first[col] = grouped[col].max()
+    sku = derive_prices(first.reset_index())
+    unit_cols = [c for c in sku if c.startswith("price_per_")]
+    sku.loc[sku["spec_conflict"], unit_cols] = np.nan
+    return sku, sku.loc[sku["in_scope"].eq(1)].reset_index(drop=True)
 
 
 def main():

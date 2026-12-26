@@ -195,6 +195,8 @@ def score():
     if (s["gt_in_scope"] == "").any():
         print("还有 %d 条未标注" % int((s["gt_in_scope"] == "").sum()))
         return 1
+    if s.sample_key.duplicated().any() or not s.gt_in_scope.isin(["1", "0", "-1"]).all():
+        raise ValueError("重复键或非法标注")
     s["gt"] = s["gt_in_scope"].astype(int)
 
     from parse_accuracy_report import wilson_ci
@@ -213,12 +215,12 @@ def score():
         lo1, hi1 = wilson_ci(x_loose, n)
         lo2, hi2 = wilson_ci(x_strict, n)
         return {"抽样量": n, "属品类数": yes, "边界模糊数": amb, "非品类数": no,
-                "误差率_宽松%": round(x_loose / n * 100, 1) if n else None,
-                "误差率_严格%": round(x_strict / n * 100, 1) if n else None,
-                "宽松CI95下": round(lo1 * 100, 1) if n else None,
-                "宽松CI95上": round(hi1 * 100, 1) if n else None,
-                "严格CI95下": round(lo2 * 100, 1) if n else None,
-                "严格CI95上": round(hi2 * 100, 1) if n else None}
+                "样本内明确错分%": round(x_loose / n * 100, 1) if n else None,
+                "样本内含模糊错分%": round(x_strict / n * 100, 1) if n else None,
+                "明确错分Wilson95下": round(lo1 * 100, 1) if n else None,
+                "明确错分Wilson95上": round(hi1 * 100, 1) if n else None,
+                "含模糊Wilson95下": round(lo2 * 100, 1) if n else None,
+                "含模糊Wilson95上": round(hi2 * 100, 1) if n else None}
 
     fn = s[s["kind"] == "漏检候选"]
     fp = s[s["kind"] == "品类内随机抽样"]
@@ -230,9 +232,9 @@ def score():
 
     rows = [
         dict({"方向": "漏检", "口径": "漏检候选抽样",
-              "说明": "抽样来自全量商品里不含咖啡液但含浓缩液等形态词的候选；属品类的那些即被漏掉"}, **b1),
+              "说明": "定向候选中人工判属品类的比例，分母仅为候选抽样量"}, **b1),
         dict({"方向": "多算", "口径": "品类内随机抽样",
-              "说明": "随机抽样，用于估计品类内的多算率；非品类的那些即被多算进来"}, **b2),
+              "说明": "标题命中链接随机样本中，人工判非品类的比例"}, **b2),
         dict({"方向": "多算", "口径": "多算候选(定向, 非随机)",
               "说明": "命中非商品语境词的定向样本，不参与比率估计"}, **b3),
     ]
@@ -245,12 +247,14 @@ def score():
 
 
 def main():
-    if "--score" in sys.argv:
-        return score()
     sku = load()
     missed, flagged, ins = build_candidates(sku)
     missed.to_csv(os.path.join(TAB, "scope_boundary_candidates.csv"), index=False,
                    encoding="utf-8-sig", lineterminator="\n")
+    if "--score" in sys.argv:
+        return score()
+    if "--refresh-sample" not in sys.argv:
+        raise SystemExit("刷新标注样本需要显式指定 --refresh-sample，常规打分请用 --score")
     os.makedirs(MANUAL, exist_ok=True)
     path = os.path.join(MANUAL, "scope_boundary_sample.csv")
     prev = read_manual(path)

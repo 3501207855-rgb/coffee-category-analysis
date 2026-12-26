@@ -1,68 +1,102 @@
-# -*- coding: utf-8 -*-
-"""可视化报告 docs/visual_report.html 的守卫测试。
-
-页面数字与 README / output/tables 同源；这里锁住三件事：
-1. 文件存在、自包含（只有字体外链，没有外部脚本/图片）；
-2. 核心数字与延长窗口口径没有漂移；
-3. 3D 柱阵的 preserve-3d 上下文还在（曾因 #bars 缺少它而退化成平面）。
-"""
-import os
+"""核价页的公开数据、离线行为、图例和重建一致性。"""
+import csv
+import json
+from pathlib import Path
 import re
+import sys
+import xml.etree.ElementTree as ET
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-HTML_PATH = os.path.join(ROOT, "docs", "visual_report.html")
-README_PATH = os.path.join(ROOT, "README.md")
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+import build_report as report
+
+HTML = ROOT / "docs/visual_report.html"
 
 
-def _html():
-    with open(HTML_PATH, encoding="utf-8") as fh:
-        return fh.read()
+def _data():
+    line = re.search(r"^const DATA = (.*);$", HTML.read_text("utf-8"), re.MULTILINE)
+    assert line is not None
+    return json.loads(line[1])
+
+
+def test_page_and_github_cover_rebuilt_from_inputs():
+    for filename, content in report.rendered().items():
+        assert (ROOT / "docs" / filename).read_text("utf-8") == content
+        assert not re.search(r"@@(DATA|CSS|JS)@@", content)
 
 
 def test_visual_report_exists_and_is_self_contained():
-    html = _html()
-    assert os.path.getsize(HTML_PATH) > 30000
-    # 只有一段内联脚本，无外部脚本 / 外部图片；外链只允许字体
-    assert not re.search(r"<script[^>]+src=", html)
-    assert not re.search(r"<img[^>]+src=['\"]https?://", html)
-    assert html.count("<script>") == 1
-    # preconnect + stylesheet 两处字体外链
-    assert html.count("fonts.googleapis.com") == 2
-    for anchor in ['id="structure"', 'id="form"', 'id="time"',
-                   'id="audit"', 'id="reproduce"', 'id="bars"', 'id="waveLabels"']:
-        assert anchor in html, anchor
+    html = HTML.read_text("utf-8")
+    assert html.count("<script>") == html.count("</script>") == 1
+    assert not re.search(r"<(?:link|script|img|iframe)\b[^>]+(?:src|href)=", html)
+    assert not re.search(r"@import|fetch\(|XMLHttpRequest|localStorage|fonts\.googleapis", html)
+    assert "connect-src 'none'" in html and "form-action 'none'" in html
+    ids = re.findall(r'\bid="([^"]+)"', html)
+    assert len(ids) == len(set(ids))
+    for anchor in ["structure", "form", "time", "audit", "reproduce", "bars", "waveLabels",
+                   "group", "download", "paid", "count", "memo", "state", "platform", "pair", "scope"]:
+        assert anchor in ids
+    assert set(re.findall(r'href="#([^"]+)"', html)) <= set(ids)
+    assert set(re.findall(r'\$\("([^"]+)"\)', html)) <= set(ids)
 
 
-def test_visual_report_core_numbers_present():
-    html = _html()
-    # 三重心 / 形态单位成本 / 复现率衰减 / 换血构成 / H7 / 分类器审计
-    for needle in ["19.98", "16.80", "37.38", "10.76", "1.88", "3.29",
-                   "91.4", "57.4", "29.7", "28.6", "47.3", "66.9",
-                   "12.80", "25.90", "18.90", "20.80", "15.80",
-                   "0.0132", "0.1459", "51.4", "74.0", "54.0",
-                   "68.2", "65.5", "\u221226.74", "12-18", "12-19", "12-22",
-                   "12-23", "5.47", "68.5", "17.98",
-                   "7 \u4e2a\u91c7\u6837\u65e5"]:
-        assert needle in html, needle
+def test_visual_report_links_and_prices_exactly_match_published_csv():
+    data = _data()
+    with (ROOT / "output/tables/mc_price_review.csv").open(encoding="utf-8-sig", newline="") as f:
+        source = list(csv.DictReader(f))
+    assert source == data["items"]
+    assert len({r["item_id"] for r in source}) == len(source) == 57
+    assert all(r["item_id"].isdigit() and "paid" not in r for r in source)
+    case = [r for r in source if r["item_id"] in data["caseIds"]]
+    assert [float(r["price"]) for r in case] == [7.48, 7.48, 8.5, 52.8, 54.22]
+    assert all(r["brand"] == "瑞幸" and float(r["unit_count"]) == 32 and
+               float(r["spec_value"]) == 18 and r["spec_unit"] == "ml" for r in case)
+    cover = ET.parse(ROOT / "docs/price-check.svg")
+    labels = [x.text for x in cover.iter("{http://www.w3.org/2000/svg}text")]
+    assert all(r["item_id"][-6:] in labels for r in case)
+    assert labels.count("7.48") == 2
+
+
+def test_visual_report_denominators_cover_every_switch():
+    data = _data()
+    ids = {r["对照号"] for r in data["pairs"]}
+    assert len(ids) == 36 and "TB-08" in ids
+    assert {r["对照号"] for r in data["diagnostics"]} == ids
+    assert len(data["comparisons"]) == 2 * len(ids)
+    assert {(r["对照号"], r["范围"]) for r in data["comparisons"]} == {
+        (i, s) for i in ids for s in ["完整结果页", "标题含咖啡液"]}
+    assert len({r["采样日"] for r in data["waves"]}) == 7
+    assert data["page"] == {"repeat": 1046, "total": 1080}
+    assert len(data["threshold"]) == 5
+    for row in data["threshold"]:
+        assert sum(int(row[b["价格带"]]) for b in data["bands"]) == int(row["链接数"])
+        assert int(row["0-10元"]) + int(row["10-20元"]) == int(row["低于20元"])
+    assert len({(r["淘宝形态"], r["情景"]) for r in data["forms"]}) == 16
+
+
+def test_title_cannot_close_script_or_inject_svg():
+    title = '</script><script>alert("x")</script>&<image onload="abc"/>'
+    encoded = report.inline_json({"title": title})
+    assert "<" not in encoded and "&" not in encoded and json.loads(encoded)["title"] == title
+    data = report.payload()
+    next(r for r in data["items"] if r["item_id"] == data["caseIds"][0])["shop_clean"] = title
+    svg = ET.fromstring(report.cover(data))
+    assert title in [e.text for e in svg.iter()]
+    assert not list(svg.iter("{http://www.w3.org/2000/svg}script"))
 
 
 def test_visual_report_3d_scene_keeps_preserve_3d_chain():
-    """回归：.scene / .bar 都有 preserve-3d，但中间的 #bars 没有时柱体会被压平。"""
-    html = _html()
+    html = HTML.read_text("utf-8")
     assert "#bars{transform-style:preserve-3d}" in html
     assert ".scene{position:absolute" in html and "transform-style:preserve-3d" in html
-    assert "function fitScene()" in html
+    assert "function fitScene()" in html and "ArrowRight" in html
     assert "scale3d(var(--sc,1),var(--sc,1),var(--sc,1))" in html
 
 
 def test_visual_report_extended_window_matches_readme():
-    html = _html()
-    readme = open(README_PATH, encoding="utf-8").read()
-    # 页面写明延长窗口：2026-12-19 至 2027-01-08，每天 15:00，共 21 个自然日
-    assert "12-19 → 01-08" in html
-    assert "每天 15:00" in html
-    assert "21 个自然日" in html
+    html = HTML.read_text("utf-8")
+    readme = (ROOT / "README.md").read_text("utf-8")
+    assert "12-19 → 01-08" in html and "每天 15:00" in html and "21 个自然日" in html
     assert "2026-12-19 至 2027-01-08" in readme
     assert "每天 15:00 一个时点" in readme
-    # 单时点不能宣称能补齐「选词 vs 选时」
-    assert "目标是补齐「选词 vs 选时」" not in html
+    assert "单时点无法区分日期与时刻" in html

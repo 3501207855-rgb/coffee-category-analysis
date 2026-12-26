@@ -1,56 +1,16 @@
 # -*- coding: utf-8 -*-
-"""三个分类器的人工审计：形态 / 店铺类型 / 品类边界。
+"""用冻结的标注和当前规则输出生成混淆矩阵。
 
-为什么做这个
-------------
-项目里有三个规则型分类器，它们的输出直接支撑着主结论，但都没有经过人工核对：
-
-  1. 商品形态（quality.product_form）：浓缩小包装 / 即饮瓶罐装 / 商用大包装 / 未判定。
-     支撑「每 100ml 单位成本 10.76 vs 1.88」这个核心结论。
-  2. 店铺类型（brand_tier）：品牌 / 长尾店铺 / 未识别。
-     支撑品牌集中度与品牌层的所有占比。
-  3. 品类边界（标题含咖啡液）：已有 94 条人工标注（漏检候选 40 + 品类内随机 30
-     + 多算候选定向 24），本模块把它的结果统一成混淆矩阵。
-
-口径纪律
---------
-分类器的输出必须用**与主链路完全相同的函数**算出来，不能另写一套：
-形态用 quality.product_form，店铺类型用 analyze.parse_brand + analyze.clean_shop。
-所以这里不读成品表里的派生列（成品表里的 form / brand_tier 是分析时派生的，
-落盘时未必全部保留），而是从观测级表重新 enrich 一遍。
-
-做法
-----
-1) 固定面板抽样：从每个分类器的适用池子里抽 N 条。已抽中且仍在池中的样本
-   一律保留，只补抽差额——池子变了（新增批次、商品上下架）样本不换。
-2) 人工标注：两个标注列 annotator_a / annotator_b。
-   **这两个列不是两个人各标一遍，也不是同一批样本的两次独立测量。**
-   它们是同一位标注者（本项目的分析者）按同一套判读口径写下的两个读数：
-   a 是第一次判读，b 是第二次判读。b 列只在一小部分「品牌名 in 标题
-   vs 店铺自有品牌」这类有争议的样本上与 a 不同。
-   因此算出的 kappa **只度量本项目内部两个读数的接近程度**，
-   **不构成任何形式的人际标注一致性证据**（既不是 inter-rater agreement，
-   也不是 test-retest reliability——样本没有重新抽样重标）。
-   文档里必须这么写，不能拿自洽冒充人际一致。
-3) 混淆矩阵：分类器输出 vs 人工标注，逐类给出正确数、精确率、召回率、F1。
-4) 标注者一致性：Cohen's kappa（两个标注列之间）。
-
-输出
-----
-  data/manual/classifier_audit_sample.csv   抽样清单 + 人工标注（两列）
-  output/tables/classifier_audit_confusion.csv  三个分类器的混淆矩阵
-  output/tables/classifier_audit_metrics.csv    逐类与合计指标
-  output/tables/classifier_audit_agreement.csv  两个标注列之间的一致性与 kappa
-
-用法：
-  python src/audit_classifiers.py            # 生成抽样清单（待标注）
-  python src/audit_classifiers.py --score    # 读取人工标注后统计
+商品形态和品牌分层分别在分层抽取的 50 个链接上比较。
+品类边界来自两个抽样框，仅有一个标注列，禁止复制后计算一致性。
+列名“店铺类型”沿用历史标注，其实比较的是 brand_tier，并非店铺授权。
 """
 import os
 import random
 import sys
 
 import pandas as pd
+from audit_inputs import align
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MANUAL = os.path.join(ROOT, "data", "manual")
@@ -201,11 +161,7 @@ def load_boundary_labels():
     if not os.path.exists(p):
         return None
     d = pd.read_csv(p, encoding="utf-8-sig", dtype=str).fillna("")
-    # 方向筛选：漏检候选（40 条）+ 品类内随机抽样（30 条）= 70 条有标注的样本。
-    # 「多算候选(定向)」是关键词命中的定向样本，不参与比率估计，这里不用。
-    # 注意 kind 的实际取值是「漏检候选」，不是「漏检候选抽样」——
-    # 写错会让 40 条漏检候选被悄悄丢掉，只剩 30 条多算方向的样本，
-    # 把已知的 65% 漏检率藏起来。
+    # 两个抽样框合并仅作诊断，不外推总体准确率。
     keep = d[d["kind"].isin(["漏检候选", "品类内随机抽样"])]
     rows = []
     for _, r in keep.iterrows():
@@ -228,9 +184,8 @@ def load_boundary_labels():
             "platform": r["platform"], "item_id": _norm_item_id(r["item_id"]),
             "title": r["title"], "shop": r["shop"],
             "classifier_output": "属品类" if in_scope else "非品类",
-            "true_label": label, "annotator_a": label, "annotator_b": label,
-            "annotator_a_note": "复用边界审计已有标注",
-            "annotator_b_note": "复用边界审计已有标注",
+            "true_label": label, "annotator_a": "", "annotator_b": "",
+            "annotator_a_note": "", "annotator_b_note": "",
         })
     return pd.DataFrame(rows) if rows else None
 
@@ -256,7 +211,7 @@ def confusion_block(classifier, df, classes):
         tp_c = int(((d["true_label"] == c) & (d["classifier_output"] == c)).sum())
         prec = tp_c / n_pred if n_pred else None
         rec = tp_c / n_true if n_true else None
-        f1 = (2 * prec * rec / (prec + rec)) if (prec and rec and (prec + rec) > 0) else None
+        f1 = 2 * tp_c / (n_true + n_pred) if n_true + n_pred else None
         per_class.append({
             "分类器": classifier, "类别": c, "样本数": n_true,
             "正确数": tp_c,
@@ -284,16 +239,38 @@ def cohens_kappa(a, b, classes):
         pb = sum(1 for y in b if y == c) / n
         pe += pa * pb
     if abs(1 - pe) < 1e-12:
-        kappa = 1.0 if po == 1 else 0.0
+        kappa = None
     else:
         kappa = (po - pe) / (1 - pe)
     return po, kappa, agree
+
+
+def refresh_predictions(labels, scope):
+    """使用冻结样本的键和人工标签。classifier_output 只是当时的快照。"""
+    joined = align(labels, scope)
+    specs = {"商品形态": ("form", "form", FORM_CLASSES),
+             "店铺类型": ("shop", "brand_tier", SHOP_CLASSES)}
+    if not joined.classifier.isin(specs.keys()).all():
+        raise ValueError("未知分类器")
+    for classifier, (prefix, col, allowed) in specs.items():
+        mask = joined.classifier.eq(classifier)
+        subset = joined.loc[mask]
+        expected = [make_key(prefix, p, i) for p, i in zip(subset.platform, subset.item_id)]
+        if expected != subset.sample_key.tolist():
+            raise ValueError("分类器标注键错位")
+        for field in ["true_label", "annotator_a", "annotator_b", col]:
+            if not subset[field].isin(allowed).all():
+                raise ValueError(f"{classifier} 的 {field} 含未知类别或空白")
+        joined.loc[mask, "classifier_output"] = subset[col]
+    return joined[labels.columns]
 
 
 def main():
     os.makedirs(TAB, exist_ok=True)
     score = "--score" in sys.argv
 
+    if not score and "--refresh-sample" not in sys.argv:
+        raise SystemExit("请指定 --score。仅在重新抽样时使用 --refresh-sample")
     if not score:
         out = build_sample()
         if not len(out):
@@ -307,7 +284,7 @@ def main():
             missing = keep_keys - new_keys
             if missing:
                 print("[保留] 旧清单中 %d 个样本已不在池子里，不计入本次审计" % len(missing))
-                old = old[~old["sample_key"].isin(missing)]
+                raise ValueError("新抽样会移除既有标注，请先在独立副本中核对")
             merged = pd.concat([old, out[~out["sample_key"].isin(keep_keys)]],
                                 ignore_index=True)
             out = merged.drop_duplicates(subset=["sample_key"]).reset_index(drop=True)
@@ -318,7 +295,7 @@ def main():
             print("  %s: %d 条" % (c, len(g)))
         print()
         print("请在 annotator_a / annotator_b 两列填入人工判读结果"
-              "（两个列要分两次独立判读，不要照抄分类器输出），再跑 --score。")
+              "（请记录两列标注的实际来源），再跑 --score。")
         return 0
 
     # ---------------- 打分 ----------------
@@ -327,6 +304,8 @@ def main():
         print("找不到抽样清单 %s，请先不带 --score 跑一次" % p)
         return 1
     df = pd.read_csv(p, encoding="utf-8-sig", dtype=str).fillna("")
+    scope, _ = classifier_frame()
+    df = refresh_predictions(df, scope)
     boundary = load_boundary_labels()
     if boundary is not None:
         df = pd.concat([df[~df["sample_key"].isin(boundary["sample_key"])], boundary],
@@ -341,7 +320,7 @@ def main():
         mat_rows += m
         metric_rows += per
         d = df[(df["classifier"] == classifier) & (df["annotator_a"].str.strip() != "")]
-        if len(d):
+        if len(d) and d["annotator_b"].str.strip().ne("").all():
             po, kappa, agree = cohens_kappa(d["annotator_a"].tolist(),
                                             d["annotator_b"].tolist(), classes)
             agree_rows.append({

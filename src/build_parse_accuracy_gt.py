@@ -100,6 +100,8 @@ def _norm(v):
 
 
 def main():
+    if "--rebuild-labels" not in sys.argv:
+        raise SystemExit("冻结标注不由常规复现重写。单独重建须指定 --rebuild-labels")
     proc = os.path.join(ROOT, "data", "processed")
     labels = pd.read_csv(os.path.join(proc, "parse_accuracy_labels.csv"), encoding="utf-8-sig")
     sample = pd.read_csv(os.path.join(proc, "parse_accuracy_sample.csv"), encoding="utf-8-sig")

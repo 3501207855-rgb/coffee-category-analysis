@@ -150,9 +150,9 @@ def build_overall(d1, d2, platform):
                       "相对变化%": round((float(b) - float(a)) / float(a) * 100, 2)})
     if drift:
         dd = pd.DataFrame(drift)
-        changed = int((dd["相对变化%"].abs() > 0.01).sum())
+        changed = int(dd["首日价格"].ne(dd["次日价格"]).sum())
         add("匹配商品数", int(len(dd)), "两日都出现且两天都有价格")
-        add("匹配商品中价格变过的数量", changed, "相对变化绝对值 > 0.01%")
+        add("匹配商品中价格变过的数量", changed, "两天链接展示价中位不同")
         add("匹配商品中价格变过的占比%", round(changed / len(dd) * 100, 1), "")
         add("匹配商品相对变化中位%", round(float(dd["相对变化%"].median()), 2),
             "有涨有跌时的中间位置")
@@ -164,57 +164,43 @@ def build_overall(d1, d2, platform):
     return pd.DataFrame(rows), (pd.DataFrame(drift) if drift else pd.DataFrame())
 
 
-def spec_signature(df):
-    """商品的规格签名：跨天比较价格前必须先确认「同一个商品」是「同一个规格」。
-
-    为什么（评审 P7）：item_id 相同不等于规格相同。列表页标价来自多规格链接的
-    最低价或某个展示规格，同一个 item_id 在两天可能展示不同规格，
-    于是「价格变了」可能只是切换了展示规格，而不是商家调价。
-    实测跨天匹配商品的最大相对变化达 246.72%，不可能全是真实调价。
-
-    规格签名取标题里能解析到的整件量（容量 ml / 重量 g）与件数，
-    组合成一个字符串；解析不到任何规格信息时返回空串（表示「无法确认规格」）。
-    """
+def spec_signature(df, explicit=False):
+    """只有整件容量或重量已知时才能生成签名。缺失值永远不能构成匹配。"""
     def sig(row):
-        parts = []
-        if row.get("total_ml") == row.get("total_ml") and row.get("total_ml"):
-            parts.append("ml%s" % round(float(row["total_ml"]), 1))
-        if row.get("total_g") == row.get("total_g") and row.get("total_g"):
-            parts.append("g%s" % round(float(row["total_g"]), 1))
-        if row.get("unit_count") == row.get("unit_count") and row.get("unit_count"):
-            parts.append("x%s" % round(float(row["unit_count"]), 2))
-        if row.get("unit_name"):
-            parts.append(str(row["unit_name"]))
-        return "|".join(parts)
+        ml, grams = row.get("total_ml"), row.get("total_g")
+        if pd.notna(ml) == pd.notna(grams):
+            return ""
+        value, unit = (ml, "ml") if pd.notna(ml) else (grams, "g")
+        count = row.get("unit_count")
+        if value <= 0 or pd.isna(count) or count <= 0:
+            return ""
+        known = row.get("count_known") == 1
+        if explicit and not known:
+            return ""
+        label = row.get("unit_name", "")
+        label = "" if pd.isna(label) else str(label).strip()
+        return f"{float(value):g}{unit}|{float(count):g}|{label}|{int(known)}"
 
     return df.apply(sig, axis=1)
 
 
+def stable_signature(df, explicit=False):
+    """波次内同 ID 的所有展示都须有相同且非空的规格信息。"""
+    codes = spec_signature(df, explicit)
+    by_id = codes.groupby([df["platform"], df["item_id"]])
+    return by_id.first().where(by_id.nunique() == 1, "")
+
+
 def build_spec_normalized(d1, d2, platform):
-    """跨天价格漂移的规格归一对照表。
-
-    原本的假设（评审 P7）：item_id 相同但可能展示了不同规格，
-    所以要按规格归一，否则「价格变过」会被规格切换污染。
-
-    实测结果与该假设不同，必须如实写：
-      * 209 个两日都出现的商品里，**标题完全相同的有 209 个**（0 个标题变了），
-        规格签名（整件量 + 件数）也全部一致；
-      * 因此规格归一**没有过滤掉任何一个商品**——归一前后数字完全相同；
-      * 真正的原因是另一个：这些 item_id 是**多规格链接**，列表页展示的是
-        最低价或某一档规格价，平台侧切换展示规格 / 促销档位时，
-        同一个商品ID的列表页标价会跳变（实测 12.20 → 42.30，+246.7%）。
-        这与项目里已有的 S1 标记（列表页标价与标题规格不一致）指向同一机制。
-
-    所以结论要写成：**跨天的「价格变过」里混着列表页多规格链接的标价跳变，
-    不能直接读成商家调价率**。漂移幅度分层（<30% vs >30%）比
-    「变没变」更能区分这两件事。
-    """
+    """按标题可比性分层。相同标称量仍不足以确认结算规格。"""
+    if not d1.platform.eq(platform).all() or not d2.platform.eq(platform).all():
+        raise ValueError("规格复核不能混合平台")
     p1 = item_price(d1)
     p2 = item_price(d2)
-    s1 = spec_signature(d1).groupby([d1["platform"], d1["item_id"]]).first()
-    s2 = spec_signature(d2).groupby([d2["platform"], d2["item_id"]]).first()
-    t1 = d1.groupby(["platform", "item_id"])["title"].agg(lambda s: s.mode().iloc[0])
-    t2 = d2.groupby(["platform", "item_id"])["title"].agg(lambda s: s.mode().iloc[0])
+    s1, s2 = stable_signature(d1), stable_signature(d2)
+    e1, e2 = stable_signature(d1, True), stable_signature(d2, True)
+    t1 = d1.groupby(["platform", "item_id"])["title"].agg(frozenset)
+    t2 = d2.groupby(["platform", "item_id"])["title"].agg(frozenset)
 
     inter = sorted(set(p1.index) & set(p2.index))
     rels = {}
@@ -223,15 +209,17 @@ def build_spec_normalized(d1, d2, platform):
         if a > 0:
             rels[i] = (b - a) / a * 100
 
-    n_title_same = sum(1 for i in inter if t1.get(i, "") == t2.get(i, ""))
-    n_spec_same = sum(1 for i in inter
-                       if s1.get(i, "") != "" and s1.get(i, "") == s2.get(i, ""))
+    n_title_same = sum(len(t1[i]) == 1 and t1[i] == t2[i] for i in inter)
+    same = [i for i in inter if s1[i] and s1[i] == s2[i]]
+    strict = [i for i in inter if e1[i] and e1[i] == e2[i]]
+    other = sorted(set(inter) - set(same))
+    n_spec_same = len(same)
 
     def stat(name, keep, note):
         vals = [abs(rels[i]) for i in keep if i in rels]
         n = len(vals)
-        changed = sum(1 for v in vals if v > 0.01)
-        big = sum(1 for v in vals if v > 30)
+        changed = sum(1 for v in vals if round(v, 9) > 0)
+        big = sum(1 for v in vals if round(v, 9) > 30)
         return {
             "口径": name,
             "可比商品数": int(n),
@@ -247,14 +235,15 @@ def build_spec_normalized(d1, d2, platform):
     rows = [
         stat("对照口径：两日都出现的全部商品", inter,
              "不做任何过滤时的基线数字"),
-        stat("规格归一口径：两天规格签名一致", [i for i in inter if s1.get(i, "") != ""
-                                                and s1.get(i, "") == s2.get(i, "")],
-             "规格归一后过滤掉的商品数：%d —— 标题与规格都没变，"
-             "所以归一前后数字相同" % (len(inter) - n_spec_same)),
-        stat("漂移幅度 ≤30% 的子集", [i for i in inter if abs(rels.get(i, 0)) <= 30],
-             "小幅漂移更接近真实调价"),
-        stat("漂移幅度 >30% 的子集", [i for i in inter if abs(rels.get(i, 0)) > 30],
-             "大幅跳变对应多规格链接的标价跳变，不能读成调价"),
+        stat("规格归一口径：标称整件量和件数一致", same,
+             "含大包装按单件推定的链接。没有默认 SKU 和结算记录"),
+        stat("其中件数明确且整件量一致", strict,
+             "要求两侧所有展示可识别件数，不含按大包装推定单件"),
+        stat("规格缺失或不一致", other, "缺失不能作为同规格证据"),
+        stat("漂移幅度 ≤30% 的子集", [i for i in inter if round(abs(rels[i]), 9) <= 30],
+             "描述性分档，机制未知"),
+        stat("漂移幅度 >30% 的子集", [i for i in inter if round(abs(rels[i]), 9) > 30],
+             "优先复核默认规格和优惠条件，无法判断变动原因"),
     ]
     out = pd.DataFrame(rows)
     out.attrs["n_inter"] = len(inter)

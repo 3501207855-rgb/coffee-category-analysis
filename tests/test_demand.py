@@ -17,7 +17,8 @@ import analyze_segments as seg  # noqa: E402
 def test_parse_sales_detail_payment():
     assert quality.parse_sales_detail("3000+人付款") == ("付款", 3000, 1)
     assert quality.parse_sales_detail("68人付款") == ("付款", 68, 0)
-    assert quality.parse_sales_detail("20万+") == ("付款", 200000, 1)
+    assert quality.parse_sales_detail("20万+") == ("单位未知", 200000, 1)
+    assert quality.parse_sales_detail("已售1.2万+件") == ("件数", 12000, 1)
     assert quality.parse_sales_detail("0人付款") == ("付款", 0, 0)
 
 
@@ -65,7 +66,9 @@ def test_cutoff_slicing():
     cut = config.slice_by_cutoff(df)
     assert len(cut) == 1
     assert cut["x"].iloc[0] == 1
-    assert config.slice_by_cutoff(df, col="not_there") is df
+    import pytest
+    with pytest.raises(KeyError):
+        config.slice_by_cutoff(df, col="not_there")
 
 
 

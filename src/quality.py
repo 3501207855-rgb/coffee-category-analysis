@@ -13,7 +13,7 @@
 另外提供两个分层字段：
   is_expiry   标题含临期/清仓/特价处理等字样 -> 临期或清仓样本
   is_promo    标题含促销字样，或该条为广告位 -> 三态：是 / 否 / 未判定
-  shop_type   官方店 / 经销商 / 未判定，按店铺名判定，不猜。
+  shop_type   店铺名与品牌词的文本匹配，无法核实授权。
 
 设计原则：
   * 标记与剔除是两件事。标记只说明"这条可能不可靠"，剔除口径由调用方决定。
@@ -22,6 +22,7 @@
 """
 
 import re
+from decimal import Decimal
 
 # ---------------------------------------------------------------- 阈值常量
 
@@ -58,10 +59,8 @@ RE_OFFICIAL = re.compile(r"官方|旗舰|自营|专卖店|专营店|专柜")
 # 大量存在，若只按"旗舰店"判官方会严重高估官方店占比。
 RE_RESELLER_PREFIX = re.compile(r"回头客\d+万|回头客\d+|\d+年老店|\d+年专注|\d+年店")
 
-# 显式声明官方直营：店名里直接出现"官方"二字。
+# 仅标记店名的“官方”二字，不作授权认证。
 RE_EXPLICIT_OFFICIAL = re.compile(r"官方")
-
-# 判定为"官方"时还要求店铺名里含品牌词，避免"XX官方旗舰店"其实是别家。
 
 
 def mark_expiry(title):
@@ -89,19 +88,7 @@ def mark_promo(title, is_ad):
 
 
 def mark_shop_type(shop, brand=None):
-    """店铺类型分层：官方 / 经销商 / 未判定。
-
-    判定规则（宁可判"未判定"，也不把分销店误算成官方店）：
-      1. 店铺名为空 -> 未判定
-      2. 品牌未识别 -> 未判定（连商品属于哪个品牌都不确定，无法谈官方）
-      3. 店铺名不含该品牌词 -> 经销商（卖的是别人的牌子）
-      4. 店铺名同时含品牌词和官方标识词 -> 官方
-      5. 店铺名含品牌词但无官方标识词 -> 经销商
-
-    注意：淘宝上"XX旗舰店"经常是第三方代运营店（例如"回头客10万花田萃
-    旗舰店"这类前缀是淘宝分销代理命名），因此仅凭"旗舰店"三个字不能判官方，
-    必须同时命中品牌词。
-    """
+    """店名规则仅区分品牌词及旗舰等标识是否命中，无法核实经营主体或授权。"""
     s = str(shop or "")
     if not s.strip():
         return "未判定"
@@ -109,15 +96,14 @@ def mark_shop_type(shop, brand=None):
     if b in ("未识别", "None", "", "nan"):
         return "未判定"
     if b.lower() not in s.lower():
-        return "经销商"
-    # 先看显式的"官方"字样：店名直接写"官方旗舰店/官方专卖店"，
-    # 视为品牌直营，即使它同时带有分销代理前缀（如"回头客30万雀巢官方旗舰店"）。
+        return "其他已识别品牌链接"
+    # 店名显式出现“官方”且已命中品牌词。
     if RE_EXPLICIT_OFFICIAL.search(s):
-        return "官方"
-    # 只有"旗舰店/专营店"而没有"官方"字样，且是淘宝分销代理命名 -> 经销商。
+        return "店名命中品牌及官方类标识"
+    # 其余命中营销前缀的店名暂不采信旗舰等标识。
     if RE_RESELLER_PREFIX.search(s):
-        return "经销商"
-    return "官方" if RE_OFFICIAL.search(s) else "经销商"
+        return "其他已识别品牌链接"
+    return "店名命中品牌及官方类标识" if RE_OFFICIAL.search(s) else "其他已识别品牌链接"
 
 
 # 商品形态：把即饮瓶罐装与浓缩小包装分开。
@@ -157,40 +143,21 @@ def product_form(title, unit_name=None, spec_value=None, spec_unit=None):
 
 
 def parse_sales_detail(text):
-    """销量文案 -> (kind, value, censored)。
-
-    列表页的销量文案有两种，必须分开：
-      「N+人付款」= 付款件数（成交侧信号）
-      「N+人看过」= 浏览件数（曝光侧信号）
-    看过是流量、付款才是成交，混用会把曝光当成需求。
-
-    返回 kind ∈ {'付款', '看过', ''}（空串表示没有文案）；
-    value 是数值；censored=1 表示文案带 +（数值是下界而非精确值）。
-    """
-    t = str(text).strip()
-    if not t:
+    """保留计数的原始单位和加号。裸数字、已售件数均不能当作付款人数。"""
+    match = re.fullmatch(
+        r"(已售)?(\d+(?:\.\d+)?)(万|亿)?(\+)?(人付款|人看过|件)?",
+        str(text).strip(),
+    )
+    if not match:
         return "", None, 0
-    censored = 1 if "+" in t else 0
-    if "人看过" in t:
-        kind = "看过"
-        t = t.replace("人看过", "")
-    else:
-        kind = "付款"
-        t = t.replace("人付款", "").replace("已售", "").replace("付款", "")
-    t = t.replace("+", "").replace("件", "").strip()
-    mult = 1
-    for suf, m in (("万", 10000), ("亿", 100000000)):
-        if t.endswith(suf):
-            mult = m
-            t = t[:-1]
-            break
-    try:
-        v = float(t) * mult
-    except ValueError:
+    prefix, number, scale, plus, suffix = match.groups()
+    if prefix and suffix in {"人付款", "人看过"}:
         return "", None, 0
-    if v != v or v < 0:      # NaN（缺失值被读成字符串 "nan"）或负数一律按缺失处理
+    kind = {"人付款": "付款", "人看过": "看过", "件": "件数"}.get(suffix)
+    value = Decimal(number) * {"万": 10_000, "亿": 100_000_000}.get(scale, 1)
+    if value != int(value):
         return "", None, 0
-    return kind, int(v), censored
+    return kind or ("已售单位未知" if prefix else "单位未知"), int(value), int(bool(plus))
 
 
 def price_variation_by_item(obs):
@@ -201,12 +168,12 @@ def price_variation_by_item(obs):
     """
     import collections
 
-    seen = collections.defaultdict(set)
+    seen = collections.defaultdict(list)
     for _, r in obs.iterrows():
         p = r.get("price")
         if p is None or p != p or float(p) <= 0:
             continue
-        seen[(r.get("platform"), r.get("item_id"))].add(float(p))
+        seen[(r.get("platform"), r.get("item_id"))].append(float(p))
 
     out = {}
     for k, prices in seen.items():
@@ -230,7 +197,7 @@ def flag_quality(obs, price_var=None):
       suspect_any       任一命中
       is_expiry         临期/清仓
       is_promo          促销三态
-      shop_type         官方/经销商/未判定
+      shop_type         店名标识规则
     """
     import pandas as pd
 
@@ -252,7 +219,7 @@ def flag_quality(obs, price_var=None):
 
     # S2：同搜索词单位成本的 P5/P95 参照。阈值由该搜索词自身分布算出。
     if "price_per_100ml" in out.columns:
-        for kw, grp in out.groupby("keyword"):
+        for kw, grp in out.groupby(["platform", "keyword"]):
             uc = grp["price_per_100ml"].dropna()
             if len(uc) < 20:
                 continue
@@ -263,7 +230,7 @@ def flag_quality(obs, price_var=None):
             out.loc[idx, "suspect_unit_cost"] = ((vals < lo) | (vals > hi)).fillna(False)
 
     # S3：同搜索词价格 P5 以下且是广告位。
-    for kw, grp in out.groupby("keyword"):
+    for kw, grp in out.groupby(["platform", "keyword"]):
         pr = grp["price"].dropna()
         if len(pr) < 20:
             continue

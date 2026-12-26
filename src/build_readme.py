@@ -1,22 +1,11 @@
 # -*- coding: utf-8 -*-
-"""生成 README.md 里的数据表格。
-
-README 里的数字表格不手写：全部由本脚本从 output/tables/*.csv 与
-data/processed/*.csv 生成，写回 README.md 中
-
-    <!-- AUTO:表名 -->
-    ...内容...
-    <!-- END AUTO:表名 -->
-
-之间的部分。数据或代码变了，重跑本脚本即可，README 不需要手工同步。
-
-用法：
-    python src/build_readme.py          # 生成并写回 README.md
-    python src/build_readme.py --check  # 只校验 README 是否与当前数据一致（CI 用，有差异退出码 1）
-"""
-import io
+"""根据发布表重建 Markdown 中登记的表格和结论段落，同时检查标记完整性。"""
+import argparse
 import os
+from pathlib import Path
+import re
 import sys
+from numbers import Integral, Real
 
 import pandas as pd
 
@@ -41,24 +30,20 @@ def md_table(df, floatfmt=2, max_rows=None):
     cols = list(d.columns)
     lines = ["| " + " | ".join(str(c) for c in cols) + " |",
              "| " + " | ".join("---" for _ in cols) + " |"]
-    for _, row in d.iterrows():
+    for row in d.itertuples(index=False, name=None):
         cells = []
-        for c in cols:
-            v = row[c]
-            if isinstance(v, float):
-                if pd.isna(v):
-                    cells.append("-")
-                else:
-                    cells.append(("%%.%df" % floatfmt) % v)
-            elif v is None or (isinstance(v, str) and v.strip() == ""):
-                cells.append("-")
-            elif isinstance(v, (bool,)):
-                cells.append("是" if v else "否")
+        for v in row:
+            if pd.isna(v) or (isinstance(v, str) and not v.strip()):
+                s = "—"
+            elif isinstance(v, bool):
+                s = "是" if v else "否"
+            elif isinstance(v, Integral):
+                s = str(v)
+            elif isinstance(v, Real):
+                s = f"{v:.{floatfmt}f}"
             else:
                 s = str(v)
-                if s.endswith(".0"):
-                    s = s[:-2]
-                cells.append(s)
+            cells.append(s.replace("|", r"\|").replace("\n", " ").replace("\r", " "))
         lines.append("| " + " | ".join(cells) + " |")
     return "\n".join(lines)
 
@@ -71,7 +56,7 @@ def block_scale():
     jd = scope[scope["platform"] == "jd"]
     rows = [
         {"口径": "原始采集观测", "数量": len(obs),
-         "说明": "data/raw_mc/ 全部批次文件的行数"},
+         "说明": "登记纳入且未超过基线截止时间的行数"},
         {"口径": "去重商品数", "数量": len(sku),
          "说明": "按 (平台, 商品ID) 去重"},
         {"口径": "品类内商品数", "数量": len(scope),
@@ -94,13 +79,13 @@ def block_core():
         "中位数": "中位数", "CI95下界": "CI95 下界", "CI95上界": "CI95 上界",
         "区间宽度": "区间宽度", "可信等级": "可信等级"})
     cols = ["平台", "指标", "样本量 n", "中位数", "CI95 下界", "CI95 上界",
-            "区间宽度", "可信等级"]
+            "区间宽度"]
     return md_table(d[cols])
 
 
 def block_priceband():
     d = _read("mc_platform_priceband.csv").copy()
-    d["占比"] = d["占比"] * 100
+    d["占比"] = 100 * d["SKU数"] / d.groupby("平台")["SKU数"].transform("sum")
     d = d.rename(columns={"平台": "平台", "价格带": "价格带", "SKU数": "商品数",
                           "占比": "占比 %"})
     return md_table(d[["平台", "价格带", "商品数", "占比 %"]])
@@ -140,7 +125,7 @@ def block_parse():
                           "未达标时处理": "未达标时处理"})
     cols = ["字段", "样本量 n", "正确数", "准确率 %", "CI95 下界", "CI95 上界",
             "区间算法", "达到 95%", "未达标时处理"]
-    return md_table(d[cols])
+    return md_table(d[cols[:7]])
 
 
 def block_claim():
@@ -179,9 +164,23 @@ def block_cross():
     return md_table(pd.DataFrame(rows))
 
 
+def unit_price_text(value):
+    """保留中位数的半分，避免 3.295 因二进制浮点误差在不同页面舍成不同值。"""
+    if pd.isna(value):
+        return "—"
+    text = f"{value:.3f}"
+    return text[:-1] if text.endswith("0") else text
+
+
+def form_unit_prices(frame):
+    for column in ["每100ml中位", "每100g中位"]:
+        frame[column] = frame[column].map(unit_price_text)
+    return frame
+
+
 def block_form():
     """单位成本按商品形态分层：即饮与浓缩小包装不能混算。"""
-    d = _read("mc_unit_cost_by_form.csv")
+    d = form_unit_prices(_read("mc_unit_cost_by_form.csv"))
     return md_table(d)
 
 
@@ -210,10 +209,10 @@ def block_acc_baseline():
 
 
 def block_segment_form():
-    """子市场分段：按商品形态拆开的价格中枢、单位成本与需求权重。"""
-    d = _read("mc_segment_form.csv")
+    """子市场分段：按商品形态拆开的价格中枢、单位展示价与换算覆盖。"""
+    d = form_unit_prices(_read("mc_segment_form.csv"))
     cols = ["商品形态", "商品数", "价格中位", "CI95下", "CI95上",
-            "每100ml中位", "每100g中位", "付款件数下界占比%", "金额下界占比%", "可信等级"]
+            "每100ml可算样本", "每100ml中位", "每100g可算样本", "每100g中位", "每100ml覆盖率%"]
     return md_table(d[cols])
 
 
@@ -221,12 +220,12 @@ def block_keyword_tiers():
     """关键词价格分层：哪些词带低价商品，哪些词带高价商品。"""
     d = _read("mc_segment_keyword_tiers.csv")
     cols = ["分段", "词数", "去重商品数", "段内价格中位", "CI95下", "CI95上",
-            "付款件数下界占比%", "金额下界占比%", "词中位价最低3个", "词中位价最高3个"]
+            "N权重占比%", "P×N权重占比%", "词中位价最低3个", "词中位价最高3个"]
     return md_table(d[cols])
 
 
 def block_demand():
-    """供给侧 vs 需求侧：三个口径的中位与区间。"""
+    """付款文案权重和等权分布的敏感性比较。"""
     d = _read("mc_demand_weighted.csv")
     cols = ["口径", "商品数", "点估计(元)", "商品层CI95下", "商品层CI95上",
             "分层批次CI95下", "分层批次CI95上", "说明"]
@@ -234,22 +233,24 @@ def block_demand():
 
 
 def block_priceband_demand():
-    """价格带 × 三套口径：铺了多少货 / 卖了多少件 / 钱花在哪里。"""
+    """按价格带核对链接数、文案权重及价格乘积权重。"""
     d = _read("mc_priceband_supply_vs_demand.csv")
-    cols = ["价格带", "商品数", "商品数占比%", "付款文案覆盖率%", "付款件数下界",
-            "件数占比%", "金额下界(元)", "金额占比%"]
+    cols = ["价格带", "商品数", "商品数占比%", "付款文案覆盖率%", "正权重链接数",
+            "N权重占比%", "P×N权重占比%"]
     return md_table(d[cols])
 
 
 def block_demand_head():
-    """头部集中度：需求侧中枢对少数爆款的敏感性。"""
+    """对 P×N 权重头部的敏感性。"""
     d = _read("mc_demand_head_sensitivity.csv")
     return md_table(d)
 
 
 def block_segment_tests():
-    """事先写在脚本里的假设族 + BH-FDR 校正 + 效应量。"""
+    """探索性比较 + BH-FDR 校正 + 效应量。"""
     d = _read("mc_segment_tests.csv")
+    for col in ["p值", "FDR_q值"]:
+        d[col] = d[col].map(lambda v: f"{v:.5g}" if pd.notna(v) else "—")
     cols = ["假设", "内容", "检验", "样本量", "统计量", "p值", "FDR_q值", "效应量", "判定"]
     return md_table(d[cols])
 
@@ -283,7 +284,7 @@ def block_crossday_keyword():
 
 
 def block_crossday_spec():
-    """跨天规格归一对照：标题与规格都没变，真正的机制是多规格链接标价跳变。"""
+    """跨天规格归一对照：有足够的标题证据时才保留规格。"""
     d = _read("mc_crossday_spec_normalized.csv")
     return md_table(d)
 
@@ -295,14 +296,13 @@ def block_effect_separation():
             "逐词价格中位漂移绝对值中位%", "逐词价格中位漂移中位%",
             "逐词价格中位漂移绝对值最大%", "漂移>5%的词数",
             "复现率（前侧为基数）", "复现率（后侧为基数）", "说明"]
-    cols = [c for c in cols if c in d.columns]
     return md_table(d[cols])
 
 
 def block_drift_caliber():
     """同日与跨天的同口径漂移对照（统一为两点相对变化）。"""
     d = _read("mc_drift_caliber.csv")
-    cols = ["口径", "天因素", "时刻差说明", "词数", "漂移绝对值中位%",
+    cols = ["口径", "天因素", "时刻差说明", "词数", "对照数", "超5%的对照数", "漂移绝对值中位%",
             "漂移中位%", "漂移绝对值最大%", "漂移>5%的词数"]
     return md_table(d[cols])
 
@@ -324,9 +324,11 @@ def block_classifier_agreement():
 def block_h7_robustness():
     """H7 留一法稳健性：逐折重算 q 值与效应量。"""
     d = _read("mc_h7_leave_one_batch_out.csv")
+    for col in ["H7_p值", "H7_FDR_q值"]:
+        d[col] = d[col].map(lambda v: f"{v:.5g}" if pd.notna(v) else "—")
     cols = ["折类型", "留出批次", "留出批次时间", "H7样本量",
             "低价入口词商品数", "高价带词商品数", "H7_p值", "H7_FDR_q值",
-            "H7_效应量r", "H7_判定", "是否有效折"]
+            "H7_效应量r", "H7_判定", "输入变化链接数", "是否有效折"]
     return md_table(d[cols])
 
 
@@ -354,7 +356,7 @@ def block_multiday_pairs():
 def block_multiday_shift_support():
     """构成对照（F / N / J / T / K 五块）：匹配 / 新换入商品价格中位、广告位口径与重加权结果。"""
     d = _read("mc_multiday_shift_support.csv")
-    return md_table(d[["对照", "指标", "数值", "单位", "口径"]])
+    return md_table(d[["对照号", "对照", "指标", "数值", "单位", "口径"]])
 
 
 BLOCKS = {
@@ -396,36 +398,180 @@ BLOCKS = {
 }
 
 
-def render(readme_text):
-    """把 README 里所有 AUTO 块替换成当前数据生成的表格，返回新文本。"""
-    out = readme_text
-    for name, fn in BLOCKS.items():
-        begin = "<!-- AUTO:%s -->" % name
-        end = "<!-- END AUTO:%s -->" % name
-        i = out.find(begin)
-        j = out.find(end)
-        if i < 0 or j < 0:
-            raise SystemExit("README 缺少标记块：%s" % name)
-        body = fn().strip()
-        out = out[:i + len(begin)] + "\n" + body + "\n" + out[j:]
-    return out
+
+
+def case_lines():
+    q = _read("mc_price_review.csv")
+    example = q[q.brand.eq("瑞幸") & q.unit_count.eq(32) & q.spec_value.eq(18) & q.spec_unit.eq("ml")]
+    prices = "、".join(f"{p:.2f}" for p in sorted(example.price))
+    n_groups = q.groupby(["brand", "spec_value", "spec_unit", "unit_count"]).ngroups
+    return (f"淘宝搜索页上，{len(example)} 个链接的标题都能解析出“瑞幸 · 18 ml × 32”，"
+            f"展示价分别为 **{prices} 元**。"
+            f"两条最低价记录的店铺名和标题相同，商品 ID 不同。"
+            f"把它们当作两家独立竞品，会高估低价供给。\n\n"
+            f"我把相同品牌、单件容量和件数的多件装整理成 **{n_groups} 组、{len(q)} 个待核价链接**。"
+            "先核对默认规格和优惠门槛，再决定哪些链接可以放进同一张比价表。")
+
+
+def threshold_table():
+    d = _read("mc_price_threshold.csv")
+    d["低于 20 元"] = d["低于20元"].astype(str) + " / " + d["链接数"].astype(str)
+    d["占比"] = d["低于20元占比%"].map(lambda v: f"{v:.2f}%")
+    d["中位价"] = d["中位价"].map(lambda v: f"{v:.2f} 元")
+    return md_table(d[["口径", "低于 20 元", "占比", "中位价"]])
+
+
+def form_table():
+    d = _read("mc_form_sensitivity.csv")
+    n = d.pivot(index="淘宝形态", columns="情景", values="有效链接数")
+    x = d[d["情景"].eq("整件量可算")].set_index("淘宝形态").copy()
+    x["可换算 / 该组"] = x["有效链接数"].astype(str) + " / " + x["形态总链接数"].astype(str)
+    x["件数明确"] = n["仅件数明确"]
+    x["推定单件"] = n["仅推定单件"]
+    x = x.loc[["浓缩小包装", "即饮瓶罐装", "商用大包装", "未判定"]].reset_index()
+    x["每 100 ml 中位价"] = x["每100ml中位"].map(lambda v: unit_price_text(v) + " 元")
+    return md_table(x[["淘宝形态", "可换算 / 该组", "件数明确", "推定单件", "每 100 ml 中位价"]])
+
+
+def movement_lines():
+    d = _read("mc_multiday_composition.csv")
+    sample = d[d["对照号"].eq("TB-08")].set_index("范围")
+    r, s = sample.loc["完整结果页"], sample.loc["标题含咖啡液"]
+    return (
+        f"淘宝 **{r['前侧']} → {r['后侧']}**，完整结果页按链接去重后，"
+        f"中位展示价从 **{r['全前中位']:.2f} 元升至 {r['全后中位']:.2f} 元**。"
+        f"只看两次都出现的 {r['共同ID数']} 个链接，中位价却从 "
+        f"{r['共同前中位']:.2f} 元降至 {r['共同后中位']:.2f} 元。\n\n"
+        f"- 前一次独有 {r['仅前侧ID数']} 个，后一次独有 {r['仅后侧ID数']} 个。"
+        f"后一次独有链接的中位价为 {r['仅后侧中位']:.2f} 元。\n"
+        f"- 共同链接中有 {r['展示价变动ID数']} 个展示价变化，"
+        f"{r['展示价上升ID数']} 个上升、{r['展示价下降ID数']} 个下降。"
+        f"逐链接差额的中位数为 {r['共同ID逐项差中位']:.0f} 元。\n"
+        f"- 收窄到标题含“咖啡液”，共同链接还有 {s['共同ID数']} 个，"
+        f"其中 {s['展示价变动ID数']} 个展示价变化。"
+    )
+
+
+def scope_sentence():
+    d = _read("mc_scope_boundary_sensitivity.csv").set_index("口径")
+    a, b = d.loc["主口径：标题含咖啡液"], d.loc["并入全部漏检候选"]
+    return (f"如果把淘宝的 {int(b['淘宝品类内商品数'] - a['淘宝品类内商品数'])} 个候选全部纳入，"
+            f"价格中枢从 {a['价格中位']:.2f} 变到 {b['价格中位']:.2f}，每 100ml 中位从 "
+            f"{a['每100ml中位']:.2f} 变到 {b['每100ml中位']:.2f}。这只是一次边界敏感性检查。")
+
+
+def summary_rows():
+    base = _read("mc_price_threshold.csv").set_index("口径")
+    scope = _read("mc_segment_form.csv").set_index("商品形态")
+    case = _read("mc_multiday_composition.csv")
+    case = case[(case["对照号"] == "TB-08") & (case["范围"] == "完整结果页")].iloc[0]
+    a, b = base.loc["链接中位价"], base.loc["剔除任一质量标记"]
+    item = scope.loc["浓缩小包装"]
+    return (
+        "| 运营问题 | 样本证据 | 下一步 |\n|---|---|---|\n"
+        f"| 20 元以下值得单独做活动吗？ | 全部链接 {int(a['低于20元'])}/{int(a['链接数'])} 低于 20 元"
+        f"（{a['低于20元占比%']:.2f}%），剔除质量标记后为 {int(b['低于20元'])}/{int(b['链接数'])}"
+        f"（{b['低于20元占比%']:.2f}%）。 | 20 元上下都保留候选，核对活动毛利和可售库存。 |\n"
+        f"| 能按每 100 ml 横比吗？ | 浓缩小包装 {int(item['商品数'])} 个链接，仅 "
+        f"{int(item['每100ml可算样本'])} 个可换算，中位 {item['每100ml中位']:.2f} 元。"
+        " | 先分形态、核包规，注明哪些数据来自标题推算。 |\n"
+        f"| 搜索页变贵了，竞品都涨价了吗？ | TB-08 的整体中位价上升 {case['总中位差']:.2f} 元，"
+        f"共同链接中位价下降 {abs(case['共同前到共同后']):.2f} 元。"
+        " | 保留固定链接清单，分别跟踪新出现的链接和原链接的展示价。 |"
+    )
+
+
+def page_table():
+    d = _read("mc_page_overlap.csv")
+    return md_table(d.groupby("批次文件", as_index=False).agg(
+        搜索词数=("关键词", "size"), 第二页行数=("第二页ID数", "sum"),
+        同词重复=("两页重复ID数", "sum"), 同词新增=("第二页新增ID数", "sum")))
+
+
+def drift_table():
+    d = _read("mc_multiday_sensitivity.csv")
+    return md_table(d.loc[d["平台"].eq("京东"), ["对照号", "前侧", "后侧", "逐词绝对漂移中位%",
+                    "词内ID去重后绝对漂移中位%", "仅第一页绝对漂移中位%"]])
+
+
+def pair_table():
+    d = _read("mc_multiday_composition.csv")
+    return md_table(d.loc[d["范围"].eq("完整结果页"), ["对照号", "共同ID数", "仅前侧ID数", "仅后侧ID数",
+                    "全前中位", "共同前中位", "共同后中位", "全后中位", "展示价变动ID数"]], floatfmt=3)
+
+
+BLOCKS.update({
+    "coverage": lambda: md_table(_read("mc_sales_coverage.csv")),
+    "form_sensitivity": lambda: md_table(_read("mc_form_sensitivity.csv"), floatfmt=3),
+    "eligibility": lambda: md_table(_read("mc_multiday_eligibility.csv")[[
+        "批次文件", "首条时间", "观测行数", "词数", "词页数", "进入面板", "判定依据"]]),
+    "page_overlap": page_table, "page_sensitivity": drift_table, "composition": pair_table,
+    "transitions": lambda: md_table(_read("mc_priceband_reconciliation.csv")[[
+        "item_id", "first_price", "price", "first_band", "price_band", "observations", "cross_20"]], 3),
+})
+METHOD_BLOCKS = tuple(BLOCKS)
+HOME = {"case": case_lines, "threshold": threshold_table, "unit_coverage": form_table,
+        "bridge": movement_lines, "scope_sentence": scope_sentence}
+BLOCKS.update(HOME)
+BLOCKS["summary_rows"] = summary_rows
+LAYOUT = {"README.md": tuple(HOME), "SUMMARY.md": ("summary_rows",), "docs/METHODS.md": METHOD_BLOCKS}
+MARKER = re.compile(r"^<!-- (END )?AUTO:([a-z0-9_]+) -->$", re.MULTILINE)
+
+
+def render(text, required=None):
+    """每个标记对只能出现一次。任何缺失、未知、错序或嵌套都中止生成。"""
+    expected = set(LAYOUT["README.md"] if required is None else required)
+    seen, previous, offset, output = set(), None, 0, []
+    for marker in MARKER.finditer(text):
+        close, name = marker.groups()
+        if name not in expected or name not in BLOCKS:
+            raise ValueError(f"未登记的 AUTO 块 {name}")
+        if not close:
+            if previous or name in seen:
+                raise ValueError(f"重复或嵌套的 AUTO 块 {name}")
+            previous = name
+            output.append(text[offset:marker.end()])
+        else:
+            if name != previous:
+                raise ValueError(f"AUTO 结束标记不匹配 {name}")
+            output.append("\n" + BLOCKS[name]().rstrip() + "\n" + marker.group())
+            offset = marker.end()
+            seen.add(name)
+            previous = None
+    if previous or seen != expected or text.count("AUTO:") != len(expected) * 2:
+        raise ValueError(f"AUTO 标记缺失或格式错误 {sorted(expected - seen)}")
+    output.append(text[offset:])
+    return "".join(output)
+
+
+def generated_documents():
+    for filename, required in LAYOUT.items():
+        path = Path(ROOT) / filename
+        old = path.read_text(encoding="utf-8")
+        yield path, old, render(old, required)
+
+
+def check_documents():
+    return {str(p.relative_to(ROOT)): original == rendered for p, original, rendered in generated_documents()}
 
 
 def main():
-    check = "--check" in sys.argv
-    if not os.path.exists(README):
-        raise SystemExit("找不到 README.md")
-    old = io.open(README, encoding="utf-8").read()
-    new = render(old)
-    if check:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args()
+    # 先全部验证，再写文件，避免标记错误导致部分文档已更新。
+    docs = list(generated_documents())
+    stale = []
+    for p, old, new in docs:
         if old != new:
-            print("README 中的自动表格与当前数据不一致，请运行 python src/build_readme.py")
-            return 1
-        print("README 自动表格与当前数据一致。")
-        return 0
-    io.open(README, "w", encoding="utf-8", newline="\n").write(new)
-    print("README 自动表格已更新：%s" % ", ".join(sorted(BLOCKS)))
-    return 0
+            stale.append(str(p.relative_to(ROOT)))
+            if not args.check:
+                p.write_text(new, encoding="utf-8", newline="\n")
+    if stale:
+        print(("待同步 " if args.check else "已同步 ") + "、".join(stale))
+    else:
+        print("文档与结果表一致")
+    return int(args.check and bool(stale))
 
 
 if __name__ == "__main__":

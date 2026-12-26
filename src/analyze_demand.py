@@ -1,32 +1,9 @@
 # -*- coding: utf-8 -*-
-"""需求侧口径：把「铺了多少货」和「钱花在哪里」分开算。
+"""淘宝付款文案的加权敏感性。
 
-为什么要有这个脚本
-------------------
-此前的结论全部是供给侧：893 个商品的价格分布说明商家铺了多少货，
-不能说明钱花在哪里。列表页其实还给了销量文案，但它有两种，必须分开解析：
-
-  「N+人付款」= 付款件数（成交侧信号）
-  「N+人看过」= 浏览件数（曝光侧信号）
-
-看过是流量、付款才是成交，混用会把曝光当需求。所以这里把两者分开，
-只用付款做需求权重。
-
-三套口径并排报告
-----------------
-  商品数占比 = 有多少个商品落在该价格带（供给侧）
-  件数占比   = 付款件数下界的占比（需求件，粗权重）
-  金额占比   = 价格 × 付款件数下界 的占比（需求金额的下界）
-
-口径警告（引用本表任何结论时必须一起写上）
---------------------------------------------
-1. 销量文案是「商品上线至今累计」付款数，不是采样窗口内的成交。
-   基线数据只覆盖 2026-12-14 的一个 64 分钟窗口，所以这是存量成交，不是当日成交。
-2. 带 + 的值是下界（「3000+人付款」= 至少 3000）。截断恰好发生在高销量商品上，
-   件数权重被系统性压缩，因此加权中枢是保守估计（偏向下界方向）。
-3. 覆盖率不是 100%，缺失是否与价格/形态相关先查 mc_sales_coverage.csv；
-   缺失机制未知时不能把加权结果说成「全品类」。
-4. 不能用来判断品牌强弱、市场份额、销量排名，也不能当成交额真值。
+N 是首次列表文案显示的人数，加号表示截断，统计周期未知。
+P 是链接多次展示的价格中位。P 和 N 并不对应同一笔交易。
+P×N 只用来检查加大高价权重的影响，无法估计销售额或其下界。
 """
 
 import os
@@ -67,38 +44,38 @@ def weighted_median(values, weights):
 
 
 def boot_median(values, weights=None, groups=None, n_boot=BOOT_N, seed=BOOT_SEED):
-    """中位数的 bootstrap 区间。
-
-    groups 非空时用分层（cluster）bootstrap：先有放回地重采样批次，
-    再在每个被抽中的批次内重采样商品。基线的 15 个批次是同一次 session 内
-    64 分钟的重复，不是彼此独立的样本；只在商品层重采样会把区间算窄。
-    """
+    """链接重采样，或按首次命中的批次做两层重采样。区间仅作样本内敏感性描述。"""
     v = np.asarray(values, dtype=float)
-    keep = v == v
+    keep = np.isfinite(v)
+    if weights is not None:
+        w = np.asarray(weights, dtype=float)
+        keep &= np.isfinite(w) & (w > 0)
     v = v[keep]
     w = np.asarray(weights, dtype=float)[keep] if weights is not None else None
     g = np.asarray(groups)[keep] if groups is not None else None
-    if len(v) < 5:
-        return float("nan"), float("nan"), float("nan"), len(v)
-    # 先排序再重采样：区间只取决于数值集合，与数据行序无关（与 analyze_quality 同口径）
-    order = np.argsort(v, kind="mergesort")
+    point = (weighted_median(v, w) if w is not None else float(np.median(v))) if len(v) else np.nan
+    if len(v) < 5 or (g is not None and len(np.unique(g)) < 2):
+        return point, np.nan, np.nan, len(v)
+    # 价格相同的链接按权重、批次打破并列，减少输入行序造成的模拟波动。
+    order = np.lexsort((g if g is not None else v, w if w is not None else v, v))
     v = v[order]
     if w is not None:
         w = w[order]
     if g is not None:
         g = g[order]
-    point = float(np.median(v)) if w is None else weighted_median(v, w)
     rng = np.random.default_rng(seed)
+    if g is not None:
+        uniq = np.unique(g)
+        pools = {u: np.flatnonzero(g == u) for u in uniq}
     meds = []
     for _ in range(n_boot):
         if g is None:
             idx = rng.integers(0, len(v), size=len(v))
         else:
-            uniq = np.unique(g)
             pick = rng.choice(uniq, size=len(uniq), replace=True)
             chunks = []
             for u in pick:
-                pool = np.where(g == u)[0]
+                pool = pools[u]
                 chunks.append(rng.choice(pool, size=len(pool), replace=True))
             idx = np.concatenate(chunks)
         if w is None:
@@ -137,13 +114,13 @@ def enrich_scope(scope):
         if base is not None:
             diff = int(((base.fillna(-1) != recomputed.fillna(-1))).sum())
             if diff:
-                print("[警告] 存量 pay_min 与本次解析不一致:", diff, "行")
+                raise ValueError(f"付款文案解析与建库时不一致，共 {diff} 行")
     return tb
 
 
 def load_scope():
     """读品类内商品表，按销量文案的两种口径补字段。"""
-    scope = pd.read_csv(os.path.join(PROC, "mc_inscope.csv"), encoding="utf-8-sig")
+    scope = pd.read_csv(os.path.join(PROC, "mc_inscope.csv"), dtype={"item_id": str}, encoding="utf-8-sig")
     scope = config.slice_by_cutoff(scope)
     return enrich_scope(scope)
 
@@ -158,7 +135,7 @@ def _stat_row(name, defn, df, weight_col=None, note=""):
     p, lo, hi, n = boot_median(vals, weights=w, groups=None)
     pl, lol, hil, _ = boot_median(vals, weights=w, groups=g)
     return {
-        "口径": name, "定义": defn, "商品数": int(len(d)),
+        "口径": name, "定义": defn, "商品数": n, "首次批次数": d.wave.nunique(),
         "点估计(元)": round(float(p), 2) if p == p else None,
         "商品层CI95下": round(lo, 2) if lo == lo else None,
         "商品层CI95上": round(hi, 2) if hi == hi else None,
@@ -170,59 +147,49 @@ def _stat_row(name, defn, df, weight_col=None, note=""):
 
 
 def build_demand_weighted(tb):
-    """供给侧 vs 需求侧：中枢对比表。"""
-    rows = []
-    rows.append(_stat_row("未加权 · 全部品类内商品", "商品数分布（供给侧）", tb,
-                           None, "此前 README 的 20.1 元就是这个数"))
-    sub = tb[tb["pay_min"].notna()]
-    rows.append(_stat_row("未加权 · 仅有付款文案的商品", "同一子集的商品数分布", sub,
-                           None, "与下面三行同子集，可直接比"))
-    rows.append(_stat_row("件数加权 · 付款件数下界", "按付款件数下界加权", sub, "pay_min",
-                           "需求侧；截断压缩权重，是保守估计"))
-    gm = sub.copy()
-    gm["gmv_lower"] = gm["price"] * gm["pay_min"]
-    rows.append(_stat_row("金额加权 · 价格×付款件数下界", "按金额下界加权", gm, "gmv_lower",
-                           "最接近「钱花在哪」，仍是下界"))
-    exact = sub[sub["pay_censored"] == 0]
-    rows.append(_stat_row("件数加权 · 仅精确值文案", "只保留没有 + 的文案", exact, "pay_min",
-                           "去掉截断影响后的稳健性"))
-    x2 = sub.copy()
-    x2["pay_min_x2"] = x2["pay_min"] * np.where(x2["pay_censored"] == 1, 2, 1)
-    rows.append(_stat_row("件数加权 · 截断值按 2× 假设", "只把带 + 的截断值翻倍", x2, "pay_min_x2",
-                           "敏感性：截断方向的上界"))
-    cens = sub[sub["pay_censored"] == 1]
-    rows.append(_stat_row("件数加权 · 仅带 + 的截断商品", "只保留截断文案", cens, "pay_min",
-                           "截断集中在高销量商品，单独看它们"))
-    exact0 = exact[exact["pay_min"] > 0]
-    rows.append(_stat_row("件数加权 · 仅精确值且有成交", "去掉 0 人付款", exact0, "pay_min",
-                           "稳健性"))
-    return pd.DataFrame(rows)
+    """先拆覆盖与正权重筛选，再在相同链接上比较权重。"""
+    known = tb[tb.pay_min.notna()]
+    pos = known[known.pay_min.gt(0)].copy()
+    pos["pxn"] = pos.price * pos.pay_min
+    pos["doubled"] = pos.pay_min * np.where(pos.pay_censored.eq(1), 2, 1)
+    no_plus = pos[pos.pay_censored.eq(0)]
+    plus = pos[pos.pay_censored.eq(1)]
+    return pd.DataFrame([
+        _stat_row("全部链接", "每个链接等权", tb, note="基线供给结构"),
+        _stat_row("有付款文案", "含 0 人付款，链接等权", known, note="观察覆盖差异"),
+        _stat_row("正权重等权", "N > 0，链接等权", pos, note="以下两项的同样本对照"),
+        _stat_row("按 N 加权", "N > 0，权重 N", pos, "pay_min", "付款文案的显示值，周期未知"),
+        _stat_row("按 P×N 加权", "N > 0，权重 P×N", pos, "pxn", "高价权重压力测试"),
+        _stat_row("不带加号", "N > 0 且无 +", no_plus, "pay_min", "子集改变"),
+        _stat_row("带加号翻倍", "仅有 + 的权重乘 2", pos, "doubled", "假设情景，无上下界含义"),
+        _stat_row("仅带加号", "仅保留带 + 的链接", plus, "pay_min", "子集改变"),
+    ])
 
 
 def build_priceband(tb):
-    """价格带 × 三套口径：铺了多少货 vs 卖了多少件 vs 钱花在哪里。"""
+    """每档分别报告链接、显示人数和 P×N 权重。"""
     rows = []
     sub = tb[tb["pay_min"].notna()].copy()
-    total_units = float(sub["pay_min"].sum())
-    total_gmv = float((sub["price"] * sub["pay_min"]).sum())
+    total_n = float(sub["pay_min"].sum())
+    total_pxn = float((sub["price"] * sub["pay_min"]).sum())
     for band in BANDS:
         s = tb[tb["price_band"] == band]
         c = sub[sub["price_band"] == band]
-        units = float(c["pay_min"].sum()) if len(c) else 0.0
-        gmv = float((c["price"] * c["pay_min"]).sum()) if len(c) else 0.0
+        count_n = float(c["pay_min"].sum()) if len(c) else 0.0
+        pxn = float((c["price"] * c["pay_min"]).sum()) if len(c) else 0.0
         rows.append({
             "价格带": band,
             "商品数": int(len(s)),
             "商品数占比%": round(len(s) / len(tb) * 100, 2) if len(tb) else None,
             "有付款文案商品数": int(len(c)),
             "付款文案覆盖率%": round(len(c) / len(s) * 100, 2) if len(s) else None,
-            "付款件数下界": int(units),
-            "件数占比%": round(units / total_units * 100, 2) if total_units else None,
-            "金额下界(元)": round(gmv, 2),
-            "金额占比%": round(gmv / total_gmv * 100, 2) if total_gmv else None,
+            "正权重链接数": int(c.pay_min.gt(0).sum()),
+            "N合计": int(count_n),
+            "N权重占比%": round(count_n / total_n * 100, 2) if total_n else None,
+            "P×N合计": round(pxn, 2),
+            "P×N权重占比%": round(pxn / total_pxn * 100, 2) if total_pxn else None,
         })
     df = pd.DataFrame(rows)
-    df.attrs["denominator"] = "件数与金额口径的分母 = 仅有付款文案的 %d 个商品" % len(sub)
     return df
 
 
@@ -245,47 +212,45 @@ def build_coverage(tb):
 
 
 def build_concentration(tb):
-    """头部集中度：需求侧中枢是不是被少数爆款撑起来的。
-
-    金额下界 = 价格 × 付款件数下界。少数大爆款可能把金额重心整个拉高，
-    所以必须同时报「去掉头部若干个商品后」的中枢：方向稳不稳、幅度靠不靠头部。
-    """
-    s = tb[tb["pay_min"].notna() & tb["price"].notna()].copy()
-    s["gmv_lower"] = s["price"] * s["pay_min"]
-    s = s.sort_values("gmv_lower", ascending=False).reset_index(drop=True)
-    tot_gmv = float(s["gmv_lower"].sum())
-    tot_units = float(s["pay_min"].sum())
+    """在正权重链接内剔除 P×N 头部，固定其余链接做等权对照。"""
+    s = tb[tb.pay_min.gt(0) & tb.price.notna()].copy()
+    s["pxn"] = s["price"] * s["pay_min"]
+    s = s.sort_values(["pxn", "item_id"], ascending=[False, True]).reset_index(drop=True)
+    tot_pxn = float(s["pxn"].sum())
+    tot_n = float(s["pay_min"].sum())
     top = []
     for i, r in s.head(10).iterrows():
         top.append({
-            "排名": i + 1, "品牌": r["brand"], "形态": r["form"],
+            "排名": i + 1, "item_id": r["item_id"], "品牌": r["brand"], "形态": r["form"],
             "标题": str(r["title"])[:36],
             "价格": round(float(r["price"]), 2),
-            "付款件数下界": int(r["pay_min"]),
-            "金额下界(元)": round(float(r["gmv_lower"]), 2),
-            "金额占比%": round(float(r["gmv_lower"]) / tot_gmv * 100, 2),
-            "件数占比%": round(float(r["pay_min"]) / tot_units * 100, 2),
+            "N": int(r["pay_min"]),
+            "P×N合计": round(float(r["pxn"]), 2),
+            "P×N权重占比%": round(float(r["pxn"]) / tot_pxn * 100, 2),
+            "N权重占比%": round(float(r["pay_min"]) / tot_n * 100, 2),
         })
     sens = []
     for k in [0, 1, 5, 20]:
         t = s.iloc[k:]
-        med = weighted_median(t["price"].values, t["gmv_lower"].values)
+        med = weighted_median(t["price"].values, t["pxn"].values)
         sens.append({
-            "情形": "去掉金额下界前 %d 个商品" % k,
+            "情形": "去掉P×N权重前 %d 个商品" % k,
             "剩余商品数": int(len(t)),
-            "金额加权中位(元)": round(float(med), 2) if med == med else None,
+            "P×N加权中位(元)": round(float(med), 2) if med == med else None,
             "与未加权中位差(元)": round(float(med) - float(t["price"].median()), 2) if med == med else None,
-            "说明": "去掉头部商品后重算金额加权中位",
+            "说明": "去掉头部商品后重算P×N加权中位",
         })
+    if s.empty:
+        return pd.DataFrame(top), pd.DataFrame(sens)
     n1 = max(1, int(len(s) * 0.01))
     sens.append({
         "情形": "汇总 · 头部集中度",
         "剩余商品数": int(len(s)),
-        "金额加权中位(元)": None,
+        "P×N加权中位(元)": None,
         "与未加权中位差(元)": None,
-        "说明": "Top10 商品占金额下界 %.1f%%；Top1%%（%d 个）占 %.1f%%" % (
-            100 * float(s["gmv_lower"].head(10).sum()) / tot_gmv, n1,
-            100 * float(s["gmv_lower"].head(n1).sum()) / tot_gmv),
+        "说明": "Top10 商品占P×N权重 %.1f%%；前 %d 个占 %.1f%%" % (
+            100 * float(s["pxn"].head(10).sum()) / tot_pxn, n1,
+            100 * float(s["pxn"].head(n1).sum()) / tot_pxn),
     })
     return pd.DataFrame(top), pd.DataFrame(sens)
 

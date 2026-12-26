@@ -8,7 +8,7 @@
       output/tables/*.csv
 
 口径说明（结论必须与之一致）：
-- price 为页面展示的实付价（促销后），单位元。
+- price 为页面展示价，单位元。结算条件未知。
 - sales_min 取页面"X+人付款"的下界，非真实成交件数，仅可做同口径相对比较。
 - 品类边界：仅保留标题含"咖啡液"的商品（淘宝该关键词结果会带入即饮饮料、咖啡粉等相邻品类）。
 - 规格、品牌、单位成本均由标题/店铺名解析，解析不出来的按缺失处理，不猜测。
@@ -487,7 +487,7 @@ def main():
     print(f"原始行数                 : {len(raw)}")
     print(f"去重后商品数             : {len(df)}")
     print(f"品类内（标题含咖啡液）   : {len(scope)}")
-    print(f"价格有效 / 销量有效      : {scope['price'].notna().sum()} / {scope['sales_min'].notna().sum()}")
+    print(f"价格有效 / 付款文案有效      : {scope['price'].notna().sum()} / {scope['sales_min'].notna().sum()}")
     print(f"整件口径 可算每100ml     : {len(ml)}")
     print(f"整件口径 可算每100g      : {len(gk)}")
     print(f"无整件量(仅单件量,不计单位成本): {(scope['total_ml'].isna() & scope['total_g'].isna()).sum()}")
@@ -504,8 +504,8 @@ def main():
     print("— 各搜索词命中数（去重后，品类内）—")
     print(scope["keyword"].value_counts().to_string())
     print()
-    print("— 价格带 × SKU 数 × 销量中位 —")
-    g = known.groupby("price_band").agg(sku=("price", "size"), 销量中位=("sales_min", "median"))
+    print("— 价格带 × SKU 数 × 付款文案中位 —")
+    g = scope.groupby("price_band").agg(sku=("price", "size"), 付款文案中位=("sales_min", "median"))
     g = g.reindex(PRICE_BANDS).dropna(how="all")
     print(g.to_string())
     g.to_csv(os.path.join(TAB_DIR, "price_band_summary.csv"), encoding="utf-8-sig", lineterminator="\n")
@@ -530,7 +530,7 @@ def main():
     print("— 品牌明细 —")
     bd = scope[scope["brand_tier"] == "品牌"].groupby(["brand", "brand_source"]).agg(
         sku=("price", "size"), 价格中位=("price", "median"),
-        销量中位=("sales_min", "median"),
+        付款文案中位=("sales_min", "median"),
         每100ml中位=("price_per_100ml", "median")).round(2)
     bd = bd.sort_values("sku", ascending=False)
     print(bd.head(22).to_string())
@@ -545,10 +545,10 @@ def main():
         axes[0][0].text(i, v + 1, str(int(v)), ha="center", fontsize=9)
     axes[0][1].hist(scope["price"].dropna(), bins=30, color="#c96f3f")
     axes[0][1].set_title("价格分布（元）")
-    axes[0][1].set_xlabel("实付价")
+    axes[0][1].set_xlabel("展示价")
     med = known.groupby("price_band")["sales_min"].median().reindex(PRICE_BANDS)
     axes[1][0].bar(med.index, med.values, color="#4a7ba7")
-    axes[1][0].set_title("各价格带销量中位数（人付款下界）")
+    axes[1][0].set_title("各价带付款文案数值中位（含截断）")
     axes[1][0].tick_params(axis="x", rotation=25)
     tier = scope["brand_tier"].value_counts().reindex(["品牌", "长尾店铺", "未识别"]).fillna(0)
     axes[1][1].bar(tier.index, tier.values, color=["#2f6f6b", "#c96f3f", "#b9b9b9"])
@@ -580,7 +580,7 @@ def main():
         s = ml[ml["is_b2b"] == b2b]
         axes[1][1].scatter(s["price"], s["price_per_100ml"], s=24, alpha=0.65,
                            color=color, label=label, edgecolors="none")
-    axes[1][1].set_xlabel("单件实付价（元）")
+    axes[1][1].set_xlabel("单件展示价（元）")
     axes[1][1].set_ylabel("每 100ml（元）")
     axes[1][1].set_title("单件价格 vs 单位成本（整件口径）")
     axes[1][1].legend()

@@ -1,0 +1,132 @@
+"""发布链的负例：标签失配、限定语失踪、误改输入、漏运行和口径交叉核对。"""
+from pathlib import Path
+import sys
+
+import pandas as pd
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "src"))
+import build_readme
+import run_pipeline as pipeline
+import verify_evidence
+
+
+def test_stale_auto_block_is_replaced_idempotently():
+    old = (ROOT / "README.md").read_text("utf-8")
+    changed = old.replace("448 / 893", "443 / 893")
+    assert old != changed
+    assert build_readme.render(changed) == build_readme.render(old) == old
+
+
+@pytest.mark.parametrize("wrong", [
+    "",
+    "<!-- END AUTO:case -->",
+    "<!-- AUTO:case -->",
+    "<!-- AUTO:unknown -->\n<!-- END AUTO:unknown -->",
+    "<!-- AUTO:case -->\n<!-- END AUTO:bridge -->",
+    "<!-- AUTO:case -->\n<!-- AUTO:case -->\n<!-- END AUTO:case -->\n<!-- END AUTO:case -->",
+    "<!-- AUTO:case -->\n<!-- END AUTO:case -->\n" * 2,
+    "<!--AUTO:case-->\n<!-- END AUTO:case -->",
+])
+def test_auto_does_not_silently_keep_bad_markers(wrong, monkeypatch):
+    monkeypatch.setitem(build_readme.BLOCKS, "case", lambda: "原始数据")
+    with pytest.raises(ValueError, match="AUTO"):
+        build_readme.render(wrong, ["case"])
+
+
+def test_claim_cannot_borrow_a_caveat_from_another_section():
+    good = (ROOT / "README.md").read_text("utf-8")
+    assert not verify_evidence.text_errors("README.md", good)
+    wrong = good.replace("统计周期未知", "") + "\n## 附录\n统计周期未知\n"
+    assert any("缺少 统计周期未知" in s for s in verify_evidence.text_errors("README.md", wrong))
+    wrong = (ROOT / "SUMMARY.md").read_text("utf-8") + "\nH7 可用作活动价格依据\n"
+    assert any("H7" in s for s in verify_evidence.text_errors("SUMMARY.md", wrong))
+
+
+def test_check_copies_no_old_outputs_or_credentials(tmp_path):
+    pipeline.copy_inputs(ROOT, tmp_path)
+    assert not pipeline.csv_outputs(tmp_path)
+    assert not (tmp_path / pipeline.ARCHIVE).exists()
+    assert not (tmp_path / "docs/visual_report.html").exists()
+    assert not (tmp_path / "docs/price-check.svg").exists()
+    assert not (tmp_path / ".auth").exists()
+    for path in ["src/report.css", "src/report.js", "data/raw_mc/_batches.csv", "src/report.html"]:
+        assert (tmp_path / path).read_bytes() == (ROOT / path).read_bytes()
+
+
+def test_step_missing_before_any_execution(tmp_path, monkeypatch):
+    monkeypatch.setattr(pipeline, "STEPS", ["first.py", "missing.py"])
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src/first.py").touch()
+    monkeypatch.setattr(pipeline, "command", lambda *args: pytest.fail("依赖检查完成前不执行"))
+    with pytest.raises(FileNotFoundError, match="missing.py"):
+        pipeline.run(tmp_path)
+
+
+def test_unknown_switch_does_not_fall_back_to_a_write(monkeypatch):
+    monkeypatch.setattr(pipeline, "run", lambda *args: pytest.fail("未知选项不能执行写入"))
+    with pytest.raises(SystemExit) as exc:
+        pipeline.main(["--checks"])
+    assert exc.value.code == 2
+
+
+def test_comparison_keeps_missing_counts_ids_and_scientific_numbers_distinct(tmp_path):
+    assert pipeline.same_field("3.1", "3.1000000000000005")
+    for a, b in [("0", "1.3e-21"), ("1e-20", "2e-20"), ("", "0"), ("001", "1"),
+                 ("9007199254740992", "9007199254740993"), ("NaN", "nan")]:
+        assert not pipeline.same_field(a, b)
+    a, b = tmp_path / "published.csv", tmp_path / "rebuilt.csv"
+    a.write_text('ID,备注,价格\n0123,"A,B",19.99\n', encoding="utf-8-sig")
+    b.write_text('ID,备注,价格\n0123,"A,B",19.990000000000002\n', encoding="utf-8")
+    assert not pipeline.diff_csv(a, b)
+    b.write_text('ID,备注,价格\n123,"A,B",19.99\n', encoding="utf-8")
+    assert "第 2 行第 1 列" in pipeline.diff_csv(a, b)
+    b.write_text("ID,备注,价格\n", encoding="utf-8")
+    assert "第 2 行" in pipeline.diff_csv(a, b)
+
+
+def test_modified_source_files_and_extra_outputs_are_not_silent(tmp_path, monkeypatch):
+    monkeypatch.setattr(pipeline, "DOCS", [])
+    a, b = tmp_path / "published", tmp_path / "rebuilt"
+    for root in (a, b):
+        for folder in pipeline.INPUT_DIRS:
+            dest = root / folder
+            dest.mkdir(parents=True)
+            (dest / "source.csv").write_bytes(b"sample")
+    pipeline.compare(a, b)
+    (b / "data/manual/source.csv").write_bytes(b"new")
+    (b / "data/raw_mc/source.csv").unlink()
+    (b / "output/tables").mkdir(parents=True)
+    (b / "output/tables/extra.csv").touch()
+    with pytest.raises(RuntimeError) as exc:
+        pipeline.compare(a, b)
+    for name in ("data/manual/source.csv", "data/raw_mc/source.csv", "output/tables/extra.csv"):
+        assert name in str(exc.value)
+
+
+def test_shift_support_unique_denominators_are_links_not_observations():
+    tables = ROOT / "output/tables"
+    s = pd.read_csv(tables / "mc_multiday_shift_support.csv")
+    pairs = pd.read_csv(tables / "mc_multiday_pairs.csv").set_index("对照号")
+    samples = s[s["指标"].str.endswith("广告位唯一商品占比")]
+    assert len(samples) == 5
+    for row in samples.to_dict("records"):
+        num, denom = map(int, row["口径"].split()[0].split("/"))
+        assert pairs.loc[row["对照号"], "后侧唯一商品数"] == denom
+        assert round(100 * num / denom, 1) == row["数值"]
+
+
+def test_unit_medians_agree_across_three_products():
+    tables = ROOT / "output/tables"
+    segment = pd.read_csv(tables / "mc_segment_form.csv").set_index("商品形态")
+    costs = pd.read_csv(tables / "mc_unit_cost_by_form.csv")
+    costs = costs[costs["平台"] == "淘宝"].set_index("商品形态")
+    sensitivity = pd.read_csv(tables / "mc_form_sensitivity.csv")
+    base = sensitivity[sensitivity["情景"] == "整件量可算"].set_index("淘宝形态")
+    for name in base.index:
+        assert (costs.loc[name, "每100ml中位"] == segment.loc[name, "每100ml中位"]
+                == base.loc[name, "每100ml中位"])
+    assert build_readme.unit_price_text(3.295) == "3.295"
+    assert build_readme.unit_price_text(1.8) == "1.80"

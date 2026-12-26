@@ -32,7 +32,8 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei"]
+from analyze import setup_font
+setup_font()
 plt.rcParams["axes.unicode_minus"] = False
 
 IN_CSV = "data/processed/coffee_inscope.csv"
@@ -138,7 +139,7 @@ def main():
                 med = sub["price"].median()
                 row["价格中位"] = round(med, 2)
                 row["价差倍数"] = round(med / base_med, 2)
-                row["销量下界中位"] = sub["sales_min"].median()
+                row["付款文案中位"] = sub["sales_min"].median()
             rows.append(row)
     prem = pd.DataFrame(rows).sort_values(["商品数", "主张词"], ascending=[False, True])
     prem.to_csv(os.path.join(TAB_DIR, "claim_price_premium.csv"), index=False, encoding="utf-8-sig", lineterminator="\n")
@@ -185,7 +186,7 @@ def main():
         价格中位=("price", "median"),
         价格最低=("price", "min"),
         价格最高=("price", "max"),
-        销量中位=("sales_min", "median"),
+        付款文案中位=("sales_min", "median"),
         主力价格带=("price_band", lambda s: s.value_counts().index[0]),
         主力形态=("unit_name", lambda s: s.dropna().mode().iloc[0] if len(s.dropna()) else "-"),
         每100ml中位=("price_per_100ml", "median"),

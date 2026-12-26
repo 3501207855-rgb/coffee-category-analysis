@@ -1,36 +1,8 @@
 # -*- coding: utf-8 -*-
-"""H7 的留一法（leave-one-batch-out）稳健性检查。
+"""H7 删批重建。比较构成、分组和单位价变化，区分无变化折。
 
-为什么需要这个模块
-------------------
-H7「低价入口词与高价带词带出的商品，每 100ml 单位成本不同」在扩样后
-从未通过 FDR 变成通过 FDR（q 从 0.0667 变成 0.0132，见 README 3.4）。
-一个会因样本量改变而翻转的显著性结论，不能直接写进结论层。
-
-本模块做什么
-------------
-把基线的 15 个采样批次逐个留出（每次拿掉 1 个批次），在每一折里从头
-重建整条链路再重算 H7：
-
-  1. 观测级表去掉该批次；
-  2. 重新做质量标记与商品层聚合（行身份取最早一次观测、价格取中位数）；
-  3. 重新解析需求侧字段与商品形态；
-  4. 重新做关键词价格分层（低价入口 / 中价主流 / 高价带）——
-     分层阈值来自当折数据，所以留出一个批次会改变分层，
-     进而改变 H7 两组的成员；
-  5. 重算整个假设族（H1-H7）的 p 值，再整族做 BH-FDR 校正，
-     取出 H7 的 q 值与效应量。
-
-为什么不能在成品表上删行
-------------------------
-只从 mc_inscope.csv 里删行是错的：商品的价格中位数、最早一次观测的身份、
-关键词归属都会因为少一个批次而改变；而且 q 值是族内相对量，
-族里任何一个假设的 p 值变了，H7 的 q 值也会跟着变。
-所以每一折都必须从观测级表重新聚合。
-
-输出
-----
-output/tables/mc_h7_leave_one_batch_out.csv
+固定分层的两级 bootstrap 对两组同步抽取首次命中批次。
+它不包含重新分层的不确定性，留一折也不能视为独立复验。
 """
 import os
 import sys
@@ -51,7 +23,7 @@ import quality  # noqa: E402
 ROOT = os.path.dirname(SRC_DIR)
 TAB = os.path.join(ROOT, "output", "tables")
 BOOT_SEED = 20261215
-BOOT_N = 500
+BOOT_N = 2000
 
 
 def rebuild(obs):
@@ -94,39 +66,39 @@ def group_sizes(tb, kw):
     return int(len(xa)), int(len(xb))
 
 
-def boot_r_ci(xa, xb, ga, gb, n_boot=BOOT_N, seed=BOOT_SEED):
-    """H7 效应量（秩二列相关 r）的分层 bootstrap 区间。
+def h7_inputs(tb, kw):
+    """同样的样本量和 p 值也可能来自不同链接，显式比对检验的实际输入。"""
+    tier = tb.keyword.map(kw.set_index("keyword").tier)
+    ok = tier.isin(["低价入口", "高价带"]) & tb.price_per_100ml.notna()
+    return {str(k): (str(t), float(p))
+            for k, t, p in zip(tb.loc[ok, "item_id"], tier[ok], tb.loc[ok, "price_per_100ml"])}
 
-    分层：先重采样批次，再在批次内重采样商品。基线的 15 个批次是同一次
-    session 里 64 分钟的重复，不是彼此独立的样本；只在商品层重采样会把
-    区间算窄。
-    """
-    xa = np.asarray(xa, dtype=float)
-    xb = np.asarray(xb, dtype=float)
-    ga = np.asarray(ga)
-    gb = np.asarray(gb)
-    if len(xa) < 5 or len(xb) < 5:
+
+def changed_items(reference, candidate):
+    return sum(reference.get(key) != candidate.get(key) for key in reference.keys() | candidate.keys())
+
+
+def boot_r_ci(xa, xb, ga, gb, n_boot=BOOT_N, seed=BOOT_SEED):
+    """在两组的批次并集上同步抽取，保留同一批次对两组的共同影响。"""
+    groups = np.union1d(ga, gb)
+    if min(len(xa), len(xb)) < 5 or len(groups) < 2:
         return None, None
+    pools = [{u: np.sort(np.asarray(x, dtype=float)[np.asarray(g) == u]) for u in groups}
+             for x, g in [(xa, ga), (xb, gb)]]
     rng = np.random.default_rng(seed)
     vals = []
     for _ in range(n_boot):
-        chunks_a, chunks_b = [], []
-        for vals_src, groups_src, chunks in ((xa, ga, chunks_a), (xb, gb, chunks_b)):
-            uniq = np.unique(groups_src)
-            pick = rng.choice(uniq, size=len(uniq), replace=True)
-            for u in pick:
-                pool = np.where(groups_src == u)[0]
-                chunks.append(vals_src[rng.choice(pool, size=len(pool), replace=True)])
-        aa = np.concatenate(chunks_a)
-        bb = np.concatenate(chunks_b)
-        if len(aa) < 5 or len(bb) < 5:
+        pick = rng.choice(groups, size=len(groups), replace=True)
+        aa, bb = [np.concatenate([rng.choice(pool[u], size=len(pool[u])) for u in pick])
+                  for pool in pools]
+        if min(len(aa), len(bb)) < 5:
             continue
-        u, _p = stats.mannwhitneyu(aa, bb, alternative="two-sided")
+        # 平均秩保留并列权重。这里只需要 U，不重复计算 p 值。
+        u = stats.rankdata(np.concatenate([aa, bb]))[:len(aa)].sum() - len(aa) * (len(aa) + 1) / 2
         vals.append(2.0 * u / (len(aa) * len(bb)) - 1.0)
     if not vals:
         return None, None
-    arr = np.asarray(vals)
-    return float(np.quantile(arr, 0.025)), float(np.quantile(arr, 0.975))
+    return tuple(float(x) for x in np.quantile(vals, [0.025, 0.975]))
 
 
 def main():
@@ -137,26 +109,29 @@ def main():
     obs = config.slice_by_cutoff(obs)
     waves = sorted(obs["wave"].unique())
 
+    tb_full, kw_full, tests_full = rebuild(obs)
+    full_inputs = h7_inputs(tb_full, kw_full)
     rows = []
     for w in waves:
         sub = obs[obs["wave"] != w]
         tb, kw, tests = rebuild(sub)
         h7 = h7_row(tests)
         if h7 is None:
-            continue
+            raise ValueError(f"缺少 H7 检验行，留出 {w}")
         n_lo, n_hi = group_sizes(tb, kw)
         wave_start = obs.loc[obs["wave"] == w, "collected_at"].min()
         row = {"折类型": "留一", "留出批次": w,
                "留出批次时间": str(wave_start)[:16],
                "剩余批次数": int(sub["wave"].nunique())}
         row.update(h7)
+        row["输入变化链接数"] = changed_items(full_inputs, h7_inputs(tb, kw))
+        row["是否有效折"] = "是" if row["输入变化链接数"] else "否"
         row["低价入口词商品数"] = n_lo
         row["高价带词商品数"] = n_hi
         rows.append(row)
         print("留出 %-32s q=%s 判定=%s" % (w, h7["H7_FDR_q值"], h7["H7_判定"]))
 
     # 全样本（不删批次）作为对照
-    tb_full, kw_full, tests_full = rebuild(obs)
     full = h7_row(tests_full)
     n_lo, n_hi = group_sizes(tb_full, kw_full)
     lo_words = set(kw_full.loc[kw_full["tier"] == "低价入口", "keyword"])
@@ -174,6 +149,7 @@ def main():
         "留出批次时间": "—", "剩余批次数": int(obs["wave"].nunique()),
     }
     full_row.update(full)
+    full_row.update({"输入变化链接数": 0, "是否有效折": "—"})
     full_row["低价入口词商品数"] = n_lo
     full_row["高价带词商品数"] = n_hi
     full_row["q值较全样本变化"] = 0.0
@@ -185,24 +161,11 @@ def main():
     out.loc[0, "H7_效应量r_CI95下"] = None if ci_lo is None else round(ci_lo, 4)
     out.loc[0, "H7_效应量r_CI95上"] = None if ci_hi is None else round(ci_hi, 4)
 
-    # 有效折：留出该批次后 H7 的样本量或 q 值至少有一个发生变化。
-    # 若留出后样本量与 q 值都与全样本完全相同，说明该批次不参与 H7 的估计，
-    # 这一折没有提供稳健性信息——报「15 折 / 有效 12 折」，不能把 15 折都算成有效证据。
-    full_n = int(full["H7样本量"])
-    full_q = float(full["H7_FDR_q值"])
-    out["是否有效折"] = "—"
-    eff = []
-    for _, rr in out[out["折类型"] == "留一"].iterrows():
-        changed = (int(rr["H7样本量"]) != full_n or
-                   abs(float(rr["H7_FDR_q值"]) - full_q) > 1e-12)
-        eff.append("是" if changed else "否")
-    out.loc[out["折类型"] == "留一", "是否有效折"] = eff
-
     cols = ["折类型", "留出批次", "留出批次时间", "剩余批次数",
             "H7样本量", "低价入口词商品数", "高价带词商品数",
             "H7_p值", "H7_FDR_q值", "H7_效应量r",
             "H7_效应量r_CI95下", "H7_效应量r_CI95上",
-            "H7_判定", "q值较全样本变化", "是否有效折"]
+            "H7_判定", "q值较全样本变化", "输入变化链接数", "是否有效折"]
     out = out[cols]
     out.to_csv(os.path.join(TAB, "mc_h7_leave_one_batch_out.csv"), index=False,
                 encoding="utf-8-sig", lineterminator="\n")
@@ -220,7 +183,7 @@ def main():
         print("全样本效应量 r 的分层 bootstrap 95%% 区间: [%.3f, %.3f]" % (ci_lo, ci_hi))
     print("留一 %d 折：通过 FDR %d 折，未通过 %d 折"
           % (len(loo), n_pass, len(loo) - n_pass))
-    print("有效折 %d 折（另有 %d 折留出后样本量与 q 值与全样本相同，不提供稳健性信息）："
+    print("有效折 %d 折（另有 %d 折的链接、分组与单位价未变）："
           "有效折中未通过 FDR %d 折（%d/%d）"
           % (n_eff, len(loo) - n_eff, n_eff_fail, n_eff_fail, n_eff))
     print("留一 q 值范围: %.4f ~ %.4f" % (loo["H7_FDR_q值"].min(), loo["H7_FDR_q值"].max()))
@@ -237,6 +200,8 @@ def main():
     # 自检：全样本这一折必须与主链路的 mc_segment_tests.csv 完全一致
     ref = pd.read_csv(os.path.join(TAB, "mc_segment_tests.csv"), encoding="utf-8-sig")
     ref_h7 = ref[ref["假设"] == "H7"]
+    if not len(ref_h7):
+        raise ValueError("主链路未生成 H7")
     if len(ref_h7):
         rp = float(ref_h7.iloc[0]["p值"])
         rq = float(ref_h7.iloc[0]["FDR_q值"])
