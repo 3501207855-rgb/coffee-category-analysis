@@ -107,8 +107,27 @@ def compute_wave_info(obs):
     return w
 
 
+def compute_slot_stability(obs):
+    """逐平台、逐词合并时段内的展示行。时段极差和单批极差分别发布。"""
+    cols = ["平台", "关键词", "时段数", "价格中位最低", "价格中位最高", "相对漂移",
+            "各时段中位及展示行数"]
+    per = (obs.loc[obs["in_scope"].eq(1) & obs["price"].notna()]
+           .groupby(["platform", "keyword", "slot_id"])["price"]
+           .agg(["median", "size"]).reset_index())
+    rows = []
+    for (plat, kw), g in per.groupby(["platform", "keyword"]):
+        if len(g) < 2:
+            continue
+        lo, hi = g["median"].min(), g["median"].max()
+        desc = " | ".join(f"S{r.slot_id} {r.median:.3f} 元 n={r.size}" for r in g.itertuples())
+        rows.append([label(plat), kw, len(g), round(lo, 3), round(hi, 3),
+                     round((hi - lo) / lo, 4) if lo > 0 else None, desc])
+    return pd.DataFrame(rows, columns=cols).sort_values(
+        ["相对漂移", "平台", "关键词"], ascending=[False, True, True])
+
+
 def compute_slot_metrics(obs):
-    """采集时段汇总；可比口径 = 所有时段都出现过的关键词"""
+    """可比口径仅含每个时段均有标题命中记录的同平台同词组合。"""
     s = (obs.groupby("slot_id")
          .agg(slot_name=("slot_name", "first"), slot_span=("slot_span", "first"),
               start=("ts", "min"), end=("ts", "max"), obs=("price", "size"),
@@ -116,14 +135,15 @@ def compute_slot_metrics(obs):
          .reset_index().sort_values("slot_id"))
     common = None
     for sid, sub in obs.groupby("slot_id"):
-        kws = set(sub["keyword"].unique())
+        valid = sub[sub["in_scope"].eq(1) & sub["price"].notna()]
+        kws = set(zip(valid["platform"], valid["keyword"]))
         common = kws if common is None else (common & kws)
     common = sorted(common) if common else []
     rows = []
     for _, r in s.iterrows():
         sub = obs[obs["slot_id"] == r["slot_id"]]
         scope = sub[sub["in_scope"] == 1]
-        cm = scope[scope["keyword"].isin(common)]
+        cm = scope[pd.MultiIndex.from_frame(scope[["platform", "keyword"]]).isin(common)]
         rows.append({
             "时段ID": int(r["slot_id"]), "时段": r["slot_name"], "区间": r["slot_span"],
             "开始": r["start"].strftime("%Y-%m-%d %H:%M"),
@@ -644,8 +664,9 @@ def main():
 
     slot_df, common_kw = compute_slot_metrics(obs)
     save_csv(slot_df, "mc_slot_metrics.csv")
+    save_csv(compute_slot_stability(obs), "mc_slot_stability.csv")
     print()
-    print(f"— 采集时段（可比口径 = 所有时段都出现过的 {len(common_kw)} 个关键词）—")
+    print(f"— 采集时段（可比口径 = 所有时段都出现过的 {len(common_kw)} 个同平台同词组合）—")
     print(slot_df.to_string(index=False))
 
     drift = compute_drift(obs, wave_info)
@@ -761,7 +782,7 @@ def main():
         fig, axes = plt.subplots(1, 3, figsize=(20, 5.5))
         comp = slot_df[slot_df["价格中位_可比口径"].notna()]
         axes[0].plot(comp["时段"], comp["价格中位_可比口径"], marker="o", color="#2f6f6b",
-                     label="价格中位（可比口径）")
+                     label="同平台同词的展示行中位价")
         axes[0].plot(slot_df["时段"], slot_df["价格中位_全量"], marker="s", color="#b9b9b9",
                      ls="--", label="价格中位（全量口径）")
         axes[0].set_ylabel("元")

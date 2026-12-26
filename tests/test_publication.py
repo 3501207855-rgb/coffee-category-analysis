@@ -130,3 +130,20 @@ def test_unit_medians_agree_across_three_products():
                 == base.loc[name, "每100ml中位"])
     assert build_readme.unit_price_text(3.295) == "3.295"
     assert build_readme.unit_price_text(1.8) == "1.80"
+
+
+def test_slot_comparisons_use_the_same_platform_and_scope():
+    import analyze_multichannel as mc
+    rows = pd.DataFrame([
+        ("taobao", "咖啡液", 1, 1, 10), ("jd", "咖啡液", 1, 1, 200),
+        ("taobao", "咖啡液", 2, 1, 14), ("taobao", "咖啡液", 2, 1, 10),
+        ("taobao", "别的词", 1, 1, 50), ("taobao", "别的词", 2, 0, 999),
+    ], columns=["platform", "keyword", "slot_id", "in_scope", "price"])
+    rows["ts"] = pd.Timestamp("2026-12-14")
+    rows["slot_span"] = rows["slot_name"] = rows["slot_id"].astype(str)
+    slots, common = mc.compute_slot_metrics(rows)
+    assert common == [("taobao", "咖啡液")]
+    assert slots["价格中位_可比口径"].tolist() == [10, 12]
+    drift = mc.compute_slot_stability(rows)
+    assert drift["相对漂移"].tolist() == [0.2]
+    assert "n=2" in drift["各时段中位及展示行数"].iloc[0]

@@ -15,6 +15,7 @@
 | 未知规格被拼成字符串，原表把 209 个共同链接全部算作同规格 | 两端每次展示均须解析出唯一且一致的标称整件量及件数。符合的 51 个，其中明确识别件数 22 个 | [规格比较](../output/tables/mc_crossday_spec_normalized.csv) |
 | 付款人数当件数，展示价乘人数当销售额下界 | 正权重链接和同样本等权对比，乘积仅作压力测试 | [文案权重](../output/tables/mc_demand_weighted.csv) |
 | 按首次命中词统计某词的全部供给 | 词内重新聚合，跨词允许重复。同词淘宝样本 51 个，京东 21 个，仅作线索 | [同词对照](../output/tables/mc_matched_keyword_price.csv) |
+| 旧时段表未随批次更新，且汇总可比词时跨平台混入 | 按平台和词在时段内重算展示价中位及行数。时段合并会掩盖单批波动，5% 只作标记阈值 | [时段极差](../output/tables/mc_slot_stability.csv) · [逐批极差](../output/tables/mc_slot_repeat_keywords.csv) |
 | 只展示五个构成案例 | 所有对照同时给出完整结果页和标题命中子集，广告重加权另算 | [72 行构成对照](../output/tables/mc_multiday_composition.csv) |
 | 用同一列边界标注复制两份计算一致性 | 取消该项 κ。形态与品牌分层按当前代码重新预测 | [分类器审计](../output/tables/classifier_audit_metrics.csv) |
 
